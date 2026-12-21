@@ -5343,6 +5343,8 @@ firebase/app/dist/esm/index.esm.js:
           box.textContent = '';
           if (pre && pre.onDone) { try { pre.onDone(r); } catch (e3) {} }
           box.append(h('h3', { text: real ? 'המסמך הופק ✓' : 'מסמך ניסיון הופק ✓' }), ribbon(), h('div', { class: 'ezx-sum' }, line('סוג מסמך', ty.t), line('מספר', String(r.num || '—')), line('סה״כ', money2(r.total))));
+          var nw = []; try { var have = {}; Array.from(S.products.values()).forEach(function(pp){ have[String(pp.name || '').trim().toLowerCase()] = 1; }); (t.rows || []).forEach(function(rw){ var dn = (rw.desc || '').trim(); if (dn && !have[dn.toLowerCase()] && !/^(קבלה|זיכוי) עבור/.test(dn) && nw.map(function(z){ return z.desc; }).indexOf(dn) < 0) nw.push({ desc: dn, price: rw.price }); }); } catch (e5) {}
+          if (nw.length) { var sv = h('button', { class: 'btn', type: 'button', text: 'שמור במוצרים' }); sv.addEventListener('click', function(){ nw.forEach(function(z){ try { addProduct(z.desc, z.price); } catch (e6) {} }); sv.disabled = true; sv.textContent = 'נשמר בקטלוג'; toast('נשמרו ' + nw.length + ' מוצרים'); }); box.append(h('div', { class: 'invnote' }, h('div', { text: 'פריטים שלא קיימים בקטלוג: ' + nw.map(function(z){ return z.desc; }).join(', ') }), sv)); }
           var bt = h('div', { class: 'invbtns' });
           if (r.url) bt.append(h('a', { class: 'btn primary', href: r.url, target: '_blank', rel: 'noopener', text: 'פתח את המסמך' }), h('button', { class: 'btn ghost', type: 'button', text: 'העתק קישור', on: { click: function(){ copy(r.url); } } }));
           bt.append(h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }));
@@ -5440,10 +5442,12 @@ firebase/app/dist/esm/index.esm.js:
     var show = function(){
       close();
       var list = input.value.trim() ? clientMatches(input.value) : (opts && opts.browse ? Array.from(S.clients.values()).sort(function(x, y){ return (x.name || '').localeCompare(y.name || '', 'he'); }).slice(0, 8) : []);
-      if (!list.length) return;
+      var ex = opts && opts.extra && input.value.trim() ? opts.extra(input.value.trim()) : null;
+      if (!list.length && !ex) return;
       var w = input.parentNode; if (!w || !w.classList || !w.classList.contains('mw')) return;
       box = h('div', { class: 'ta', role: 'listbox' }, h('div', { class: 'tah', text: 'לקוחות במערכת, בחר או המשך להקליד' }),
-        list.map(function(c){ return h('button', { type: 'button', role: 'option', on: { mousedown: function(e){ e.preventDefault(); }, click: function(){ close(); micStop(); pick(c); } } }, h('span', { text: c.name }), h('small', { text: c.phone || '' })); }));
+        list.map(function(c){ return h('button', { type: 'button', role: 'option', on: { mousedown: function(e){ e.preventDefault(); }, click: function(){ close(); micStop(); pick(c); } } }, h('span', { text: c.name }), h('small', { text: c.phone || '' })); }),
+        ex ? h('button', { type: 'button', role: 'option', on: { mousedown: function(e){ e.preventDefault(); }, click: function(){ close(); micStop(); ex.fn(); } } }, h('span', { text: ex.label })) : null);
       w.append(box);
     };
     input.addEventListener('input', show);
@@ -5451,6 +5455,27 @@ firebase/app/dist/esm/index.esm.js:
     input.addEventListener('blur', function(){ setTimeout(function(){ if (!MIC.cur) close(); }, 180); });
     input.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
   }
+  function clientCombo(sel, newFill){
+    if (!sel || sel.dataset.cc || !sel.parentNode) return; sel.dataset.cc = '1';
+    var hasNew = !!Array.prototype.filter.call(sel.options, function(o){ return o.value === '__new'; }).length || sel.id === 'tClient' || sel.id === 'hbCl' || sel.id === 'pjClient';
+    var d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
+    var inp = h('input', { type: 'text', autocomplete: 'off', placeholder: 'הקלד או הקלט שם לקוח…', 'aria-label': 'לקוח' });
+    sel.parentNode.insertBefore(inp, sel); sel.style.display = 'none';
+    var sync = function(){ var v = d.get.call(sel), o = sel.options[sel.selectedIndex]; if (v && v !== '__new' && o) inp.value = o.text; else if (!v) inp.value = ''; };
+    Object.defineProperty(sel, 'value', { get: function(){ return d.get.call(sel); }, set: function(v){ d.set.call(sel, v); sync(); }, configurable: true });
+    var put = function(v){ d.set.call(sel, v); sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    micWrap(inp);
+    clientSuggest(inp, function(c){ put(c.id); inp.value = c.name; }, { browse: true, extra: hasNew ? function(q){ return { label: '＋ לקוח חדש: ' + q, fn: function(){ if (newFill) newFill(q); put('__new'); } }; } : null });
+    inp.addEventListener('input', function(){
+      var cur = d.get.call(sel);
+      if (!inp.value.trim()) { if (cur) put(''); return; }
+      var c = cur && S.clients.get(cur); if (c && (c.name || '').trim() !== inp.value.trim()) put('');
+    });
+    sync();
+  }
+  (function(){
+    [['#tClient', function(q){ var n = $('#tCName'); if (n) n.value = q; }], ['#dbClient'], ['#pjClient', function(q){ var n = $('#pjNewName'); if (n) n.value = q; }], ['#hbCl', function(q){ var n = $('#hbNew'); if (n) { n.hidden = false; n.value = q; } }], ['#xCopySel']].forEach(function(x){ try { clientCombo($(x[0]), x[1]); } catch (e) {} });
+  })();
   (function(){
     ['#gSearch', '#q', '#dbQ', '#plQ'].forEach(function(sel){ var el = $(sel); if (el && !(el.parentNode && el.parentNode.classList && el.parentNode.classList.contains('mw'))) micWrap(el); });
     var qn = $('#qName');
@@ -7317,4 +7342,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261221-2212";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261221-2234";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
