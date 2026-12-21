@@ -2681,7 +2681,7 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 <script>(function(){
-  var CID = '735162351578-vf61pqtcq3e91podma679sa5qj4vm758.apps.googleusercontent.com', SCOPE = 'https://www.googleapis.com/auth/drive.file';
+  var CID = '735162351578-vf61pqtcq3e91podma679sa5qj4vm758.apps.googleusercontent.com', SCOPE = 'https://www.googleapis.com/auth/drive';
   var tok = null, exp = 0, gisReady = null;
   try { var sv = JSON.parse(sessionStorage.getItem('cip-gt') || 'null'); if (sv && sv.exp > Date.now() + 60000) { tok = sv.t; exp = sv.exp; } } catch (e) {}
   function has(){ return !!tok && Date.now() < exp - 30000; }
@@ -6553,7 +6553,7 @@ firebase/app/dist/esm/index.esm.js:
   function renderPlans(c){
     var ul = $('#pnList'); if (!ul) return; ul.textContent = '';
     $('#pnLbl').hidden = !mcp;
-    var fid = (S.settings.get('main') || {})['xsub_' + pnDir(c)], fo = $('#pnOpen');
+    var fid = (S.settings.get('main') || {})['sub_' + pnDir(c)], fo = $('#pnOpen');
     fo.hidden = !fid; if (fid) fo.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(fid);
     $('#pnInfo').textContent = mcp ? 'נשמרות בדרייב, בתיקייה "' + pnDir(c) + '" בתוך C.I.P' : 'שמירת תוכניות זמינה כשהחיבור לדרייב פעיל';
     PN.rows.filter(function(r){ return r.cid === c.id; }).forEach(function(u){
