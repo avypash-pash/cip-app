@@ -4084,6 +4084,7 @@ firebase/app/dist/esm/index.esm.js:
       dl.append(h('li', { class: 'task hmrow' }, h('div', { class: 't-title', text: d.name || 'ללא שם' }), h('span', { class: 'chip', text: money(debtLeft(d)) })));
     });
     try { acHomeInv(); } catch (e) {}
+    try { impHomeTile(); } catch (e) {}
     var st = $('#hmStat'); st.textContent = '';
     var cnt = {}; clients.forEach(function(c){ var k = c.status || 'ללא סטטוס'; cnt[k] = (cnt[k] || 0) + 1; });
     var keys = Object.keys(cnt);
@@ -5848,6 +5849,15 @@ firebase/app/dist/esm/index.esm.js:
     ].join('');
     document.head.appendChild(st);
   })();
+  function impZero(p){ return !!p.needsPrice || !(Number(p.price) > 0); }
+  function impHomeTile(){
+    var box = $('#hmSum'); if (!box) return;
+    var old = document.getElementById('impTile'); if (old) old.remove();
+    var n = Array.from(S.products.values()).filter(impZero).length; if (!n) return;
+    var t = h('div', { id: 'impTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ impModal({ files: 0, bad: 0, dup: 0, added: [], changed: [] }); } } }, h('div', { class: 'k', text: 'מוצרים לעדכון מחיר' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'hmsub', text: 'לחץ כדי לקבוע מחיר' }));
+    box.append(t);
+  }
+  window.impHomeTile = impHomeTile;
   function impNorm(s){ return String(s || '').toLowerCase().replace(/[^0-9a-z\u0590-\u05ff]/g, ''); }
   function impStr(v, n){ return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n || 200); }
   function impNum(v){ var x = Number(v); return isFinite(x) && x >= 0 && x < 1e7 ? Math.round(x * 100) / 100 : null; }
@@ -5919,7 +5929,7 @@ firebase/app/dist/esm/index.esm.js:
         var ids = Object.keys(done).slice(-2000), ks = Object.keys(keys).slice(-2000);
         save('settings', { id: 'impProcessed', ids: ids, keys: ks });
       }
-      var pend = Array.from(S.products.values()).filter(function(p){ return p.needsPrice; }).length;
+      var pend = Array.from(S.products.values()).filter(impZero).length;
       if (res.files || pend || res.changed.length) impModal(res);
       else if (manual) toast(res.bad ? 'אין חשבוניות חדשות (' + res.bad + ' קבצים לא תקינים)' : 'אין חשבוניות ספקים חדשות');
     } catch (e) {
@@ -5932,7 +5942,7 @@ firebase/app/dist/esm/index.esm.js:
     var close = function(){ dlg.remove(); };
     var draw = function(){
       box.textContent = '';
-      var pend = Array.from(S.products.values()).filter(function(p){ return p.needsPrice; }).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
+      var pend = Array.from(S.products.values()).filter(impZero).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
       var chg = res.changed;
       box.append(h('h3', { text: 'חשבוניות ספקים' }), h('div', { class: 'sub', text: (res.files ? res.files + ' חשבוניות חדשות נקלטו. ' : '') + (res.dup ? res.dup + ' כפולות דולגו. ' : '') + (res.bad ? res.bad + ' קבצים לא תקינים. ' : '') + (pend.length ? pend.length + ' פריטים מחכים למחיר.' : '') }));
       box.append(h('h4', { text: 'פריטים חדשים: קבע מחיר ללקוח (לפני מע״מ)' }));
@@ -5952,7 +5962,7 @@ firebase/app/dist/esm/index.esm.js:
       });
       box.append(h('div', { class: 'acts' }, h('button', { class: 'btn primary', type: 'button', text: 'שמור מחירים', on: { click: function(){
         var n = 0; inputs.forEach(function(z){ var v = Number(z.i.value); if (z.i.value !== '' && v > 0) { var np = Object.assign({}, z.p, { price: v }); delete np.needsPrice; save('products', np); n++; } });
-        if (n) toast('נשמרו ' + n + ' מחירים'); draw();
+        if (n) toast('נשמרו ' + n + ' מחירים'); draw(); try { impHomeTile(); } catch (e) {}
       } } }), h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } })));
     };
     draw();
@@ -7485,4 +7495,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261221-2239";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261221-2244";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
