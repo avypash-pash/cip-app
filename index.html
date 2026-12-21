@@ -5149,7 +5149,7 @@ firebase/app/dist/esm/index.esm.js:
     } catch (e) { return ezEmpty(); }
   }
   function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
-  var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }];
+  var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }, { v: 330, t: 'חשבונית מס זיכוי', pay: false }];
   var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
   var EZ_BRIDGE = "function doPost(e) {\n  var r = JSON.parse(e.postData.contents);\n  var base = r.mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';\n  var res = UrlFetchApp.fetch(base + '/api/createDoc', {\n    method: 'post', contentType: 'application/json',\n    payload: JSON.stringify(r.body), muteHttpExceptions: true\n  });\n  return ContentService.createTextOutput(res.getContentText())\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
   function ezBase(env){ return env === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il'; }
@@ -5245,13 +5245,14 @@ firebase/app/dist/esm/index.esm.js:
       customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
       item: t.rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'PRE' }; }),
       price_total: tot, send_email: mail && data.email && env === 'real' ? 1 : 0, comment: '' };
+    if (data.parent && ty.v === 330) body.parent = data.parent;
     if (ty.pay) body.payment = [ezPayObj(payV, data.pd, tot)];
     var r = s.proxy
       ? await fetch(s.proxy, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ mode: env, body: body }) })
       : await fetch(ezBase(env) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
     var j = null, raw = ''; try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
     if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) throw { api: true, message: String(j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + r.status))) };
-    return { num: j.doc_number || '', url: j.pdf_link || j.doc_url || '', total: tot };
+    return { num: j.doc_number || '', url: j.pdf_link || j.doc_url || '', total: tot, uuid: j.doc_uuid || j.uuid || '' };
   }
   function ezErr(e){
     if (e && e.api) return 'EasyCount החזירה שגיאה: ' + e.message;
@@ -5337,7 +5338,7 @@ firebase/app/dist/esm/index.esm.js:
         try {
           var r = await ezCall(s.mode, ty, payV, data, mail);
           var cur = c && S.clients.get(c.id);
-          if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); } try { if (typeof acBook === 'function') acBook(cur.id, ty.v, r.total, r.num, s.mode, t.sub); } catch (eb) {}
+          if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '', sub: t.sub, uuid: r.uuid || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); } try { if (typeof acBook === 'function') acBook(cur.id, ty.v, r.total, r.num, s.mode, t.sub); } catch (eb) {}
           box.textContent = '';
           if (pre && pre.onDone) { try { pre.onDone(r); } catch (e3) {} }
           box.append(h('h3', { text: real ? 'המסמך הופק ✓' : 'מסמך ניסיון הופק ✓' }), ribbon(), h('div', { class: 'ezx-sum' }, line('סוג מסמך', ty.t), line('מספר', String(r.num || '—')), line('סה״כ', money2(r.total))));
@@ -5466,9 +5467,11 @@ firebase/app/dist/esm/index.esm.js:
     { k: 'quote', t: 'הצעת מחיר', d: 'הצעה ללקוח עם PDF, וואטסאפ ודרייב', c: '#4aa3ff' },
     { k: '305', t: 'חשבונית מס', d: 'חיוב על עבודה שבוצעה', c: '#f0b429' },
     { k: '320', t: 'חשבונית מס קבלה', d: 'חיוב ותשלום יחד', c: '#3ecf8e' },
-    { k: '400', t: 'קבלה', d: 'אישור על תשלום שהתקבל', c: '#b388ff' }
+    { k: '400', t: 'קבלה', d: 'אישור על תשלום שהתקבל', c: '#b388ff' },
+    { k: '330', t: 'חשבונית מס זיכוי', d: 'ביטול או הפחתה של חשבונית שהופקה', c: '#ff7a7a' }
   ];
   var AC = { mode: '', cid: '', f: { name: '', taxId: '', email: '', phone: '', address: '' }, rows: [], pct: null, pay: 1, qid: '', save: false, rec: null, shown: 12 };
+  function acDocById(cid, id){ var c = cid && S.clients.get(cid); return c ? (c.docs || []).filter(function(d){ return d.id === id; })[0] : null; }
   function acToday(){ try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
   function acPayFields(){
     var pd = AC.pd || (AC.pd = { date: acToday(), cd: 1, ct: 'ויזה', cnp: 3 });
@@ -5661,7 +5664,9 @@ firebase/app/dist/esm/index.esm.js:
     if (!c) return [];
     var docs = c.docs || [];
     return docs.filter(function(d){ return String(d.type) === '305'; }).map(function(d){
-      var paid = docs.filter(function(r){ return r.forDoc === d.id; }).reduce(function(t, r){ return t + (Number(r.total) || 0); }, 0);
+      var paid = docs.filter(function(r){ return r.forDoc === d.id && String(r.type) !== '330'; }).reduce(function(t, r){ return t + (Number(r.total) || 0); }, 0);
+      var cr = docs.filter(function(r){ return r.forDoc === d.id && String(r.type) === '330'; }).reduce(function(t, r){ return t + (Number(r.total) || 0); }, 0);
+      paid += cr;
       return { d: d, paid: paid, rem: Math.max(0, Math.round(((Number(d.total) || 0) - paid) * 100) / 100) };
     }).filter(function(x){ return x.rem > 0.009; });
   }
@@ -5689,6 +5694,7 @@ firebase/app/dist/esm/index.esm.js:
     var c = S.clients.get(cid); if (!c) return; total = Number(total) || 0; if (!total) return;
     var o = Object.assign({}, c), note = null;
     if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round((Number(sub) || total) * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
+    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((Number(o.dealTotal) - (Number(sub) || total)) * 100) / 100); note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
     if (type === 320 || type === 400) { o.payments = (o.payments || []).concat([{ id: newId(), amount: total, stage: '', at: new Date().toISOString(), note: (type === 320 ? 'חשבונית מס קבלה ' : 'קבלה ') + (num || '') }]); note = (note ? note + ' והתשלום נרשם' : 'התשלום נרשם בהתחשבנות'); }
     if (note) { save('clients', o); toast(note); }
   }
@@ -5727,6 +5733,17 @@ firebase/app/dist/esm/index.esm.js:
           h('button', { class: 'btn sm', type: 'button', text: 'סגור את כל היתרה (' + money2(cur.rem) + ')', on: { click: function(){ AC.amt = cur.rem; acApplyRcpt(); acRender(); } } }), wn);
       }
     }
+    if (AC.mode === '330') {
+      var c3 = AC.cid && S.clients.get(AC.cid), ds = c3 ? (c3.docs || []).filter(function(d){ return String(d.type) === '305' || String(d.type) === '320'; }) : [];
+      var cS = h('select', { 'aria-label': 'חשבונית לזיכוי', on: { change: function(){
+        var d = ds.filter(function(z){ return z.id === cS.value; })[0]; AC.inv = d ? d.id : '';
+        if (d) { var sb = Number(d.sub) || Math.round((Number(d.total) || 0) / (1 + (Number(AC.pct) || 0) / 100) * 100) / 100; AC.rows = [{ desc: 'זיכוי עבור ' + (d.typeName || 'חשבונית') + ' ' + (d.number || ''), qty: 1, price: sb }]; }
+        acRender(); } } },
+        h('option', { value: '', text: c3 ? (ds.length ? 'ללא קישור לחשבונית, או בחר חשבונית לזיכוי…' : 'אין חשבוניות מס ללקוח: זיכוי חופשי') : 'ללא קישור לחשבונית (או בחר לקוח)' }),
+        ds.map(function(d){ return h('option', { value: d.id, text: (d.typeName || 'חשבונית') + ' ' + (d.number || '') + ' · ' + money2(d.total) + (d.mode === 'demo' ? ' · ניסיון' : '') }); }));
+      cS.value = AC.inv;
+      rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לזיכוי (לא חובה, אפשר לשנות את הסכום לזיכוי חלקי)' }), cS);
+    }
     var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ var p = S.products.get(catS.value); if (p) { AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); } catS.value = ''; } } },
       h('option', { value: '', text: cat.length ? 'הוסף מוצר מהקטלוג…' : 'הקטלוג ריק' }), cat.map(function(p){ return h('option', { value: p.id, text: p.name + ' · ' + money2(p.price) }); }));
     var qs = Array.from(S.quotes.values()).filter(function(q){ return !AC.cid || q.clientId === AC.cid || (!q.clientId && q.name === AC.f.name); }).sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
@@ -5747,7 +5764,7 @@ firebase/app/dist/esm/index.esm.js:
       if (et.pay) { var pe = ezPayErr(AC.pay, AC.pd); if (pe) { toast(pe); return; } }
       var c = AC.cid ? S.clients.get(AC.cid) : null;
       if (!c && AC.save) { c = newClientFrom({ name: AC.f.name.trim(), phone: AC.f.phone.trim(), address: AC.f.address.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.replace(/\D/g, '') }); save('clients', c); AC.cid = c.id; toast('הלקוח נשמר ברשימת הלקוחות'); }
-      ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t, pd: Object.assign({}, AC.pd) }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });
+      ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t, pd: Object.assign({}, AC.pd), parent: (AC.mode === '330' && AC.inv && acDocById(AC.cid, AC.inv)) ? acDocById(AC.cid, AC.inv).uuid : '' }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });
     } } });
     box.append(
       h('div', { class: 'ac-top' }, h('h2', { text: ty.t + ' חדשה' }), acEnvChip(), h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet('', true); window.scrollTo(0, 0); } } })),
