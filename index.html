@@ -5128,7 +5128,7 @@ firebase/app/dist/esm/index.esm.js:
     syncSaveClient();
   });
   $('#qNew').addEventListener('click', function(){ resetQuote(null); });
-  $('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) openQuote(c); });
+  $('#dQuote').textContent = 'הנהלת חשבונות'; $('#dInv').style.display = 'none'; $('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) acOpenHub(c); });
 
   /* ---------- invoice draft for EZcount ---------- */
   var EZ_URL = 'https://www.ezcount.co.il/EZcountApp.html#/dashboard';
@@ -5313,7 +5313,7 @@ firebase/app/dist/esm/index.esm.js:
         try {
           var r = await ezCall(s.mode, ty, payV, data, mail);
           var cur = c && S.clients.get(c.id);
-          if (cur) { var docs = (cur.docs || []).concat([{ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '' }]); save('clients', Object.assign({}, cur, { docs: docs })); }
+          if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); }
           box.textContent = '';
           if (pre && pre.onDone) { try { pre.onDone(r); } catch (e3) {} }
           box.append(h('h3', { text: real ? 'המסמך הופק ✓' : 'מסמך ניסיון הופק ✓' }), ribbon(), h('div', { class: 'ezx-sum' }, line('סוג מסמך', ty.t), line('מספר', String(r.num || '—')), line('סה״כ', money2(r.total))));
@@ -5408,18 +5408,20 @@ firebase/app/dist/esm/index.esm.js:
     return res.slice(0, 5).map(function(x){ return x.c; });
   }
   /* הצעות לקוחות מתחת לשדה: בוחרים אחת, או ממשיכים להקליד ומתעלמים */
-  function clientSuggest(input, pick){
+  function clientSuggest(input, pick, opts){
     var box = null;
     var close = function(){ if (box) { box.remove(); box = null; } };
-    input.addEventListener('input', function(){
+    var show = function(){
       close();
-      var list = clientMatches(input.value);
+      var list = input.value.trim() ? clientMatches(input.value) : (opts && opts.browse ? Array.from(S.clients.values()).sort(function(x, y){ return (x.name || '').localeCompare(y.name || '', 'he'); }).slice(0, 8) : []);
       if (!list.length) return;
       var w = input.parentNode; if (!w || !w.classList || !w.classList.contains('mw')) return;
       box = h('div', { class: 'ta', role: 'listbox' }, h('div', { class: 'tah', text: 'לקוחות במערכת, בחר או המשך להקליד' }),
         list.map(function(c){ return h('button', { type: 'button', role: 'option', on: { mousedown: function(e){ e.preventDefault(); }, click: function(){ close(); micStop(); pick(c); } } }, h('span', { text: c.name }), h('small', { text: c.phone || '' })); }));
       w.append(box);
-    });
+    };
+    input.addEventListener('input', show);
+    if (opts && opts.browse) input.addEventListener('focus', show);
     input.addEventListener('blur', function(){ setTimeout(function(){ if (!MIC.cur) close(); }, 180); });
     input.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
   }
@@ -5428,7 +5430,10 @@ firebase/app/dist/esm/index.esm.js:
     var qn = $('#qName');
     if (qn && !(qn.parentNode && qn.parentNode.classList && qn.parentNode.classList.contains('mw'))) {
       micWrap(qn);
-      clientSuggest(qn, function(c){ var sel = $('#qClient'); sel.value = c.id; sel.dispatchEvent(new Event('change')); });
+      clientSuggest(qn, function(c){ var sel = $('#qClient'); sel.value = c.id; sel.dispatchEvent(new Event('change')); }, { browse: true });
+      var qsel = $('#qClient'); if (qsel && qsel.parentNode) qsel.parentNode.style.display = 'none';
+      qn.addEventListener('input', function(){ var cl = S.clients.get(qsel.value); if (cl && (cl.name || '').trim() !== qn.value.trim()) qsel.value = ''; });
+      var ql = document.querySelector('label[for=qName]'); if (ql) ql.textContent = 'לקוח: הקלד או הקלט שם, ויוצעו לקוחות מהרשימה';
     }
   })();
 
@@ -5440,7 +5445,7 @@ firebase/app/dist/esm/index.esm.js:
     { k: '400', t: 'קבלה', d: 'אישור על תשלום שהתקבל', c: '#b388ff' }
   ];
   var AC = { mode: '', cid: '', f: { name: '', taxId: '', email: '', phone: '', address: '' }, rows: [], pct: null, pay: 1, qid: '', save: false, rec: null, shown: 12 };
-  function acFresh(mode){ AC.mode = mode; AC.cid = ''; AC.f = { name: '', taxId: '', email: '', phone: '', address: '' }; AC.rows = []; AC.pct = defVat(); AC.pay = 1; AC.qid = ''; AC.save = false; }
+  function acFresh(mode){ AC.mode = mode; AC.cid = ''; AC.f = { name: '', taxId: '', email: '', phone: '', address: '' }; AC.rows = []; AC.pct = defVat(); AC.pay = 1; AC.qid = ''; AC.save = false; AC.inv = ''; AC.amt = ''; }
   (function(){
     var st = document.createElement('style');
     st.textContent = [
@@ -5485,7 +5490,8 @@ firebase/app/dist/esm/index.esm.js:
     document.head.append(st);
     var v = $('#v-quote'); if (v) v.insertBefore(h('section', { id: 'acct' }), v.firstChild);
   })();
-  function acSet(mode){
+  function acSet(mode, keep){
+    if (mode === '' && !keep) AC.hc = '';
     if (AC.rec) { try { AC.rec.stop(); } catch (e) {} }
     if (mode === 'quote' || mode === '') AC.mode = mode; else acFresh(mode);
     acRender();
@@ -5505,7 +5511,7 @@ firebase/app/dist/esm/index.esm.js:
     box.textContent = '';
     v.classList.toggle('acHub', AC.mode !== 'quote');
     if (AC.mode === 'quote') {
-      box.append(h('div', { class: 'ac-top' }, h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet(''); window.scrollTo(0, 0); } } })));
+      box.append(h('div', { class: 'ac-top' }, h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet('', true); window.scrollTo(0, 0); } } })));
       return;
     }
     if (!AC.mode) { acHub(box); return; }
@@ -5513,9 +5519,10 @@ firebase/app/dist/esm/index.esm.js:
   }
   function acHub(box){
     var cards = h('div', { class: 'ac-types' }, AC_TYPES.map(function(x){
-      return h('button', { class: 'ac-type', type: 'button', style: '--ac:' + x.c, on: { click: function(){ acSet(x.k); window.scrollTo(0, 0); if (x.k === 'quote') setTimeout(function(){ $('#qNew').click(); }, 30); } } }, h('b', { text: x.t }), h('span', { text: x.d }));
+      return h('button', { class: 'ac-type', type: 'button', style: '--ac:' + x.c, on: { click: function(){ var hc = AC.hc && S.clients.get(AC.hc); acSet(x.k); if (x.k === 'quote') { if (hc) openQuote(hc); else setTimeout(function(){ $('#qNew').click(); }, 30); } else if (hc) { acFillClient(hc.id); acRender(); } window.scrollTo(0, 0); } } }, h('b', { text: x.t }), h('span', { text: x.d }));
     }));
-    var docs = acDocs(), list = h('div', { class: 'ac-list' });
+    var hcl = AC.hc && S.clients.get(AC.hc), docs = acDocs(), list = h('div', { class: 'ac-list' });
+    if (hcl) docs = docs.filter(function(x){ return (x.q && (x.q.clientId === hcl.id || (!x.q.clientId && x.q.name === hcl.name))) || (x.d && (hcl.docs || []).indexOf(x.d) >= 0); });
     if (!docs.length) list.append(h('div', { class: 'ac-empty', text: 'עוד לא נוצרו מסמכים.' }));
     docs.slice(0, AC.shown).forEach(function(x){
       list.append(h('div', { class: 'ac-li' },
@@ -5528,8 +5535,9 @@ firebase/app/dist/esm/index.esm.js:
     if (docs.length > AC.shown) list.append(h('button', { class: 'btn sm ghost', type: 'button', text: 'הצג עוד', on: { click: function(){ AC.shown += 12; acRender(); } } }));
     box.append(
       h('div', { class: 'ac-top' }, h('h2', { text: 'הנהלת חשבונות' }), acEnvChip()),
-      h('section', { class: 'panel ac-sec' }, h('h3', { text: 'מה להפיק?' }), cards),
-      h('section', { class: 'panel ac-sec' }, h('h3', { text: 'מסמכים אחרונים' }), list));
+      hcl ? h('div', { class: 'ac-chk' }, h('b', { text: 'לקוח: ' + hcl.name }), h('button', { class: 'btn sm', type: 'button', text: 'כל הלקוחות', on: { click: function(){ AC.hc = ''; acRender(); } } }), h('button', { class: 'btn sm ghost', type: 'button', text: 'חזרה לכרטיס', on: { click: function(){ setView('clients'); } } })) : null,
+      h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מה להפיק ל' + hcl.name + '?' : 'מה להפיק?' }), cards),
+      h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מסמכים של הלקוח' : 'מסמכים אחרונים' }), list));
   }
   function acCalc(){
     var rs = AC.rows.filter(function(r){ return (r.desc || '').trim() || r.price; }), sub = rs.reduce(function(t, r){ return t + r.qty * r.price; }, 0), pct = Number(AC.pct) || 0, vat = sub * pct / 100;
@@ -5576,23 +5584,49 @@ firebase/app/dist/esm/index.esm.js:
         h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר פריט', on: { click: function(){ AC.rows.splice(AC.rows.indexOf(r), 1); acRows(); acTotals(); } } })));
     });
   }
+  function acOpenInvs(c){
+    if (!c) return [];
+    var docs = c.docs || [];
+    return docs.filter(function(d){ return String(d.type) === '305'; }).map(function(d){
+      var paid = docs.filter(function(r){ return r.forDoc === d.id; }).reduce(function(t, r){ return t + (Number(r.total) || 0); }, 0);
+      return { d: d, paid: paid, rem: Math.max(0, Math.round(((Number(d.total) || 0) - paid) * 100) / 100) };
+    }).filter(function(x){ return x.rem > 0.009; });
+  }
+  function acApplyRcpt(){
+    var c = AC.cid && S.clients.get(AC.cid), x = acOpenInvs(c).filter(function(y){ return y.d.id === AC.inv; })[0];
+    if (!x) return;
+    var amt = Number(AC.amt) || 0, pct = Number(AC.pct) || 0;
+    AC.rows = [{ desc: 'קבלה עבור חשבונית מס ' + (x.d.number || '') + (amt < x.rem - 0.009 ? ' (תשלום חלקי)' : ''), qty: 1, price: Math.round(amt / (1 + pct / 100) * 100) / 100 }];
+  }
   function acFillClient(id){
-    var c = S.clients.get(id); AC.cid = id || '';
+    var c = S.clients.get(id); AC.cid = id || ''; AC.inv = ''; AC.amt = '';
     if (c) AC.f = { name: c.name || '', taxId: c.taxId || '', email: c.email || '', phone: c.phone || '', address: c.address || '' };
   }
   function acEditor(box){
     var ty = AC_TYPES.filter(function(x){ return x.k === AC.mode; })[0], et = EZ_TYPES.filter(function(x){ return String(x.v) === AC.mode; })[0];
     var fi = function(key, label, ltr, wide, type){
       var i = h('input', { value: AC.f[key] || '', class: ltr ? 'ltr' : '', type: type || 'text', autocomplete: 'off', on: { input: function(){ AC.f[key] = i.value; if (key === 'name') saveW.hidden = !!AC.cid || !i.value.trim(); } } });
-      if (key === 'name') { var w = micWrap(i); clientSuggest(i, function(c){ acFillClient(c.id); acRender(); }); return h('div', { class: wide ? 'wide' : '' }, h('label', { text: label }), w); }
+      if (key === 'name') { var w = micWrap(i); clientSuggest(i, function(c){ acFillClient(c.id); acRender(); }, { browse: true }); return h('div', { class: wide ? 'wide' : '' }, h('label', { text: label }), w, AC.cid ? h('div', { class: 'ac-chk' }, h('span', { text: '✓ לקוח מהרשימה' }), h('button', { class: 'btn sm', type: 'button', text: 'נקה', on: { click: function(){ AC.cid = ''; AC.f = { name: '', taxId: '', email: '', phone: '', address: '' }; acRender(); } } })) : null); }
       return h('div', { class: wide ? 'wide' : '' }, h('label', { text: label }), i);
     };
-    var clients = Array.from(S.clients.values()).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
-    var cs = h('select', { 'aria-label': 'לקוח', on: { change: function(){ acFillClient(cs.value); acRender(); } } }, h('option', { value: '', text: '— לקוח חדש או הקלדה ידנית —' }), clients.map(function(c){ return h('option', { value: c.id, text: c.name }); }));
-    cs.value = AC.cid;
     var saveC = h('input', { type: 'checkbox', checked: AC.save, on: { change: function(){ AC.save = saveC.checked; } } });
     var saveW = h('label', { class: 'ac-chk', hidden: !!AC.cid || !AC.f.name.trim() }, saveC, h('span', { text: 'שמור כלקוח חדש' }));
     var cat = Array.from(S.products.values()).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
+    var rcpt = null;
+    if (AC.mode === '400') {
+      var cc = AC.cid && S.clients.get(AC.cid), invs = acOpenInvs(cc), cur = invs.filter(function(y){ return y.d.id === AC.inv; })[0];
+      var invS = h('select', { 'aria-label': 'חשבונית לסגירה', on: { change: function(){ var y = invs.filter(function(z){ return z.d.id === invS.value; })[0]; AC.inv = y ? y.d.id : ''; AC.amt = y ? y.rem : ''; if (y) acApplyRcpt(); else AC.rows = []; acRender(); } } },
+        h('option', { value: '', text: !cc ? 'בחר לקוח כדי לראות חשבוניות פתוחות' : (invs.length ? 'בחר חשבונית מס לסגירה…' : 'אין חשבוניות מס פתוחות ללקוח') }),
+        invs.map(function(y){ return h('option', { value: y.d.id, text: 'חשבונית ' + (y.d.number || '') + ' · ' + money2(y.d.total) + (y.paid ? ' · שולם ' + money2(y.paid) : '') + ' · נשאר ' + money2(y.rem) }); }));
+      invS.value = AC.inv;
+      rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לסגירה' }), invS);
+      if (cur) {
+        var ai = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', class: 'ltr', value: AC.amt, on: { input: function(){ AC.amt = ai.value; acApplyRcpt(); acRows(); acTotals(); wn.textContent = (Number(ai.value) || 0) > cur.rem + 0.009 ? 'הסכום גבוה מהיתרה הפתוחה (' + money2(cur.rem) + ')' : 'יתרה אחרי הקבלה: ' + money2(Math.max(0, cur.rem - (Number(ai.value) || 0))); } } });
+        var wn = h('div', { class: 'ac-empty', text: 'יתרה אחרי הקבלה: ' + money2(Math.max(0, cur.rem - (Number(AC.amt) || 0))) });
+        rcpt.append(h('label', { text: 'סכום ששולם עכשיו, כולל מע״מ (אפשר פחות מהיתרה לתשלום חלקי)' }), ai,
+          h('button', { class: 'btn sm', type: 'button', text: 'סגור את כל היתרה (' + money2(cur.rem) + ')', on: { click: function(){ AC.amt = cur.rem; acApplyRcpt(); acRender(); } } }), wn);
+      }
+    }
     var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ var p = S.products.get(catS.value); if (p) { AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); } catS.value = ''; } } },
       h('option', { value: '', text: cat.length ? 'הוסף מוצר מהקטלוג…' : 'הקטלוג ריק' }), cat.map(function(p){ return h('option', { value: p.id, text: p.name + ' · ' + money2(p.price) }); }));
     var qs = Array.from(S.quotes.values()).filter(function(q){ return !AC.cid || q.clientId === AC.cid || (!q.clientId && q.name === AC.f.name); }).sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
@@ -5612,19 +5646,22 @@ firebase/app/dist/esm/index.esm.js:
       if (!t.rows.length || !(t.sub > 0)) { toast('הוסף לפחות פריט אחד עם מחיר'); return; }
       var c = AC.cid ? S.clients.get(AC.cid) : null;
       if (!c && AC.save) { c = newClientFrom({ name: AC.f.name.trim(), phone: AC.f.phone.trim(), address: AC.f.address.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.replace(/\D/g, '') }); save('clients', c); AC.cid = c.id; toast('הלקוח נשמר ברשימת הלקוחות'); }
-      ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t }, AC.qid, { type: et.v, pay: AC.pay, onDone: function(){ acSet(''); } });
+      ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });
     } } });
     box.append(
-      h('div', { class: 'ac-top' }, h('h2', { text: ty.t + ' חדשה' }), acEnvChip(), h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet(''); window.scrollTo(0, 0); } } })),
-      h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פרטי לקוח' }), h('div', {}, h('label', { text: 'לקוח מהרשימה' }), cs),
-        h('div', { class: 'ac-grid' }, fi('name', 'שם לקוח', false, true), fi('taxId', 'מספר ת.ז. / ח.פ', true), fi('phone', 'טלפון', true), fi('email', 'אימייל', true, false, 'email'), fi('address', 'כתובת', false)), saveW),
+      h('div', { class: 'ac-top' }, h('h2', { text: ty.t + ' חדשה' }), acEnvChip(), h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet('', true); window.scrollTo(0, 0); } } })),
+      h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פרטי לקוח' }), 
+        h('div', { class: 'ac-grid' }, fi('name', 'לקוח: הקלד או הקלט שם, ויוצעו לקוחות מהרשימה', false, true), fi('taxId', 'מספר ת.ז. / ח.פ', true), fi('phone', 'טלפון', true), fi('email', 'אימייל', true, false, 'email'), fi('address', 'כתובת', false)), saveW),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פריטים' }),
-        h('div', { class: 'ac-tools' }, catS, qsS), h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
+        rcpt, AC.mode === '400' ? null : h('div', { class: 'ac-tools' }, catS, qsS), AC.mode === '400' ? null : h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
         AC.rowsEl),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'סיכום' }),
         h('div', { class: 'ac-grid' }, h('div', {}, h('label', { text: 'מע״מ %' }), pct), et.pay ? h('div', {}, h('label', { text: 'אמצעי תשלום' }), pay) : h('div', {})),
-        AC.totEl, h('div', { class: 'ac-go' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: function(){ acSet(''); } } }))));
+        AC.totEl, h('div', { class: 'ac-go' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: function(){ acSet('', true); } } }))));
     acRows(); acTotals();
+  }
+  function acOpenHub(c){
+    setView('quote', false, function(){ acSet(''); AC.hc = c.id; acRender(); window.scrollTo(0, 0); });
   }
   function acOpenDoc(type, c){
     setView('quote', false, function(){ acSet(type); if (c) { acFillClient(c.id); acRender(); } window.scrollTo(0, 0); });
