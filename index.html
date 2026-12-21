@@ -2624,7 +2624,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   var AK = { get: function(){ try { return localStorage.getItem('cip-ak') || ''; } catch (e) { return ''; } },
     set: function(v){ try { if (v) localStorage.setItem('cip-ak', v); else localStorage.removeItem('cip-ak'); } catch (e) {} },
-    ask: function(){ var v = window.prompt('הדבק כאן מפתח API: של Google Gemini (חינמי, מתחיל ב-AIza) או של Claude (נשמר רק בטאבלט הזה, לא באתר):', ''); if (v && v.trim()) { AK.set(v.trim()); return true; } return false; } };
+    ask: function(){ var v = window.prompt('הדבק כאן מפתח API: של Google Gemini (חינמי, מתחיל ב-AIza או AQ) או של Claude (נשמר רק בטאבלט הזה, לא באתר):', ''); if (v && v.trim()) { AK.set(v.trim()); return true; } return false; } };
   window.CIP_AK = AK;
   function smpCall(input, opts){
     opts = opts || {};
@@ -2634,7 +2634,7 @@ firebase/app/dist/esm/index.esm.js:
     var model = opts.modelTier === 'complex' ? 'claude-opus-5-5' : (opts.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
     if (opts.model) model = opts.model;
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
-    if (/^AIza/.test(key)) {
+    if (!/^sk-/.test(key)) {
       var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; });
       return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', { method: 'POST', signal: opts.signal || ctl.signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: gc, generationConfig: { maxOutputTokens: 4096 } }) }).then(function(r){
