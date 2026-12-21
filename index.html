@@ -5592,6 +5592,15 @@ firebase/app/dist/esm/index.esm.js:
     if (!AC.mode) { acHub(box); return; }
     acEditor(box);
   }
+  function acDemoClear(){
+    var n = 0; S.clients.forEach(function(c){ (c.docs || []).forEach(function(d){ if (d.mode === 'demo') n++; }); });
+    if (!n) return null;
+    var armed = false, b = h('button', { class: 'btn', type: 'button', text: 'מחק את כל מסמכי הניסיון (' + n + ')', on: { click: function(){
+      if (!armed) { armed = true; b.textContent = 'לחץ שוב לאישור: ימחקו ' + n + ' מסמכי ניסיון מהרשימה'; setTimeout(function(){ armed = false; try { b.textContent = 'מחק את כל מסמכי הניסיון (' + n + ')'; } catch (e) {} }, 6000); return; }
+      S.clients.forEach(function(c){ if ((c.docs || []).some(function(d){ return d.mode === 'demo'; })) save('clients', Object.assign({}, c, { docs: c.docs.filter(function(d){ return d.mode !== 'demo'; }) })); });
+      toast('מסמכי הניסיון נמחקו'); acRender(); } } });
+    return h('div', { class: 'ac-go' }, b);
+  }
   function acHub(box){
     var cards = h('div', { class: 'ac-types' }, AC_TYPES.map(function(x){
       return h('button', { class: 'ac-type', type: 'button', style: '--ac:' + x.c, on: { click: function(){ var hc = AC.hc && S.clients.get(AC.hc); acSet(x.k); if (x.k === 'quote') { if (hc) openQuote(hc); else setTimeout(function(){ $('#qNew').click(); }, 30); } else if (hc) { acFillClient(hc.id); acRender(); } window.scrollTo(0, 0); } } }, h('b', { text: x.t }), h('span', { text: x.d }));
@@ -5613,7 +5622,7 @@ firebase/app/dist/esm/index.esm.js:
       h('div', { class: 'ac-top' }, h('h2', { text: 'הנהלת חשבונות' }), acEnvChip()),
       hcl ? h('div', { class: 'ac-chk' }, h('b', { text: 'לקוח: ' + hcl.name }), h('button', { class: 'btn sm', type: 'button', text: 'כל הלקוחות', on: { click: function(){ AC.hc = ''; acRender(); } } }), h('button', { class: 'btn sm ghost', type: 'button', text: 'חזרה לכרטיס', on: { click: function(){ setView('clients'); } } })) : null,
       h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מה להפיק ל' + hcl.name + '?' : 'מה להפיק?' }), cards),
-      h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מסמכים של הלקוח' : 'מסמכים אחרונים' }), list));
+      h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מסמכים של הלקוח' : 'מסמכים אחרונים' }), list, acDemoClear()));
   }
   function acCalc(){
     var rs = AC.rows.filter(function(r){ return (r.desc || '').trim() || r.price; }), sub = rs.reduce(function(t, r){ return t + r.qty * r.price; }, 0), pct = Number(AC.pct) || 0, vat = sub * pct / 100;
