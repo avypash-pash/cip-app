@@ -3895,6 +3895,7 @@ firebase/app/dist/esm/index.esm.js:
     try { closeSearch(); } catch (e) {}
   }
   function setViewNow(v, noPush){
+    try { closeFloats(); } catch (e) {}
     if (UI.view && UI.view !== v) resetSearches();
     if (v === 'home') HIST.length = 0;
     else if (!noPush && UI.view && UI.view !== v) { HIST.length = 0; HIST.push(UI.view); }
@@ -6618,6 +6619,7 @@ firebase/app/dist/esm/index.esm.js:
     }
     function ctxActs(){
       var v = UI.view;
+      if ($('#catalog') && !$('#catalog').hidden) return [['מוצר חדש', 'box', function(){ focusIn('#cName'); }]];
       var ed = $('#editor'), et = document.querySelector('.etabs .stab[aria-selected="true"]');
       if (ed && !ed.hidden && et && et.dataset.etab === 'sys') {
         var addSys = function(id, key){ return function(){ var cb = $(id); if (!cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); } else { UI.sysTab = key; syncSys(); } }; };
