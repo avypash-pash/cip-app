@@ -5972,7 +5972,7 @@ firebase/app/dist/esm/index.esm.js:
   function sessTouch(){ try { localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} try { sessionStorage.setItem('cip-alive', '1'); } catch (e) {} }
   function sessClear(){ try { localStorage.removeItem('cip-sess'); } catch (e) {} try { sessionStorage.removeItem('cip-alive'); } catch (e) {} }
   function sessAlive(){ try { return sessionStorage.getItem('cip-alive') === '1'; } catch (e) { return true; } }
-  function sessFresh(){ try { var t = Number(localStorage.getItem('cip-sess') || 0); return t > 0 && Date.now() - t < IDLE_MS && sessAlive(); } catch (e) { return false; } }
+  function sessFresh(){ try { var t = Number(localStorage.getItem('cip-sess') || 0); return t > 0 && Date.now() - t < IDLE_MS; } catch (e) { return false; } }
   /* ---------- fingerprint (WebAuthn, this device only) ---------- */
   var FPK = 'cip-fp';
   function b64u(buf){ var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
