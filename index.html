@@ -4542,7 +4542,7 @@ firebase/app/dist/esm/index.esm.js:
     renderQuotes(); showDriveInfo();
     setTimeout(function(){
       var m = S.settings.get('main') || {};
-      if (mcp && driveOn() && window.GDRV.has() && (!m.liveFilesX || getDirty())) scheduleDrive(3000);
+      if (mcp && driveOn() && window.GDRV.has() && (!m.xLiveFilesX || getDirty())) scheduleDrive(3000);
     }, 4500);
   })();
   var DRIVE = 'Google Drive', GMAIL = 'Gmail';
@@ -4574,7 +4574,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   async function driveFolder(){
     var m = S.settings.get('main') || {};
-    if (m.driveFolderIdX) return m.driveFolderIdX;
+    if (m.xDriveFolderIdX) return m.xDriveFolderIdX;
     var id = null;
     try {
       var r = await mcp.callTool(DRIVE, 'search_files', { query: "title = 'C.I.P - חיצוני' and mimeType = 'application/vnd.google-apps.folder' and trashed = false", excludeContentSnippets: true, pageSize: 3 });
@@ -4584,7 +4584,7 @@ firebase/app/dist/esm/index.esm.js:
       var c = await mcp.callTool(DRIVE, 'create_file', { title: 'C.I.P - חיצוני', contentMimeType: 'application/vnd.google-apps.folder' });
       var p = c && c.payload; id = p && (p.id || (p.file && p.file.id)) || null;
     }
-    if (id) save('settings', Object.assign({ id: 'main' }, m, { driveFolderIdX: id }));
+    if (id) save('settings', Object.assign({ id: 'main' }, m, { xDriveFolderIdX: id }));
     return id;
   }
   async function driveSub(name){
@@ -4719,7 +4719,7 @@ firebase/app/dist/esm/index.esm.js:
     if (!mcp || !driveOn()) return;
     driveBusy = true; var ok = false;
     try {
-      var live = Object.assign({}, m0.liveFilesX || {});
+      var live = Object.assign({}, m0.xLiveFilesX || {});
       var jobs = [{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) } }];
       var XT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsxJobs = null;
       try {
@@ -4752,7 +4752,7 @@ firebase/app/dist/esm/index.esm.js:
       ['clients', 'tasks', 'debts', 'quotes'].forEach(function(k){ if (live[k] && !jobs.some(function(j){ return j.key === k; })) { var id0 = live[k]; delete live[k]; mcp.callTool(DRIVE, 'trash_file', { fileId: id0 }).catch(function(){}); } });
       if (m0.liveFileId) { try { await mcp.callTool(DRIVE, 'trash_file', { fileId: m0.liveFileId }); } catch (e) {} }
       var cur = S.settings.get('main') || m0;
-      save('settings', Object.assign({ id: 'main' }, cur, { liveFilesX: live, liveFileId: '', lastDrive: Date.now() }));
+      save('settings', Object.assign({ id: 'main' }, cur, { xLiveFilesX: live, liveFileId: '', lastDrive: Date.now() }));
       setDirty(false); ok = true;
     } catch (e) {
       toast(mcpMsg(e, 'Google Drive'));
@@ -6187,7 +6187,7 @@ firebase/app/dist/esm/index.esm.js:
         add++;
       });
       var gone = 0;
-      if (files.length < 100) {
+      if (false) {
         var ids = {}; files.forEach(function(f){ if (f && f.id) ids[f.id] = 1; });
         plList().forEach(function(x){ if (x.driveId && !ids[x.driveId] && Date.now() - (x.at || 0) > 600000) { remove('settings', x.id); gone++; } });
       }
@@ -6553,7 +6553,7 @@ firebase/app/dist/esm/index.esm.js:
   function renderPlans(c){
     var ul = $('#pnList'); if (!ul) return; ul.textContent = '';
     $('#pnLbl').hidden = !mcp;
-    var fid = (S.settings.get('main') || {})['sub_' + pnDir(c)], fo = $('#pnOpen');
+    var fid = (S.settings.get('main') || {})['xsub_' + pnDir(c)], fo = $('#pnOpen');
     fo.hidden = !fid; if (fid) fo.href = 'https://drive.google.com/drive/folders/' + encodeURIComponent(fid);
     $('#pnInfo').textContent = mcp ? 'נשמרות בדרייב, בתיקייה "' + pnDir(c) + '" בתוך C.I.P' : 'שמירת תוכניות זמינה כשהחיבור לדרייב פעיל';
     PN.rows.filter(function(r){ return r.cid === c.id; }).forEach(function(u){
