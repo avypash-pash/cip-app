@@ -5315,7 +5315,7 @@ firebase/app/dist/esm/index.esm.js:
         try {
           var r = await ezCall(s.mode, ty, payV, data, mail);
           var cur = c && S.clients.get(c.id);
-          if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); } try { if (typeof acBook === 'function') acBook(cur.id, ty.v, r.total, r.num, s.mode); } catch (eb) {}
+          if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); } try { if (typeof acBook === 'function') acBook(cur.id, ty.v, r.total, r.num, s.mode, t.sub); } catch (eb) {}
           box.textContent = '';
           if (pre && pre.onDone) { try { pre.onDone(r); } catch (e3) {} }
           box.append(h('h3', { text: real ? 'המסמך הופק ✓' : 'מסמך ניסיון הופק ✓' }), ribbon(), h('div', { class: 'ezx-sum' }, line('סוג מסמך', ty.t), line('מספר', String(r.num || '—')), line('סה״כ', money2(r.total))));
@@ -5643,12 +5643,12 @@ firebase/app/dist/esm/index.esm.js:
         h('button', { class: 'btn sm', type: 'button', text: 'הפק קבלה', on: { click: function(){ AC.inv = z.y.d.id; acOpenDoc('400', z.c); setTimeout(function(){ AC.inv = z.y.d.id; AC.amt = z.y.rem; acApplyRcpt(); acRender(); }, 80); } } })));
     });
   }
-  function acBook(cid, type, total, num, mode){
+  function acBook(cid, type, total, num, mode, sub){
     type = Number(type);
     if (mode !== 'real') return;
     var c = S.clients.get(cid); if (!c) return; total = Number(total) || 0; if (!total) return;
     var o = Object.assign({}, c), note = null;
-    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = total; note = 'סכום העסקה בכרטיס עודכן'; }
+    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round((Number(sub) || total) * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
     if (type === 320 || type === 400) { o.payments = (o.payments || []).concat([{ id: newId(), amount: total, stage: '', at: new Date().toISOString(), note: (type === 320 ? 'חשבונית מס קבלה ' : 'קבלה ') + (num || '') }]); note = (note ? note + ' והתשלום נרשם' : 'התשלום נרשם בהתחשבנות'); }
     if (note) { save('clients', o); toast(note); }
   }
