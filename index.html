@@ -6193,10 +6193,10 @@ firebase/app/dist/esm/index.esm.js:
       }
       if (manual) $('#plInfo').textContent = add || gone ? (add ? 'נוספו ' + add + ' קבצים' : '') + (add && gone ? ', ' : '') + (gone ? 'הוסרו ' + gone + ' שנמחקו בדרייב' : '') : 'הכול מעודכן, ' + files.length + ' קבצים בתיקייה'; 
       if (!manual && (add || gone)) toast((add ? 'נוספו ' + add + ' מחירונים מהדרייב' : '') + (add && gone ? ', ' : '') + (gone ? 'הוסרו ' + gone + ' שנמחקו' : ''));
-    } catch (err) { if (manual) $('#plInfo').textContent = 'הבדיקה נכשלה: ' + String((err && (err.message || err.code)) || 'שגיאה').slice(0, 150); }
+    } catch (err) { if (manual) $('#plInfo').textContent = (err && err.code === 'gauth' ? 'צריך לחבר את הדרייב מחדש. לחץ שוב על רענן' : 'הבדיקה נכשלה: ' + String((err && (err.message || err.code || err.status)) || 'שגיאה').slice(0, 150)); }
     plBusy = false;
   }
-  $('#plSync').addEventListener('click', function(){ plSync(true); });
+  $('#plSync').addEventListener('click', function(){ var go = function(){ plSync(true); }; if (window.GDRV && !window.GDRV.has()) { $('#plInfo').textContent = 'מתחבר לגוגל…'; window.GDRV.connect().then(go, function(){ $('#plInfo').textContent = 'החיבור לגוגל נכשל או בוטל. לחץ שוב ובחר את החשבון'; }); } else go(); });
   $('#plQ').addEventListener('input', renderPricelists);
   $('#plLbl').addEventListener('click', function(){ if (!PLU.busy) $('#plFile').click(); });
   $('#plFile').addEventListener('change', async function(e){
