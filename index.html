@@ -4499,15 +4499,15 @@ firebase/app/dist/esm/index.esm.js:
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', text: 'שחזר', on: { click: async function(){
             box.hidden = true; toast('משחזר…');
-            for (var i = 0; i < cl.length; i++) await save('clients', cl[i]);
-            for (var j = 0; j < tk.length; j++) await save('tasks', tk[j]);
-            for (var k = 0; k < st.length; k++) await save('settings', st[k]);
-            for (var m = 0; m < pr.length; m++) await save('products', pr[m]);
-            for (var n2 = 0; n2 < qt.length; n2++) await save('quotes', qt[n2]);
-            for (var d2 = 0; d2 < dt.length; d2++) await save('debts', dt[d2]);
-            for (var p2 = 0; p2 < pj.length; p2++) await save('projects', pj[p2]);
-            for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);
-            toast('השחזור הסתיים');
+            var jobs = [['clients', cl, 'לקוחות'], ['tasks', tk, 'משימות'], ['settings', st, 'הגדרות ומחירונים'], ['products', pr, 'מוצרים'], ['quotes', qt, 'הצעות'], ['debts', dt, 'חובות'], ['projects', pj, 'פרויקטים'], ['tithe', tt, 'מעשרות']], rpt = [];
+            for (var ji = 0; ji < jobs.length; ji++) { var okn = 0; for (var jj = 0; jj < jobs[ji][1].length; jj++) { try { await save(jobs[ji][0], jobs[ji][1][jj]); okn++; } catch (e) {} } if (jobs[ji][1].length) rpt.push(jobs[ji][2] + ' ' + okn + '/' + jobs[ji][1].length); }
+            toast('השחזור הסתיים: ' + rpt.join(', '));
+          } } }),
+          h('button', { class: 'btn', type: 'button', text: 'שחזר מוצרים בלבד', on: { click: async function(){
+            box.hidden = true; toast('משחזר ' + pr.length + ' מוצרים…');
+            var okp = 0;
+            for (var pj3 = 0; pj3 < pr.length; pj3++) { try { await save('products', pr[pj3]); okp++; } catch (e) {} }
+            toast('שוחזרו ' + okp + ' מוצרים מתוך ' + pr.length);
           } } }),
           h('button', { class: 'btn', type: 'button', text: 'שחזר משימות בלבד', on: { click: async function(){
             box.hidden = true; toast('משחזר ' + tk.length + ' משימות…');
