@@ -5449,6 +5449,7 @@ firebase/app/dist/esm/index.esm.js:
   var AC = { mode: '', cid: '', f: { name: '', taxId: '', email: '', phone: '', address: '' }, rows: [], pct: null, pay: 1, qid: '', save: false, rec: null, shown: 12 };
   function acFresh(mode){ AC.mode = mode; AC.cid = ''; AC.f = { name: '', taxId: '', email: '', phone: '', address: '' }; AC.rows = []; AC.pct = defVat(); AC.pay = 1; AC.qid = ''; AC.save = false; AC.inv = ''; AC.amt = ''; }
   (function(){
+    try { var fl = document.createElement('link'); fl.rel = 'stylesheet'; fl.href = 'https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700&display=swap'; document.head.appendChild(fl); } catch (e) {}
     var st = document.createElement('style');
     st.textContent = [
       '#v-quote.acHub > :not(#acct){display:none!important}',
@@ -5517,7 +5518,11 @@ firebase/app/dist/esm/index.esm.js:
       '#v-quote.acFlat .qmeta{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 24px;margin:22px 0}',
       '#v-quote.acFlat .qmeta .full{grid-column:1/-1}',
       '#v-quote.acFlat #quoteForm .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 24px;margin-top:22px}',
-      '#v-quote.acFlat .qtot{gap:8px 24px;font-size:1.05rem;margin:18px 0}'
+      '#v-quote.acFlat .qtot{gap:8px 24px;font-size:1.05rem;margin:18px 0}',
+      '#v-quote input,#v-quote select,#v-quote textarea,#v-quote label,#v-quote h2,#v-quote h3,#v-quote .btn,#v-quote .ac-li,#v-quote .ac-tot,.ezx-paper,.ezx-paper *{font-family:"Heebo","Assistant","Segoe UI",Arial,sans-serif}',
+      '#v-quote input.ltr,#v-quote .ltr{font-family:"Heebo","Assistant","Segoe UI",Arial,sans-serif;font-size:1.08rem;font-variant-numeric:tabular-nums}',
+      '#v-quote input,#v-quote textarea,#v-quote select{font-weight:500;letter-spacing:.1px}',
+      '#v-quote input::placeholder,#v-quote textarea::placeholder{font-weight:400;opacity:.6}'
     ].join('');
     document.head.append(st);
     var v = $('#v-quote'); if (v) v.insertBefore(h('section', { id: 'acct' }), v.firstChild);
