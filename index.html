@@ -773,6 +773,7 @@ details.more[open]>summary{margin-bottom:12px}
           <button class="btn sm" id="bBackup" type="button">גיבוי</button>
           <button class="btn sm" id="bRestore" type="button">שחזור</button>
           <button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>
+          <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>
           <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>
           <button class="btn sm" id="bDrive" type="button" hidden>שמור בדרייב</button>
           <button class="btn sm" id="bSyncNow" type="button" hidden>סנכרן עכשיו</button>
@@ -5130,6 +5131,99 @@ firebase/app/dist/esm/index.esm.js:
   function cpb(get, label){
     return h('button', { class: 'btn sm ghost invcp', type: 'button', text: 'העתק', 'aria-label': 'העתק ' + label, on: { click: function(){ var v = get(); if (v) copy(v); else toast('השדה ריק'); } } });
   }
+  /* ---------- EasyCount (EZcount) API: issue documents ---------- */
+  var EZK = 'cip-ez';
+  function ezGet(){ try { var o = JSON.parse(localStorage.getItem(EZK) || '{}'); return { key: o.key || '', email: o.email || '', mode: o.mode === 'real' ? 'real' : 'demo' }; } catch (e) { return { key: '', email: '', mode: 'demo' }; } }
+  function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
+  var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }];
+  var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
+  function ezBase(mode){ return mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il'; }
+  function ezDate(d){ d = d || new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
+  function ezSettingsLabel(){ var b = document.getElementById('bEZ'); if (!b) return; var s = ezGet(); b.textContent = s.key ? 'EasyCount מחובר ✓ (' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') + ')' : 'חיבור EasyCount'; }
+  function ezSettings(){
+    if ($('#ezSet')) return;
+    var s = ezGet(), close = function(){ var d = $('#ezSet'); if (d) d.remove(); };
+    var key = h('input', { type: 'password', class: 'ltr', autocomplete: 'off', value: s.key, placeholder: 'מפתח API' });
+    var em = h('input', { type: 'email', class: 'ltr', autocomplete: 'off', value: s.email, placeholder: 'אימייל החשבון ב־EasyCount' });
+    var mode = h('select', {}, h('option', { value: 'demo', text: 'בדיקה (demo.ezcount.co.il): מסמכי ניסיון' }), h('option', { value: 'real', text: 'אמיתי (ezcount.co.il): מסמכי מס אמיתיים' }));
+    mode.value = s.mode;
+    var dlg = h('div', { id: 'ezSet', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'חיבור EasyCount' },
+      h('div', { class: 'askbox invbox' },
+        h('h3', { text: 'חיבור EasyCount' }),
+        h('p', { text: 'המפתח נשמר רק במכשיר הזה, לא בענן ולא בגיבוי. לסביבת הבדיקה יש מפתח נפרד מזה של הסביבה האמיתית, וצריך להכניס כל פעם את המפתח של הסביבה שנבחרה.' }),
+        h('label', { text: 'סביבה' }), mode,
+        h('label', { text: 'מפתח API' }), key,
+        h('label', { text: 'אימייל החשבון' }), em,
+        h('div', { class: 'invbtns' },
+          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet({ key: key.value.trim(), email: em.value.trim(), mode: mode.value }); ezSettingsLabel(); close(); toast('החיבור נשמר (' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה') + ')'); } } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'מחק מפתח', on: { click: function(){ ezSet({ key: '', email: em.value.trim(), mode: mode.value }); ezSettingsLabel(); close(); toast('המפתח נמחק'); } } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
+    document.body.append(dlg);
+  }
+  (function(){ var b = document.getElementById('bEZ'); if (b) { b.onclick = ezSettings; ezSettingsLabel(); } })();
+
+  function ezStart(c, data, quoteId){
+    var s = ezGet();
+    if (!s.key || !s.email) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
+    if ($('#ezAsk')) return;
+    var t = data.t, rows = t.rows;
+    if (!rows.length || !(t.sub > 0)) { toast('אין פריטים עם מחיר'); return; }
+    if (!data.name) { toast('חסר שם לקוח'); return; }
+    var close = function(){ var d = $('#ezAsk'); if (d) d.remove(); };
+    var typ = h('select', { 'aria-label': 'סוג מסמך' }, EZ_TYPES.map(function(x){ return h('option', { value: String(x.v), text: x.t }); }));
+    var pay = h('select', { 'aria-label': 'אמצעי תשלום' }, EZ_PAY.map(function(x){ return h('option', { value: String(x.v), text: x.t }); }));
+    var payBox = h('div', { hidden: true }, h('label', { text: 'אמצעי תשלום' }), pay);
+    var mail = h('input', { type: 'checkbox', id: 'ezMail' }); mail.checked = !!data.email;
+    typ.addEventListener('change', function(){ var x = EZ_TYPES.find(function(y){ return String(y.v) === typ.value; }); payBox.hidden = !x.pay; });
+    var out = h('div', { class: 'invnote', hidden: true });
+    var go = h('button', { class: 'btn ' + (s.mode === 'real' ? 'rust' : 'primary'), type: 'button', text: s.mode === 'real' ? 'אשר והפק מסמך אמיתי' : 'אשר והפק מסמך ניסיון' });
+    var sum = h('div', { class: 'invtot' },
+      h('span', { text: 'לפני מע״מ: ' + money2(t.sub) }), h('span', { text: 'מע״מ ' + t.pct + '%: ' + money2(t.vat) }), h('b', { text: 'סה״כ: ' + money2(t.total) }));
+    var items = h('ol', {}, rows.map(function(r){ return h('li', { text: r.desc + ' | כמות ' + r.qty + ' | ' + money2(r.price) + ' ליחידה' }); }));
+    var dlg = h('div', { id: 'ezAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'אישור הפקת מסמך' },
+      h('div', { class: 'askbox invbox' },
+        h('h3', { text: 'אישור הפקת מסמך' }),
+        h('p', { class: 'invnote', text: s.mode === 'real' ? 'סביבה אמיתית: המסמך יירשם בהנהלת החשבונות ואי אפשר למחוק אותו.' : 'סביבת בדיקה: זה מסמך ניסיון, לא נרשם כמסמך מס אמיתי.' }),
+        h('label', { text: 'סוג מסמך' }), typ, payBox,
+        h('p', { text: 'לקוח: ' + data.name + (data.taxId ? ' · ' + data.taxId : '') + (data.email ? ' · ' + data.email : '') }),
+        items, sum,
+        h('label', { style: 'display:flex;gap:8px;align-items:center' }, mail, h('span', { text: 'שלח את המסמך ללקוח במייל' })),
+        out,
+        h('div', { class: 'invbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } }))));
+    go.addEventListener('click', async function(){
+      if (go.disabled) return;
+      go.disabled = true; var lab = go.textContent; go.textContent = 'מפיק…'; out.hidden = true;
+      var ty = EZ_TYPES.find(function(y){ return String(y.v) === typ.value; });
+      var body = { api_key: s.key, developer_email: s.email, type: ty.v, lang: 'he', currency: 'ILS',
+        customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
+        item: rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'NON' }; }),
+        price_total: Math.round(t.total * 100) / 100, send_email: mail.checked && data.email ? 1 : 0, comment: '' };
+      if (ty.pay) body.payment = [{ payment_type: Number(pay.value), payment_sum: Math.round(t.total * 100) / 100, date: ezDate() }];
+      try {
+        var r = await fetch(ezBase(s.mode) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        var j = null, raw = ''; try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
+        if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) {
+          var msg = j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + r.status));
+          throw { api: true, message: String(msg) };
+        }
+        var url = j.pdf_link || j.doc_url || '', num = j.doc_number || '';
+        var cur = S.clients.get(c.id);
+        if (cur) { var docs = (cur.docs || []).concat([{ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: num, url: url, total: Math.round(t.total * 100) / 100, mode: s.mode, quoteId: quoteId || '' }]); save('clients', Object.assign({}, cur, { docs: docs })); }
+        go.hidden = true; out.hidden = false; out.textContent = '';
+        out.append(h('b', { text: (s.mode === 'real' ? 'המסמך הופק ✓ ' : 'מסמך ניסיון הופק ✓ ') + (num ? 'מס׳ ' + num : '') }));
+        if (url) out.append(h('div', {}, h('a', { class: 'btn sm', href: url, target: '_blank', rel: 'noopener', text: 'פתח את המסמך' }), h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק קישור', on: { click: function(){ copy(url); } } })));
+        toast('המסמך הופק');
+      } catch (e) {
+        go.disabled = false; go.textContent = lab; out.hidden = false;
+        var m = e && e.api ? 'EasyCount החזירה שגיאה: ' + e.message : ((e && /Failed to fetch|NetworkError|Load failed/i.test(String(e.message || e))) ? 'הדפדפן לא הצליח להתחבר ל־EasyCount. יתכן ש־EasyCount חוסמת קריאה ישירה מהאתר (CORS), או שאין אינטרנט.' : 'שגיאה: ' + ((e && e.message) || e));
+        out.textContent = m + ' ' + 'לא הופק מסמך.';
+      }
+    });
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
+    document.body.append(dlg);
+  }
+
   function openInvoice(c){
     if ($('#invAsk')) return;
     var close = function(){ var d = $('#invAsk'); if (d) d.remove(); };
@@ -5199,6 +5293,7 @@ firebase/app/dist/esm/index.esm.js:
         tot, note,
         h('div', { class: 'invbtns' },
           h('button', { class: 'btn primary', type: 'button', text: 'העתק הכול כטקסט', on: { click: function(){ copy(text()); } } }),
+          h('button', { class: 'btn rust', type: 'button', text: 'הפק ב־EasyCount', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),
           h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),
           h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
     if (qs.length) { src.value = qs[0].id; (qs[0].rows || []).forEach(row); if (qs[0].vat != null) vatIn.value = String(qs[0].vat); } else row();
