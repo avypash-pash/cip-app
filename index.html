@@ -5133,10 +5133,11 @@ firebase/app/dist/esm/index.esm.js:
   }
   /* ---------- EasyCount (EZcount) API: issue documents ---------- */
   var EZK = 'cip-ez';
-  function ezGet(){ try { var o = JSON.parse(localStorage.getItem(EZK) || '{}'); return { key: o.key || '', email: o.email || '', mode: o.mode === 'real' ? 'real' : 'demo' }; } catch (e) { return { key: '', email: '', mode: 'demo' }; } }
+  function ezGet(){ try { var o = JSON.parse(localStorage.getItem(EZK) || '{}'); return { key: o.key || '', email: o.email || '', mode: o.mode === 'real' ? 'real' : 'demo', proxy: o.proxy || '' }; } catch (e) { return { key: '', email: '', mode: 'demo', proxy: '' }; } }
   function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
   var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }];
   var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
+  var EZ_BRIDGE = "function doPost(e) {\n  var r = JSON.parse(e.postData.contents);\n  var base = r.mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';\n  var res = UrlFetchApp.fetch(base + '/api/createDoc', {\n    method: 'post', contentType: 'application/json',\n    payload: JSON.stringify(r.body), muteHttpExceptions: true\n  });\n  return ContentService.createTextOutput(res.getContentText())\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
   function ezBase(mode){ return mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il'; }
   function ezDate(d){ d = d || new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
   function ezSettingsLabel(){ var b = document.getElementById('bEZ'); if (!b) return; var s = ezGet(); b.textContent = s.key ? 'EasyCount מחובר ✓ (' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') + ')' : 'חיבור EasyCount'; }
@@ -5147,6 +5148,7 @@ firebase/app/dist/esm/index.esm.js:
     var em = h('input', { type: 'email', class: 'ltr', autocomplete: 'off', value: s.email, placeholder: 'אימייל החשבון ב־EasyCount' });
     var mode = h('select', {}, h('option', { value: 'demo', text: 'בדיקה (demo.ezcount.co.il): מסמכי ניסיון' }), h('option', { value: 'real', text: 'אמיתי (ezcount.co.il): מסמכי מס אמיתיים' }));
     mode.value = s.mode;
+    var px = h('input', { type: 'url', class: 'ltr', autocomplete: 'off', value: s.proxy, placeholder: 'https://script.google.com/macros/s/.../exec' });
     var dlg = h('div', { id: 'ezSet', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'חיבור EasyCount' },
       h('div', { class: 'askbox invbox' },
         h('h3', { text: 'חיבור EasyCount' }),
@@ -5154,9 +5156,11 @@ firebase/app/dist/esm/index.esm.js:
         h('label', { text: 'סביבה' }), mode,
         h('label', { text: 'מפתח API' }), key,
         h('label', { text: 'אימייל החשבון' }), em,
+        h('label', { text: 'כתובת הגשר (Apps Script), אם הדפדפן נחסם' }), px,
+        h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק את קוד הגשר', on: { click: function(){ copy(EZ_BRIDGE); } } }),
         h('div', { class: 'invbtns' },
-          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet({ key: key.value.trim(), email: em.value.trim(), mode: mode.value }); ezSettingsLabel(); close(); toast('החיבור נשמר (' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה') + ')'); } } }),
-          h('button', { class: 'btn ghost', type: 'button', text: 'מחק מפתח', on: { click: function(){ ezSet({ key: '', email: em.value.trim(), mode: mode.value }); ezSettingsLabel(); close(); toast('המפתח נמחק'); } } }),
+          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet({ key: key.value.trim(), email: em.value.trim(), mode: mode.value, proxy: px.value.trim() }); ezSettingsLabel(); close(); toast('החיבור נשמר (' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה') + ')'); } } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'מחק מפתח', on: { click: function(){ ezSet({ key: '', email: em.value.trim(), mode: mode.value, proxy: px.value.trim() }); ezSettingsLabel(); close(); toast('המפתח נמחק'); } } }),
           h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
     document.body.append(dlg);
@@ -5201,7 +5205,7 @@ firebase/app/dist/esm/index.esm.js:
         price_total: Math.round(t.total * 100) / 100, send_email: mail.checked && data.email ? 1 : 0, comment: '' };
       if (ty.pay) body.payment = [{ payment_type: Number(pay.value), payment_sum: Math.round(t.total * 100) / 100, date: ezDate() }];
       try {
-        var r = await fetch(ezBase(s.mode) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
+        var r = s.proxy ? await fetch(s.proxy, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ mode: s.mode, body: body }) }) : await fetch(ezBase(s.mode) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
         var j = null, raw = ''; try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
         if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) {
           var msg = j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + r.status));
