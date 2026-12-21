@@ -5303,7 +5303,7 @@ firebase/app/dist/esm/index.esm.js:
           h('tbody', {}, rows.map(function(r){ return h('tr', {}, h('td', { text: r.desc }), h('td', { class: 'n', text: String(r.qty) }), h('td', { class: 'n', text: money2(r.price) }), h('td', { class: 'n', text: money2(r.qty * r.price) })); }))),
         h('div', { class: 'ezx-tot' }, line('לפני מע״מ', money2(t.sub)), line('מע״מ ' + t.pct + '%', money2(t.vat)), h('div', { class: 'g' }, h('span', { text: 'סה״כ לתשלום' }), h('b', { text: money2(t.total) }))),
         ty.pay ? h('div', { text: 'אמצעי תשלום: ' + (EZ_PAY.find(function(p){ return p.v === payV; }) || {}).t + ezPayDesc(payV, data.pd) }) : null);
-      var demoBtn = real ? h('button', { class: 'btn', type: 'button', text: 'תצוגה ב־EasyCount (ניסיון)' }) : null;
+      var demoBtn = null;
       if (demoBtn) demoBtn.addEventListener('click', async function(){
         if (demoBtn.disabled) return;
         if (!ezGet().demo.key) { toast('להוספת מפתח בדיקה: הגדרות ← חיבור EasyCount'); return; }
@@ -5319,7 +5319,7 @@ firebase/app/dist/esm/index.esm.js:
         pre ? null : h('div', { class: 'ezx-opts' }, h('div', {}, h('label', { text: 'סוג מסמך' }), typS), ty.pay ? h('div', {}, h('label', { text: 'אמצעי תשלום' }), payS) : h('div', {})),
         paper,
         warn.length ? h('div', { class: 'invnote', text: warn.join(' ') }) : null,
-        (real && data.email) ? h('label', { class: 'ezx-chk' }, mailC, h('span', { text: 'שלח את המסמך ללקוח במייל' })) : null,
+        real ? h('label', { class: 'ezx-chk' }, mailC, h('span', { text: data.email ? 'שלח את המסמך ללקוח במייל' : 'שליחה במייל (אין אימייל ללקוח)' })) : null,
         out, demoBtn,
         h('div', { class: 'invbtns' }, h('button', { class: 'btn primary', type: 'button', text: 'המשך לאישור', on: { click: stepConfirm } }), h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     }
@@ -7317,4 +7317,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261221-2209";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261221-2212";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
