@@ -5716,10 +5716,10 @@ firebase/app/dist/esm/index.esm.js:
     if (AC.mode === '400') {
       var cc = AC.cid && S.clients.get(AC.cid), invs = acOpenInvs(cc), cur = invs.filter(function(y){ return y.d.id === AC.inv; })[0];
       var invS = h('select', { 'aria-label': 'חשבונית לסגירה', on: { change: function(){ var y = invs.filter(function(z){ return z.d.id === invS.value; })[0]; AC.inv = y ? y.d.id : ''; AC.amt = y ? y.rem : ''; if (y) acApplyRcpt(); else AC.rows = []; acRender(); } } },
-        h('option', { value: '', text: !cc ? 'בחר לקוח כדי לראות חשבוניות פתוחות' : (invs.length ? 'בחר חשבונית מס לסגירה…' : 'אין חשבוניות מס פתוחות ללקוח') }),
+        h('option', { value: '', text: (!cc ? 'ללא חשבונית: קבלה חופשית (או בחר לקוח לראות חשבוניות פתוחות)' : (invs.length ? 'ללא חשבונית: קבלה חופשית, או בחר חשבונית לסגירה…' : 'אין חשבוניות פתוחות: קבלה חופשית')) }),
         invs.map(function(y){ return h('option', { value: y.d.id, text: 'חשבונית ' + (y.d.number || '') + ' · ' + money2(y.d.total) + (y.paid ? ' · שולם ' + money2(y.paid) : '') + ' · נשאר ' + money2(y.rem) }); }));
       invS.value = AC.inv;
-      rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לסגירה' }), invS);
+      rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לסגירה (לא חובה)' }), invS);
       if (cur) {
         var ai = h('input', { type: 'number', inputmode: 'decimal', step: '0.01', class: 'ltr', value: AC.amt, on: { input: function(){ AC.amt = ai.value; acApplyRcpt(); acRows(); acTotals(); wn.textContent = (Number(ai.value) || 0) > cur.rem + 0.009 ? 'הסכום גבוה מהיתרה הפתוחה (' + money2(cur.rem) + ')' : 'יתרה אחרי הקבלה: ' + money2(Math.max(0, cur.rem - (Number(ai.value) || 0))); } } });
         var wn = h('div', { class: 'ac-empty', text: 'יתרה אחרי הקבלה: ' + money2(Math.max(0, cur.rem - (Number(AC.amt) || 0))) });
@@ -5754,7 +5754,7 @@ firebase/app/dist/esm/index.esm.js:
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פרטי לקוח' }), 
         h('div', { class: 'ac-grid' }, fi('name', 'לקוח: הקלד או הקלט שם, ויוצעו לקוחות מהרשימה', false, true), fi('taxId', 'מספר ת.ז. / ח.פ', true), fi('phone', 'טלפון', true), fi('email', 'אימייל', true, false, 'email'), fi('address', 'כתובת', false)), saveW),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פריטים' }),
-        rcpt, AC.mode === '400' ? null : h('div', { class: 'ac-tools' }, catS, qsS), AC.mode === '400' ? null : h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
+        rcpt, (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, catS, qsS), (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
         AC.rowsEl),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'סיכום' }),
         h('div', { class: 'ac-grid' }, h('div', {}, h('label', { text: 'מע״מ %' }), pct), et.pay ? h('div', {}, h('label', { text: 'אמצעי תשלום' }), pay) : h('div', {})),
