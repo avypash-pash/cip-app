@@ -5903,9 +5903,11 @@ firebase/app/dist/esm/index.esm.js:
           if (ex) {
             var oldC = ex.cost == null ? null : Number(ex.cost);
             if (oldC === null || Math.abs(oldC - it.cost) > 0.005) {
-              var np = Object.assign({}, ex, { costNote: { from: oldC, to: it.cost, supplier: inv.supplier, invoice: inv.invoice, date: inv.date, at: Date.now() } });
+              var pct = oldC ? (it.cost - oldC) / oldC * 100 : null;
+              var np = Object.assign({}, ex, { cost: it.cost, costLast: { from: oldC, to: it.cost, pct: pct, supplier: inv.supplier, invoice: inv.invoice, at: Date.now() } });
               if (created.indexOf(ex) >= 0) { ex.cost = it.cost; return; }
-              save('products', np); res.changed.push(np.id);
+              save('products', np);
+              if (oldC !== null) res.changed.push({ id: np.id, name: np.name, sku: np.sku, from: oldC, to: it.cost, pct: pct, supplier: inv.supplier, invoice: inv.invoice });
             }
             return;
           }
@@ -5918,8 +5920,7 @@ firebase/app/dist/esm/index.esm.js:
         save('settings', { id: 'impProcessed', ids: ids, keys: ks });
       }
       var pend = Array.from(S.products.values()).filter(function(p){ return p.needsPrice; }).length;
-      var chg = Array.from(S.products.values()).filter(function(p){ return p.costNote; }).length;
-      if (res.files || pend || chg) impModal(res);
+      if (res.files || pend || res.changed.length) impModal(res);
       else if (manual) toast(res.bad ? 'אין חשבוניות חדשות (' + res.bad + ' קבצים לא תקינים)' : 'אין חשבוניות ספקים חדשות');
     } catch (e) {
       if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'קליטת החשבוניות נכשלה');
@@ -5932,7 +5933,7 @@ firebase/app/dist/esm/index.esm.js:
     var draw = function(){
       box.textContent = '';
       var pend = Array.from(S.products.values()).filter(function(p){ return p.needsPrice; }).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
-      var chg = Array.from(S.products.values()).filter(function(p){ return p.costNote; });
+      var chg = res.changed;
       box.append(h('h3', { text: 'חשבוניות ספקים' }), h('div', { class: 'sub', text: (res.files ? res.files + ' חשבוניות חדשות נקלטו. ' : '') + (res.dup ? res.dup + ' כפולות דולגו. ' : '') + (res.bad ? res.bad + ' קבצים לא תקינים. ' : '') + (pend.length ? pend.length + ' פריטים מחכים למחיר.' : '') }));
       box.append(h('h4', { text: 'פריטים חדשים: קבע מחיר ללקוח (לפני מע״מ)' }));
       var inputs = [];
@@ -5945,13 +5946,9 @@ firebase/app/dist/esm/index.esm.js:
           box.append(h('div', { class: 'it' }, h('div', { class: 'nm', text: p.name }), pi, h('div', { class: 'mt', text: (p.sku ? 'מק״ט ' + p.sku + ' · ' : '') + 'עלות ' + money2(p.cost || 0) + (p.supplier ? ' · ' + p.supplier : '') })));
         });
       }
-      box.append(h('h4', { text: 'עלות השתנתה' }));
-      if (!chg.length) box.append(h('div', { class: 'none', text: 'לא זוהה שינוי בעלות של מוצרים קיימים.' }));
-      chg.forEach(function(p){
-        var n = p.costNote || {};
-        box.append(h('div', { class: 'cc' }, h('div', {}, h('div', { class: 'nm', text: p.name, style: 'font-weight:700' }), h('div', { class: 'sub', text: (n.from == null ? 'אין עלות במוצר' : money2(n.from)) + ' ← ' + money2(n.to) + (n.supplier ? ' · ' + n.supplier + ' ' + (n.invoice || '') : '') })),
-          h('button', { class: 'btn sm', type: 'button', text: 'עדכן עלות', on: { click: function(){ var np = Object.assign({}, p, { cost: n.to }); delete np.costNote; save('products', np); draw(); } } }),
-          h('button', { class: 'btn sm ghost', type: 'button', text: 'השאר', on: { click: function(){ var np = Object.assign({}, p); delete np.costNote; save('products', np); draw(); } } })));
+      chg.forEach(function(n){
+        var up = n.to > n.from, pc = n.pct == null ? '' : ' (' + (up ? '+' : '') + n.pct.toFixed(1) + '%)';
+        box.append(h('div', { class: 'cc' }, h('div', {}, h('h4', { text: up ? 'עליית מחיר' : 'ירידת מחיר', style: 'margin:0 0 4px;color:' + (up ? '#c0392b' : '#2e8b57') }), h('div', { class: 'nm', text: n.name, style: 'font-weight:700' }), h('div', { class: 'sub', text: 'עלות ישנה ' + money2(n.from) + ' ← חדשה ' + money2(n.to) + pc }), h('div', { class: 'sub', text: (n.supplier || '') + ' ' + (n.invoice || '') + ' · המחיר ללקוח לא שונה' }))));
       });
       box.append(h('div', { class: 'acts' }, h('button', { class: 'btn primary', type: 'button', text: 'שמור מחירים', on: { click: function(){
         var n = 0; inputs.forEach(function(z){ var v = Number(z.i.value); if (z.i.value !== '' && v > 0) { var np = Object.assign({}, z.p, { price: v }); delete np.needsPrice; save('products', np); n++; } });
@@ -6538,7 +6535,7 @@ firebase/app/dist/esm/index.esm.js:
       var pr = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.price, 'aria-label': 'מחיר לפני מע״מ' });
       var cs = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.cost == null ? '' : p.cost, placeholder: 'עלות', 'aria-label': 'מחיר עלות' });
       if (p.needsPrice) { pr.style.borderColor = '#d9534f'; pr.placeholder = 'צריך מחיר'; }
-      if (p.costNote) { cs.style.borderColor = '#e0a030'; cs.title = 'עלות חדשה מחשבונית ספק: ' + p.costNote.to; }
+      if (p.costLast) { cs.title = 'עודכנה מחשבונית ספק ' + (p.costLast.supplier || '') + ': ' + (p.costLast.from == null ? '' : p.costLast.from + ' ← ') + p.costLast.to; }
       var commit = function(){
         var name = n.value.trim(), price = Number(pr.value), cost = cs.value === '' ? null : Number(cs.value);
         if (!name || pr.value === '' || !(price >= 0) || (cost !== null && !(cost >= 0))) { toast('שם ומחיר נדרשים'); renderCatalog(true); return; }
@@ -7488,4 +7485,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261221-2238";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261221-2239";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
