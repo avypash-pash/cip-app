@@ -2704,11 +2704,14 @@ firebase/app/dist/esm/index.esm.js:
           if (!r || r.error || !r.access_token) return rej({ code: 'gauth' });
           tok = r.access_token; exp = Date.now() + (Number(r.expires_in) || 3600) * 1000;
           try { sessionStorage.setItem('cip-gt', JSON.stringify({ t: tok, exp: exp })); localStorage.setItem('cip-gd', '1'); } catch (e) {}
+          try { fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + tok } }).then(function(x){ return x.json(); }).then(function(j){ var em = j && j.user && j.user.emailAddress; if (em) localStorage.setItem('cip-gh', em); }).catch(function(){}); } catch (e) {}
           res();
         },
         error_callback: function(){ if (!done) { done = true; rej({ code: 'gauth' }); } } });
       var seen = false; try { seen = localStorage.getItem('cip-gd') === '1'; } catch (e) {}
-      c.requestAccessToken({ prompt: seen ? '' : 'consent' });
+      var hint = ''; try { hint = localStorage.getItem('cip-gh') || ''; } catch (e) {}
+      var o = { prompt: seen ? '' : 'consent' }; if (hint) o.hint = hint;
+      c.requestAccessToken(o);
     }); });
   }
   function active(){ try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; } }
@@ -4504,6 +4507,12 @@ firebase/app/dist/esm/index.esm.js:
             for (var p2 = 0; p2 < pj.length; p2++) await save('projects', pj[p2]);
             for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);
             toast('השחזור הסתיים');
+          } } }),
+          h('button', { class: 'btn', type: 'button', text: 'שחזר משימות בלבד', on: { click: async function(){
+            box.hidden = true; toast('משחזר ' + tk.length + ' משימות…');
+            var okc = 0;
+            for (var j = 0; j < tk.length; j++) { try { await save('tasks', tk[j]); okc++; } catch (e) {} }
+            toast('שוחזרו ' + okc + ' משימות מתוך ' + tk.length);
           } } }),
           h('button', { class: 'btn', type: 'button', text: 'שחזר והחלף הכל', on: { click: async function(ev){
             var b = ev.currentTarget;
