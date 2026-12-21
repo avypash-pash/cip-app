@@ -5201,7 +5201,7 @@ firebase/app/dist/esm/index.esm.js:
         price_total: Math.round(t.total * 100) / 100, send_email: mail.checked && data.email ? 1 : 0, comment: '' };
       if (ty.pay) body.payment = [{ payment_type: Number(pay.value), payment_sum: Math.round(t.total * 100) / 100, date: ezDate() }];
       try {
-        var r = await fetch(ezBase(s.mode) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+        var r = await fetch(ezBase(s.mode) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
         var j = null, raw = ''; try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
         if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) {
           var msg = j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + r.status));
@@ -5216,7 +5216,7 @@ firebase/app/dist/esm/index.esm.js:
         toast('המסמך הופק');
       } catch (e) {
         go.disabled = false; go.textContent = lab; out.hidden = false;
-        var m = e && e.api ? 'EasyCount החזירה שגיאה: ' + e.message : ((e && /Failed to fetch|NetworkError|Load failed/i.test(String(e.message || e))) ? 'הדפדפן לא הצליח להתחבר ל־EasyCount. יתכן ש־EasyCount חוסמת קריאה ישירה מהאתר (CORS), או שאין אינטרנט.' : 'שגיאה: ' + ((e && e.message) || e));
+        var m = e && e.api ? 'EasyCount החזירה שגיאה: ' + e.message : ((e && /Failed to fetch|NetworkError|Load failed/i.test(String(e.message || e))) ? 'הדפדפן לא הצליח להתחבר ל־EasyCount. יתכן ש־EasyCount חוסמת קריאה ישירה מהאתר (CORS), או שאין אינטרנט. (' + String(e && e.message || e) + ')' : 'שגיאה: ' + ((e && e.message) || e));
         out.textContent = m + ' ' + 'לא הופק מסמך.';
       }
     });
