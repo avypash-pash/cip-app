@@ -5201,7 +5201,7 @@ firebase/app/dist/esm/index.esm.js:
       var ty = EZ_TYPES.find(function(y){ return String(y.v) === typ.value; });
       var body = { api_key: s.key, developer_email: s.email, type: ty.v, lang: 'he', currency: 'ILS',
         customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
-        item: rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'NON' }; }),
+        item: rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'PRE' }; }),
         price_total: Math.round(t.total * 100) / 100, send_email: mail.checked && data.email ? 1 : 0, comment: '' };
       if (ty.pay) body.payment = [{ payment_type: Number(pay.value), payment_sum: Math.round(t.total * 100) / 100, date: ezDate() }];
       try {
