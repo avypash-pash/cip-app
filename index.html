@@ -5601,6 +5601,7 @@ firebase/app/dist/esm/index.esm.js:
       toast('מסמכי הניסיון נמחקו'); acRender(); } } });
     return h('div', { class: 'ac-go' }, b);
   }
+  function acAp(box){ box.append.apply(box, Array.prototype.slice.call(arguments, 1).filter(function(x){ return x !== null && x !== undefined && x !== false; })); }
   function acHub(box){
     var cards = h('div', { class: 'ac-types' }, AC_TYPES.map(function(x){
       return h('button', { class: 'ac-type', type: 'button', style: '--ac:' + x.c, on: { click: function(){ var hc = AC.hc && S.clients.get(AC.hc); acSet(x.k); if (x.k === 'quote') { if (hc) openQuote(hc); else setTimeout(function(){ $('#qNew').click(); }, 30); } else if (hc) { acFillClient(hc.id); acRender(); } window.scrollTo(0, 0); } } }, h('b', { text: x.t }), h('span', { text: x.d }));
@@ -5618,7 +5619,7 @@ firebase/app/dist/esm/index.esm.js:
           : (x.d && x.d.url ? h('a', { class: 'btn sm', href: x.d.url, target: '_blank', rel: 'noopener', text: 'פתח' }) : h('span', {}))));
     });
     if (docs.length > AC.shown) list.append(h('button', { class: 'btn sm ghost', type: 'button', text: 'הצג עוד', on: { click: function(){ AC.shown += 12; acRender(); } } }));
-    box.append(
+    acAp(box,
       h('div', { class: 'ac-top' }, h('h2', { text: 'הנהלת חשבונות' }), acEnvChip()),
       hcl ? h('div', { class: 'ac-chk' }, h('b', { text: 'לקוח: ' + hcl.name }), h('button', { class: 'btn sm', type: 'button', text: 'כל הלקוחות', on: { click: function(){ AC.hc = ''; acRender(); } } }), h('button', { class: 'btn sm ghost', type: 'button', text: 'חזרה לכרטיס', on: { click: function(){ setView('clients'); } } })) : null,
       h('section', { class: 'panel ac-sec' }, h('h3', { text: hcl ? 'מה להפיק ל' + hcl.name + '?' : 'מה להפיק?' }), cards),
@@ -5775,7 +5776,7 @@ firebase/app/dist/esm/index.esm.js:
       if (!c && AC.save) { c = newClientFrom({ name: AC.f.name.trim(), phone: AC.f.phone.trim(), address: AC.f.address.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.replace(/\D/g, '') }); save('clients', c); AC.cid = c.id; toast('הלקוח נשמר ברשימת הלקוחות'); }
       ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t, pd: Object.assign({}, AC.pd), parent: (AC.mode === '330' && AC.inv && acDocById(AC.cid, AC.inv)) ? acDocById(AC.cid, AC.inv).uuid : '' }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });
     } } });
-    box.append(
+    acAp(box,
       h('div', { class: 'ac-top' }, h('h2', { text: ty.t + ' חדשה' }), acEnvChip(), h('button', { class: 'btn sm', type: 'button', text: '→ הנהלת חשבונות', on: { click: function(){ acSet('', true); window.scrollTo(0, 0); } } })),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פרטי לקוח' }), 
         h('div', { class: 'ac-grid' }, fi('name', 'לקוח: הקלד או הקלט שם, ויוצעו לקוחות מהרשימה', false, true), fi('taxId', 'מספר ת.ז. / ח.פ', true), fi('phone', 'טלפון', true), fi('email', 'אימייל', true, false, 'email'), fi('address', 'כתובת', false)), saveW),
