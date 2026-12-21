@@ -4505,6 +4505,22 @@ firebase/app/dist/esm/index.esm.js:
             for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);
             toast('השחזור הסתיים');
           } } }),
+          h('button', { class: 'btn', type: 'button', text: 'שחזר והחלף הכל', on: { click: async function(ev){
+            var b = ev.currentTarget;
+            if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'זה ימחק את מה שיש באתר ויטען את הגיבוי. לחץ שוב לאישור'; return; }
+            box.hidden = true; toast('מנקה ומשחזר…');
+            var kinds = ['clients', 'tasks', 'products', 'quotes', 'debts', 'projects', 'tithe'];
+            for (var ki = 0; ki < kinds.length; ki++) { var ids = Array.from(S[kinds[ki]].keys()); for (var ii = 0; ii < ids.length; ii++) await remove(kinds[ki], ids[ii]); }
+            for (var i = 0; i < cl.length; i++) await save('clients', cl[i]);
+            for (var j = 0; j < tk.length; j++) await save('tasks', tk[j]);
+            for (var k = 0; k < st.length; k++) await save('settings', st[k]);
+            for (var m = 0; m < pr.length; m++) await save('products', pr[m]);
+            for (var n2 = 0; n2 < qt.length; n2++) await save('quotes', qt[n2]);
+            for (var d2 = 0; d2 < dt.length; d2++) await save('debts', dt[d2]);
+            for (var p2 = 0; p2 < pj.length; p2++) await save('projects', pj[p2]);
+            for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);
+            toast('השחזור הסתיים');
+          } } }),
           h('button', { class: 'btn', type: 'button', text: 'ביטול', on: { click: function(){ box.hidden = true; } } })));
   }
 
