@@ -5211,6 +5211,7 @@ firebase/app/dist/esm/index.esm.js:
         h('button', { class: 'btn sm', type: 'button', text: 'ציוד', on: { click: function(){ gearOpen(q); } } }),
         h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),
         h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),
+        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הצעה ב־EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ ezQuote(q); } } }),
         mcp ? h('button', { class: 'btn sm', type: 'button', text: 'טיוטה בג׳ימייל', on: { click: function(){ quoteToMail(q); } } }) : null,
         qStatusBits(q),
         confirmBtn('מחק', function(){ remove('quotes', q.id); })));
@@ -5246,6 +5247,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
   var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }, { v: 330, t: 'חשבונית מס זיכוי', pay: false }];
+  var EZ_QUOTE = { v: 9999, t: 'הצעת מחיר', pay: false };
   var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
   var EZ_BRIDGE = "function doPost(e) {\n  var r = JSON.parse(e.postData.contents);\n  var base = r.mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';\n  var res = UrlFetchApp.fetch(base + '/api/createDoc', {\n    method: 'post', contentType: 'application/json',\n    payload: JSON.stringify(r.body), muteHttpExceptions: true\n  });\n  return ContentService.createTextOutput(res.getContentText())\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
   function ezBase(env){ return env === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il'; }
@@ -5340,7 +5342,7 @@ firebase/app/dist/esm/index.esm.js:
     var body = { api_key: cr.key, developer_email: cr.email, type: ty.v, lang: 'he', currency: 'ILS',
       customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
       item: t.rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'PRE' }; }),
-      price_total: tot, send_email: mail && data.email && env === 'real' ? 1 : 0, comment: '' };
+      price_total: tot, send_email: mail && data.email && env === 'real' ? 1 : 0, comment: data.comment || '' };
     if (data.parent && ty.v === 330) body.parent = data.parent;
     if (ty.pay) body.payment = [ezPayObj(payV, data.pd, tot)];
     var r = s.proxy
@@ -5364,7 +5366,7 @@ firebase/app/dist/esm/index.esm.js:
     if (!rows.length || !(t.sub > 0)) { toast('אין פריטים עם מחיר'); return; }
     if (!data.name) { toast('חסר שם לקוח'); return; }
     ezCss();
-    var real = s.mode === 'real', ty = (pre && EZ_TYPES.filter(function(x){ return x.v === pre.type; })[0]) || EZ_TYPES[0], payV = (pre && pre.pay) || 1, mail = !!data.email;
+    var real = s.mode === 'real', ty = (pre && pre.type === 9999 ? EZ_QUOTE : pre && EZ_TYPES.filter(function(x){ return x.v === pre.type; })[0]) || EZ_TYPES[0], payV = (pre && pre.pay) || 1, mail = !!data.email;
     var close = function(){ var d = $('#ezAsk'); if (d) d.remove(); };
     var box = h('div', { class: 'askbox invbox' });
     var put = function(){ Array.prototype.slice.call(arguments).filter(Boolean).forEach(function(x){ box.append(x); }); };
@@ -5376,8 +5378,8 @@ firebase/app/dist/esm/index.esm.js:
     function stepPreview(){
       box.textContent = '';
       var warn = [];
-      if (!data.taxId) warn.push('חסר מספר ת.ז. / ח.פ של הלקוח.');
-      if (t.sub > 5000) warn.push('מעל 5,000 ₪ לפני מע״מ ייתכן שנדרש מספר הקצאה מרשות המסים.');
+      if (!data.taxId && ty.v !== 9999) warn.push('חסר מספר ת.ז. / ח.פ של הלקוח.');
+      if (t.sub > 5000 && ty.v !== 9999) warn.push('מעל 5,000 ₪ לפני מע״מ ייתכן שנדרש מספר הקצאה מרשות המסים.');
       if (Math.abs(t.pct - 18) > 0.001) warn.push('אחוז המע״מ כאן הוא ' + t.pct + '%, לא 18%. EasyCount מחשבת לפי ההגדרות שלה ועלולה להחזיר שגיאה.');
       var typS = h('select', { 'aria-label': 'סוג מסמך', on: { change: function(){ ty = EZ_TYPES.find(function(y){ return String(y.v) === typS.value; }); stepPreview(); } } }, EZ_TYPES.map(function(x){ return h('option', { value: String(x.v), text: x.t }); }));
       typS.value = String(ty.v); typS.disabled = !!pre;
@@ -5452,6 +5454,15 @@ firebase/app/dist/esm/index.esm.js:
     document.body.append(dlg); stepPreview();
   }
 
+
+  function ezQuote(q){
+    var cur = S.quotes.get(q.id) || q, t = quoteTotals(cur), c = quoteClient(cur), until = '';
+    if (Number(cur.days) > 0) { var u = new Date(cur.date + 'T12:00'); u.setDate(u.getDate() + Number(cur.days)); until = u.toLocaleDateString('he-IL'); }
+    t = { rows: (cur.rows || []).filter(function(r){ return Number(r.price) > 0; }), sub: t.sub, vat: t.vat, pct: t.pct, total: t.total };
+    var cm = ['הצעה ' + (cur.number || '')]; if (until) cm.push('תוקף עד ' + until); if (cur.notes) cm.push(cur.notes);
+    ezStart(null, { name: cur.name || (c && c.name) || '', email: cur.email || (c && c.email) || '', taxId: cur.taxId || (c && c.taxId) || '', address: cur.address || (c && c.address) || '', phone: cur.phone || (c && c.phone) || '', t: t, comment: cm.join(' · ') },
+      cur.id, { type: 9999, onDone: function(r){ var q2 = S.quotes.get(cur.id) || cur; save('quotes', Object.assign({}, q2, { ez: { num: r.num, url: r.url, mode: ezGet().mode, at: Date.now() } })); } });
+  }
   /* ---------- מיקרופון בשדות חיפוש ולקוח + הצעות לקוחות תוך כדי כתיבה או הקלטה ---------- */
   var MIC = { cur: null, rec: null };
   (function(){
@@ -8143,4 +8154,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261222-2141";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-2143";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
