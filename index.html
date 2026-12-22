@@ -5011,7 +5011,11 @@ firebase/app/dist/esm/index.esm.js:
     return out;
   }
   var GEAR = { obj: null, kind: '', items: [] };
-  function quoteItems(q){ return (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; }); }
+  function quoteItems(q){
+    var its = (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; });
+    ['תעלות', 'כבלים', 'צינורות'].forEach(function(w){ if (!its.some(function(i){ return i.t.indexOf(w) >= 0 || (w === 'כבלים' && i.t.indexOf('כבל') >= 0) || (w === 'צינורות' && i.t.indexOf('צינור') >= 0) || (w === 'תעלות' && i.t.indexOf('תעלה') >= 0); })) its.push({ t: w, d: false }); });
+    return its;
+  }
   function gearOpen(q){ gearShow(q, 'quotes', 'ציוד לעבודה · הצעה ' + q.number + ' · ' + q.name, function(){ return quoteItems(q); }); }
   function gearShow(obj, kind, title, seed){
     GEAR.obj = obj; GEAR.kind = kind;
@@ -8259,4 +8263,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261222-2234";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-2237";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
