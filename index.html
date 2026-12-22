@@ -1047,7 +1047,7 @@ details.more[open]>summary{margin-bottom:12px}
             <h3>תשלומים</h3>
             <div id="pSum"></div>
             <form class="dealform" id="dealForm" autocomplete="off">
-              <div style="flex:1"><label for="dealTotal">סה״כ עסקה (₪)</label><input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
+              <div style="flex:1"><label for="dealTotal">סה״כ עסקה כולל מע״מ (₪)</label><input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
               <button class="btn" type="submit">עדכן סכום</button>
             </form>
             <form class="payform" id="payForm" autocomplete="off">
@@ -1167,7 +1167,7 @@ details.more[open]>summary{margin-bottom:12px}
             <button class="btn primary svb" type="button" data-save>שמור</button>
             <button class="addb rm" type="button" data-off="#hRouter">הסר ראוטר מהלקוח</button></fieldset>
             <fieldset class="full sysf" id="fPay" data-etab="pay"><legend>תשלום</legend><div class="grid">
-              <div><label for="eDeal">סה״כ עסקה (₪)</label><input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
+              <div><label for="eDeal">סה״כ עסקה כולל מע״מ (₪)</label><input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
               <div><label for="ePayAmt">סכום ששולם (לא חובה)</label><input id="ePayAmt" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
               <div><label for="ePayStage">לפי שלב עבודה</label><select id="ePayStage"><option value="">ללא שלב</option></select></div>
               <div><label for="ePayDate">תאריך תשלום (ריק = עכשיו)</label><input id="ePayDate" type="date"></div>
@@ -3692,7 +3692,7 @@ firebase/app/dist/esm/index.esm.js:
     var total = Number(c.dealTotal) || 0, left = total - paid;
     var ps = $('#pSum'); ps.textContent = '';
     ps.append(h('div', { class: 'sums' },
-      h('div', { class: 'sum' }, h('div', { class: 'k', text: 'סה״כ עסקה' }), h('div', { class: 'v', text: total ? money(total) : '—' })),
+      h('div', { class: 'sum' }, h('div', { class: 'k', text: 'סה״כ עסקה (כולל מע״מ)' }), h('div', { class: 'v', text: total ? money(total) : '—' })),
       h('div', { class: 'sum' }, h('div', { class: 'k', text: 'שולם' }), h('div', { class: 'v', text: money(paid) })),
       h('div', { class: 'sum ' + (total && left <= 0 ? 'clear' : 'left') }, h('div', { class: 'k', text: left < 0 && total ? 'שולם יותר מהעסקה' : 'נותר לתשלום' }), h('div', { class: 'v', text: total ? money(Math.abs(left)) : '—' }))));
     if (total && left > 0.5 && c.phone) ps.append(h('div', { class: 'row' }, h('a', { class: 'btn sm', href: 'https://wa.me/' + waPhone(c.phone) + '?text=' + encodeURIComponent('היי,\nתזכורת ידידותית: נותרה יתרה לתשלום ' + money(left) + '.\nתודה, ' + (biz().name || 'C.I.P')), target: '_blank', rel: 'noopener', text: 'תזכורת בוואטסאפ' })));
@@ -5854,8 +5854,8 @@ firebase/app/dist/esm/index.esm.js:
     if (mode !== 'real') return;
     var c = S.clients.get(cid); if (!c) return; total = Number(total) || 0; if (!total) return;
     var o = Object.assign({}, c), note = null;
-    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round((Number(sub) || total) * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
-    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((Number(o.dealTotal) - (Number(sub) || total)) * 100) / 100); note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
+    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round(total * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
+    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((Number(o.dealTotal) - total) * 100) / 100); note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
     if (type === 320 || type === 400) { o.payments = (o.payments || []).concat([{ id: newId(), amount: total, stage: '', at: new Date().toISOString(), note: (type === 320 ? 'חשבונית מס קבלה ' : 'קבלה ') + (num || '') }]); note = (note ? note + ' והתשלום נרשם' : 'התשלום נרשם בהתחשבנות'); }
     if (note) { save('clients', o); toast(note); }
   }
@@ -8259,4 +8259,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261222-2223";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-2234";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
