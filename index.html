@@ -4170,6 +4170,8 @@ firebase/app/dist/esm/index.esm.js:
     try { impHomeTile(); } catch (e) {}
     try { wkHome(); } catch (e) {}
     try { wkHomeTile(); } catch (e) {}
+    try { uiSparks(); } catch (e) {}
+    try { uiHome(); } catch (e) {}
     var st = $('#hmStat'); st.textContent = '';
     var cnt = {}; clients.forEach(function(c){ var k = c.status || 'ללא סטטוס'; cnt[k] = (cnt[k] || 0) + 1; });
     var keys = Object.keys(cnt);
@@ -6094,6 +6096,14 @@ firebase/app/dist/esm/index.esm.js:
     ].join('');
     document.head.appendChild(st);
   })();
+  (function(){ var st = document.createElement('style'); st.textContent = [
+    '.wkdlg{position:fixed;inset:0;z-index:90;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:max(16px,env(safe-area-inset-top,0px)) 14px 24px}',
+    '.wkdlg .box{background:#fff;color:#12263f;width:min(620px,100%);border-radius:22px;padding:22px;margin-top:5vh;font-family:"Heebo","Assistant","Segoe UI",Arial,sans-serif}',
+    '.wkdlg h3{margin:0 0 8px;font-size:1.3rem}.wkdlg label{display:block;font-weight:700;margin:12px 0 2px}',
+    '.wkdlg input,.wkdlg select,.wkdlg textarea{box-sizing:border-box;width:100%;border:0;border-bottom:1.5px solid #b9c6d2;border-radius:0;background:transparent;padding:10px 2px;font:inherit;color:#12263f;min-height:46px}',
+    '.wkdlg textarea{border:1.5px solid #dfe6ec;border-radius:12px;padding:10px;line-height:1.5;resize:none}.wkdlg .ltr{direction:ltr;text-align:right}',
+    '.wkdlg .wkb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}.wkdlg .wkb .btn{min-height:50px;border-radius:14px;justify-content:center}',
+    '.wkdlg .wkg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}'].join(''); document.head.appendChild(st); })();
   function wkPad(n){ return (n < 10 ? '0' : '') + n; }
   function wkNow(){ var d = new Date(); return wkPad(d.getHours()) + ':' + wkPad(d.getMinutes()); }
   function wkMin(s){ var m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
@@ -6150,7 +6160,8 @@ firebase/app/dist/esm/index.esm.js:
       h('div', { class: 'wkp' }, h('h3', { id: 'wkWH', text: 'עובד חדש' }),
         h('div', { class: 'wkg' },
           h('div', {}, h('label', { text: 'שם העובד', for: 'wkWN' }), inp('wkWN', 'text')),
-          h('div', {}, h('label', { text: 'תעריף שעתי (₪)', for: 'wkWR' }), inp('wkWR', 'number', { class: 'ltr', inputmode: 'decimal', step: 'any', min: '0' }))),
+          h('div', {}, h('label', { text: 'תעריף שעתי (₪)', for: 'wkWR' }), inp('wkWR', 'number', { class: 'ltr', inputmode: 'decimal', step: 'any', min: '0' })),
+          h('div', { style: 'grid-column:1/-1' }, h('label', { text: 'טלפון לשליחת סיכום שעות (לא חובה)', for: 'wkWP' }), inp('wkWP', 'tel', { class: 'ltr', inputmode: 'tel', placeholder: '050-0000000' }))),
         h('div', { class: 'wkb' }, h('button', { class: 'btn primary', id: 'wkWSave', type: 'button', text: 'שמור עובד' }), h('button', { class: 'btn', id: 'wkWCancel', type: 'button', text: 'נקה' }))),
       h('div', { class: 'wkp' }, h('h3', { text: 'כרטיסי עובדים · כניסה ויציאה' }), h('div', { id: 'wkCards' })),
       h('div', { class: 'wkp' }, h('h3', { text: 'סוף יום · כמה לשלם' }),
@@ -6175,7 +6186,7 @@ firebase/app/dist/esm/index.esm.js:
       if (!nm) { toast('חסר שם עובד'); return; }
       if (!(rt >= 0) || $('#wkWR').value === '') { toast('חסר תעריף שעתי'); return; }
       var old = WK.wedit ? S.workers.get(WK.wedit) : null;
-      save('workers', Object.assign({}, old || { id: newId(), createdAt: Date.now() }, { name: nm, rate: rt }));
+      save('workers', Object.assign({}, old || { id: newId(), createdAt: Date.now() }, { name: nm, rate: rt, phone: ($('#wkWP').value || '').trim() }));
       toast(old ? 'העובד עודכן' : 'העובד נוסף'); wkWReset();
     });
     $('#wkSSave').addEventListener('click', function(){
@@ -6190,7 +6201,7 @@ firebase/app/dist/esm/index.esm.js:
     });
     setInterval(function(){ if (!v.hidden) { try { wkRender(); } catch (e) {} } else { try { wkHome(); } catch (e) {} } }, 30000);
   }
-  function wkWReset(){ WK.wedit = null; $('#wkWN').value = ''; $('#wkWR').value = ''; $('#wkWH').textContent = 'עובד חדש'; }
+  function wkWReset(){ WK.wedit = null; $('#wkWN').value = ''; $('#wkWR').value = ''; $('#wkWP').value = ''; $('#wkWH').textContent = 'עובד חדש'; }
   function wkSReset(){ WK.edit = null; $('#wkSI').value = ''; $('#wkSO').value = ''; $('#wkSR').value = ''; $('#wkSD').value = toDay(new Date()); $('#wkSH').textContent = 'הוספת משמרת ידנית'; }
   function wkRenderRes(){
     var box = $('#wkRes'); if (!box) return; box.textContent = '';
@@ -6207,7 +6218,7 @@ firebase/app/dist/esm/index.esm.js:
       box.append(h('div', { class: 'wkr' },
         h('div', {}, h('div', { class: 'wkn', text: wkName(wid) }), h('div', { class: 'wkm', text: rows.map(wkRng).join(' · ') + ' · ' + wkHM(mins) + ' שעות · ' + money2(wkRate(rows[0])) + ' לשעה' })),
         h('b', { text: money2(pay) }),
-        due > 0 ? h('button', { class: 'btn sbtn', type: 'button', text: 'שולם', on: { click: function(){ unpaid.forEach(function(s){ if (s.out) save('shifts', Object.assign({}, s, { paid: toDay(new Date()) })); }); toast('סומן כשולם'); } } }) : h('span', { class: 'wkm', text: 'שולם' })));
+        h('span', { style: 'display:flex;gap:6px' }, h('button', { class: 'btn sbtn', type: 'button', text: 'סיכום', on: { click: function(){ wkSumOpen(wid, { kind: 'day', a: d }); } } }), due > 0 ? h('button', { class: 'btn sbtn', type: 'button', text: 'שולם', on: { click: function(){ unpaid.forEach(function(s){ if (s.out) save('shifts', Object.assign({}, s, { paid: toDay(new Date()) })); }); toast('סומן כשולם'); } } }) : h('span', { class: 'wkm', text: 'שולם' }))));
     });
     if (opens.length) box.append(h('div', { class: 'wkw', text: 'עדיין במשמרת: ' + opens.join(', ') + '. הסכום מחושב עד עכשיו, לחץ "יציאה" לסגירה.' }));
     box.append(h('div', { class: 'wkt' }, h('span', { text: 'סה״כ לתשלום' }), h('span', { text: money2(total) })));
@@ -6231,18 +6242,19 @@ firebase/app/dist/esm/index.esm.js:
         var td = Array.from(S.shifts.values()).filter(function(s){ return s.wid === w.id && s.date === today; }).sort(function(a, b){ return (a.in || '').localeCompare(b.in || ''); });
         var tm = td.reduce(function(t, s){ return t + wkMins(s); }, 0), tp = Math.round(td.reduce(function(t, s){ return t + wkPay(s); }, 0) * 100) / 100;
         var nmI = h('input', { type: 'text', value: w.name, 'aria-label': 'שם העובד' }), rtI = h('input', { type: 'number', class: 'ltr', inputmode: 'decimal', step: 'any', min: '0', value: String(w.rate), 'aria-label': 'תעריף שעתי' });
+        var phI = h('input', { type: 'tel', class: 'ltr', inputmode: 'tel', value: w.phone || '', placeholder: '050-0000000', 'aria-label': 'טלפון העובד' });
         var upd = function(){
           var n = nmI.value.trim(), r = Number(rtI.value);
           if (!n || rtI.value === '' || !(r >= 0)) { toast('שם או תעריף לא תקינים'); return; }
-          if (n !== w.name || r !== Number(w.rate)) { save('workers', Object.assign({}, S.workers.get(w.id) || w, { name: n, rate: r })); toast('נשמר'); }
+          if (n !== w.name || r !== Number(w.rate) || phI.value.trim() !== (w.phone || '')) { save('workers', Object.assign({}, S.workers.get(w.id) || w, { name: n, rate: r, phone: phI.value.trim() })); toast('נשמר'); }
         };
-        nmI.addEventListener('change', upd); rtI.addEventListener('change', upd);
+        phI.addEventListener('change', upd); nmI.addEventListener('change', upd); rtI.addEventListener('change', upd);
         cards.append(h('div', { class: 'wkc' },
-          h('div', { class: 'wkg' }, h('div', {}, h('label', { text: 'שם העובד' }), nmI), h('div', {}, h('label', { text: 'תעריף שעתי שסוכם (₪)' }), rtI)),
+          h('div', { class: 'wkg' }, h('div', {}, h('label', { text: 'שם העובד' }), nmI), h('div', {}, h('label', { text: 'תעריף שעתי שסוכם (₪)' }), rtI), h('div', { style: 'grid-column:1/-1' }, h('label', { text: 'טלפון (לשליחת סיכום שעות)' }), phI)),
           h('button', { class: 'btn ' + (op ? 'out' : 'in'), type: 'button', text: op ? 'יציאה' : 'כניסה', on: { click: function(){ wkToggle(w); } } }),
           h('div', { class: 'wkm' }, td.length ? 'היום: ' + td.map(wkRng).join(' · ') + ' · סה״כ ' + wkHM(tm) + ' שעות · ' + money2(tp) : 'היום עוד לא נרשמו שעות'),
           h('div', { class: 'wkm' }, (op ? 'במשמרת מ־\u2066' + op.in + '\u2069 · ' : '') + (due > 0 ? 'לא שולם סה״כ ' + money2(due) : 'הכל שולם')),
-          h('div', { style: 'display:flex;justify-content:flex-start' }, confirmBtn('מחק עובד', function(){ remove('workers', w.id); }))));
+          h('div', { class: 'wkb', style: 'margin-top:0' }, h('button', { class: 'btn', type: 'button', text: 'שלח סיכום שעות', on: { click: function(){ wkSumOpen(w.id); } } }), confirmBtn('מחק עובד', function(){ remove('workers', w.id); }))));
       });
     }
     var sel = $('#wkSW'), cv = sel.value; sel.textContent = '';
@@ -6269,6 +6281,57 @@ firebase/app/dist/esm/index.esm.js:
     S.workers.forEach(function(w){ if (wkOpenShift(w.id)) inN++; });
     box.append(h('div', { id: 'wkTile', class: 'sum hmtile', role: 'button', tabindex: '0', on: { click: function(){ setView('wk'); } } },
       h('div', { class: 'k', text: 'עלות עובדים החודש' }), h('div', { class: 'v', text: money(wkCostMonth(ym)) }), h('div', { class: 'hmsub', text: inN + ' במשמרת עכשיו' })));
+  }
+
+  function wkPeriod(kind, a, b){
+    var t = toDay(new Date()), d = new Date(), ym = t.slice(0, 7), r;
+    if (kind === 'day') r = { from: a, to: a, label: fmtDay(a) };
+    else if (kind === 'week') { var s0 = new Date(d); s0.setDate(d.getDate() - d.getDay()); r = { from: toDay(s0), to: t, label: 'מתחילת השבוע' }; }
+    else if (kind === 'prev') { var p = new Date(d.getFullYear(), d.getMonth() - 1, 1), pe = new Date(d.getFullYear(), d.getMonth(), 0); r = { from: toDay(p), to: toDay(pe), label: p.toLocaleDateString('he-IL', { month: 'long', year: 'numeric' }) }; }
+    else if (kind === 'range') r = { from: a || t, to: b || a || t, label: fmtDay(a || t) + ' עד ' + fmtDay(b || a || t) };
+    else if (kind === 'today') r = { from: t, to: t, label: 'היום' };
+    else r = { from: ym + '-01', to: t, label: 'החודש' };
+    return r;
+  }
+  function wkSumText(wid, per){
+    var w = S.workers.get(wid); if (!w) return '';
+    var list = Array.from(S.shifts.values()).filter(function(s){ return s.wid === wid && s.date >= per.from && s.date <= per.to; }).sort(function(a, b){ return ((a.date || '') + (a.in || '')).localeCompare((b.date || '') + (b.in || '')); });
+    var done = list.filter(function(s){ return s.out; }), open = list.length - done.length;
+    if (!done.length) return 'שלום ' + w.name + ', אין משמרות שנסגרו ל' + per.label + '.';
+    var mins = 0, pay = 0, paid = 0, rates = {};
+    var lines = done.map(function(s){ var m = wkMins(s), p = wkPay(s); mins += m; pay += p; if (s.paid) paid += p; rates[wkRate(s)] = 1; var dd = s.date.slice(8, 10) + '.' + s.date.slice(5, 7); return dd + '  ' + wkRng(s) + '  (' + wkHM(m) + ')'; });
+    pay = Math.round(pay * 100) / 100; paid = Math.round(paid * 100) / 100;
+    var rk = Object.keys(rates), out = ['שלום ' + w.name + ', סיכום השעות שלך (' + per.label + '):', ''].concat(lines, ['', 'סה״כ שעות: ' + wkHM(mins)]);
+    if (rk.length === 1) out.push('תעריף: ' + money2(Number(rk[0])) + ' לשעה');
+    out.push('לתשלום: ' + money2(pay));
+    if (paid > 0) out.push('כבר שולם: ' + money2(paid) + ' · יתרה: ' + money2(Math.round((pay - paid) * 100) / 100));
+    if (open) out.push('(משמרת פתוחה אחת לא נכללת)');
+    return out.join('\n');
+  }
+  function wkSumOpen(wid, preset){
+    var w = S.workers.get(wid); if (!w) return;
+    var old = document.getElementById('wkSumDlg'); if (old) old.remove();
+    var dlg = h('div', { id: 'wkSumDlg', class: 'wkdlg' }), box = h('div', { class: 'box' }); dlg.append(box); document.body.append(dlg);
+    var close = function(){ dlg.remove(); };
+    dlg.addEventListener('click', function(ev){ if (ev.target === dlg) close(); });
+    var sel = h('select', { 'aria-label': 'תקופה' }, [['month', 'החודש'], ['today', 'היום'], ['week', 'מתחילת השבוע'], ['prev', 'חודש קודם'], ['range', 'טווח תאריכים']].concat(preset && preset.kind === 'day' ? [['day', 'יום ' + fmtDay(preset.a)]] : []).map(function(o){ return h('option', { value: o[0], text: o[1] }); }));
+    sel.value = preset && preset.kind === 'day' ? 'day' : 'month';
+    var fa = h('input', { type: 'date', value: toDay(new Date()), 'aria-label': 'מתאריך' }), fb = h('input', { type: 'date', value: toDay(new Date()), 'aria-label': 'עד תאריך' });
+    var rng = h('div', { class: 'wkg', style: 'margin-top:8px', hidden: true }, h('div', {}, h('label', { text: 'מתאריך' }), fa), h('div', {}, h('label', { text: 'עד תאריך' }), fb));
+    var ph = h('input', { type: 'tel', class: 'ltr', inputmode: 'tel', value: w.phone || '', placeholder: '050-0000000', 'aria-label': 'טלפון' });
+    var ta = h('textarea', { rows: '11', readonly: 'readonly', 'aria-label': 'תוכן ההודעה' });
+    var draw = function(){ rng.hidden = sel.value !== 'range'; ta.value = wkSumText(wid, wkPeriod(sel.value, sel.value === 'day' ? preset.a : fa.value, fb.value)); };
+    [sel, fa, fb].forEach(function(x){ x.addEventListener('change', draw); });
+    box.append(h('h3', { text: 'סיכום שעות · ' + w.name }), h('label', { text: 'תקופה' }), sel, rng, h('label', { text: 'ההודעה' }), ta, h('label', { text: 'טלפון העובד' }), ph,
+      h('div', { class: 'wkb' },
+        h('button', { class: 'btn primary', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){
+          var num = waPhone(ph.value); if (!num) { toast('חסר מספר טלפון'); return; }
+          if (ph.value.trim() !== (w.phone || '')) save('workers', Object.assign({}, S.workers.get(wid) || w, { phone: ph.value.trim() }));
+          window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(ta.value), '_blank', 'noopener');
+        } } }),
+        h('button', { class: 'btn', type: 'button', text: 'העתק', on: { click: function(ev){ var b = ev.currentTarget; ta.select(); var ok = function(){ b.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
+        h('button', { class: 'btn', type: 'button', text: 'סגור', style: 'grid-column:1/-1', on: { click: close } })));
+    draw();
   }
   /* ---------- אישור הצעת מחיר בקישור ---------- */
   var QA = { live: {}, subs: {} , done: {} };
@@ -6463,6 +6526,87 @@ firebase/app/dist/esm/index.esm.js:
     ].join('');
     document.head.appendChild(st);
   })();
+  /* --- תגי סטטוס אחידים (רעיון 2) --- */
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = [
+      '.chip[data-tone],.tag[data-tone]{border:0!important;border-radius:999px!important;padding:3px 11px!important;font-weight:600;font-size:.82rem}',
+      '[data-tone=ok]{background:rgba(46,139,87,.14)!important;color:#1d6a40!important}',
+      '[data-tone=warn]{background:rgba(201,138,27,.16)!important;color:#8a5a00!important}',
+      '[data-tone=bad]{background:rgba(166,61,42,.13)!important;color:#a63d2a!important}',
+      '[data-tone=info]{background:rgba(43,108,176,.13)!important;color:#1f5c99!important}',
+      '[data-tone=mute]{background:rgba(91,107,124,.13)!important;color:#4a5a6b!important}',
+      '@media (prefers-color-scheme:dark){[data-tone=ok]{color:#7fd6a4!important}[data-tone=warn]{color:#f0c36a!important}[data-tone=bad]{color:#ff9b88!important}[data-tone=info]{color:#8fc1f3!important}[data-tone=mute]{color:#b7c3d0!important}}'
+    ].join('');
+    document.head.appendChild(st);
+  })();
+  function uiTone(root){
+    (root || document).querySelectorAll('.chip,.tag').forEach(function(e){
+      if (e.dataset.tone) return;
+      var t = (e.textContent || '').trim(), tone = '';
+      if (/^(שולמה|שולם|אושרה|אישר|בוצע|הושלמ|שולם במלואו)/.test(t)) tone = 'ok';
+      else if (/(באיחור|נדחתה|דחה:|פג תוקף|לא שולם)/.test(t)) tone = 'bad';
+      else if (/(פתוחה|ממתינ|נשלחה|היום|בעבודה|נשאר|קישור לאישור|צפה בהצעה|בדרך)/.test(t)) tone = 'warn';
+      else if (/(תואם|חדש|הצעה)/.test(t)) tone = 'info';
+      else if (/(לפני|מחר|\d{1,2}[.\/]\d{1,2})/.test(t)) tone = 'mute';
+      if (tone) e.dataset.tone = tone;
+    });
+  }
+  (function(){
+    var tm = null, run = function(){ tm = null; try { uiTone(document); } catch (e) {} };
+    new MutationObserver(function(){ if (!tm) tm = setTimeout(run, 120); }).observe(document.body, { childList: true, subtree: true });
+    setTimeout(run, 600);
+  })();
+  /* --- גרף קטן בקוביות (רעיון 6) --- */
+  function uiSpark(vals, labels, fmt){
+    var W = 120, Ht = 34, n = vals.length, bw = 14, gap = (W - n * bw) / (n - 1 || 1);
+    var mx = Math.max.apply(null, vals.map(function(v){ return Math.abs(v); }).concat([1])), hasNeg = vals.some(function(v){ return v < 0; });
+    var base = hasNeg ? Ht / 2 : Ht - 2, scale = (hasNeg ? Ht / 2 - 2 : Ht - 6) / mx;
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + Ht); svg.setAttribute('width', '100%'); svg.setAttribute('height', String(Ht)); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'מגמה ל־' + n + ' חודשים');
+    svg.style.cssText = 'display:block;margin-top:8px;max-width:160px;direction:ltr';
+    var ln = document.createElementNS(ns, 'line'); ln.setAttribute('x1', 0); ln.setAttribute('x2', W); ln.setAttribute('y1', base); ln.setAttribute('y2', base); ln.setAttribute('stroke', 'currentColor'); ln.setAttribute('stroke-opacity', '.18'); svg.appendChild(ln);
+    vals.forEach(function(v, i){
+      var hh = Math.max(Math.abs(v) * scale, v ? 2 : 0), x = i * (bw + gap), y = v >= 0 ? base - hh : base;
+      var r = document.createElementNS(ns, 'rect'); r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', bw); r.setAttribute('height', hh); r.setAttribute('rx', 3);
+      r.setAttribute('fill', v < 0 ? '#a63d2a' : '#0b3552'); r.setAttribute('fill-opacity', i === n - 1 ? '1' : '.28');
+      var ti = document.createElementNS(ns, 'title'); ti.textContent = labels[i] + ': ' + (fmt ? fmt(v) : v); r.appendChild(ti); svg.appendChild(r);
+    });
+    return svg;
+  }
+  function uiMonths(n){ var out = [], d = new Date(); for (var i = n - 1; i >= 0; i--) { var x = new Date(d.getFullYear(), d.getMonth() - i, 1); out.push({ ym: toDay(x).slice(0, 7), label: x.toLocaleDateString('he-IL', { month: 'short' }) }); } return out; }
+  function uiSparks(){
+    var ms = uiMonths(6), tiles = document.querySelectorAll('#hmMonthS .sum'); if (tiles.length < 2) return;
+    var projs = Array.from(S.projects.values());
+    var rev = ms.map(function(m){ return projs.filter(function(p){ return p.createdAt && toDay(new Date(p.createdAt)).slice(0, 7) === m.ym; }).reduce(function(t, p){ return t + projRev(p); }, 0); });
+    var prof = ms.map(function(m, i){ return projs.filter(function(p){ return p.createdAt && toDay(new Date(p.createdAt)).slice(0, 7) === m.ym; }).reduce(function(t, p){ return t + projProfit(p); }, 0) - wkCostMonth(m.ym); });
+    var lb = ms.map(function(m){ return m.label; });
+    [[tiles[0], rev], [tiles[1], prof]].forEach(function(x){ var o = x[0].querySelector('svg'); if (o) o.remove(); x[0].append(uiSpark(x[1], lb, function(v){ return money(v); })); });
+    var wt = document.getElementById('wkTile');
+    if (wt) { var o2 = wt.querySelector('svg'); if (o2) o2.remove(); wt.append(uiSpark(ms.map(function(m){ return wkCostMonth(m.ym); }), lb, function(v){ return money(v); })); }
+  }
+  /* --- מסך ראשי לפי שעה (רעיון 7) --- */
+  function uiHome(){
+    var hm = $('#v-home'); if (!hm) return;
+    var hr = new Date().getHours(), b = hr < 12 ? 'morning' : hr < 17 ? 'noon' : 'evening', today = toDay(new Date());
+    var openToday = Array.from(S.tasks.values()).filter(function(t){ return !t.done && typeof t.due === 'string' && t.due.slice(0, 10) === today; }).length;
+    var inShift = 0; S.workers.forEach(function(w){ if (wkOpenShift(w.id)) inShift++; });
+    var got = 0; S.clients.forEach(function(c){ (c.payments || []).forEach(function(p){ if (toDay(new Date(p.at || 0)) === today) got += Number(p.amount) || 0; }); });
+    var owe = ''; var tl = document.querySelectorAll('#hmSum .sum'); tl.forEach(function(t){ var k = t.querySelector('.k'); if (k && k.textContent.indexOf('כסף שחייבים') >= 0) owe = (t.querySelector('.v') || {}).textContent || ''; });
+    var wcToday = 0; S.shifts.forEach(function(s){ if (s.date === today) wcToday += wkPay(s); });
+    var greet, line;
+    if (b === 'morning') { greet = 'בוקר טוב'; line = (openToday ? openToday + ' משימות להיום' : 'אין משימות מתוזמנות להיום') + (S.workers.size ? ' · ' + inShift + ' עובדים במשמרת' : ''); }
+    else if (b === 'noon') { greet = 'צהריים טובים'; line = (owe ? 'כסף שחייבים לך: ' + owe : 'אין חובות פתוחים') + ' · ' + openToday + ' משימות פתוחות להיום'; }
+    else { greet = 'ערב טוב'; line = 'סיכום יום: נגבה ' + money(got) + (S.workers.size ? ' · עלות עובדים ' + money(Math.round(wcToday * 100) / 100) : '') + ' · נשארו ' + openToday + ' משימות'; }
+    var g = document.getElementById('hmGreet');
+    if (!g) { g = h('div', { id: 'hmGreet', style: 'padding:2px 4px 12px' }); var sm = $('#hmSum'); if (sm) sm.before(g); else hm.prepend(g); }
+    g.textContent = ''; g.append(h('div', { style: 'font-size:1.5rem;font-weight:700;color:var(--accent)', text: greet }), h('div', { style: 'color:var(--muted,#5b6b7c);margin-top:2px', text: line }));
+    var order = { morning: ['hmWk', 'היום שלי', 'מה להביא איתי', 'חובות שעבר מועדם', 'הצעות שממתינות לתשובה', 'חשבוניות פתוחות', 'מי חייב לי', 'דוח חודשי', 'לקוחות לפי סטטוס'],
+      noon: ['חשבוניות פתוחות', 'מי חייב לי', 'חובות שעבר מועדם', 'הצעות שממתינות לתשובה', 'hmWk', 'היום שלי', 'מה להביא איתי', 'דוח חודשי', 'לקוחות לפי סטטוס'],
+      evening: ['hmWk', 'דוח חודשי', 'חשבוניות פתוחות', 'מי חייב לי', 'היום שלי', 'חובות שעבר מועדם', 'הצעות שממתינות לתשובה', 'מה להביא איתי', 'לקוחות לפי סטטוס'] }[b];
+    var gr = hm.querySelector('.homegrid'); if (!gr) return; gr.style.gridAutoFlow = 'dense';
+    Array.from(gr.children).forEach(function(p){ var h3 = p.querySelector('h3'), key = p.id === 'hmWk' ? 'hmWk' : (h3 ? h3.textContent.trim() : ''), ix = order.indexOf(key); p.style.order = String(ix < 0 ? 50 : ix); });
+  }
   var LUCIDE = {"refresh": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" />", "trash": "<path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "edit": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> <path d=\"m15 5 4 4\" />", "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "back": "<path d=\"M5 12h14\" /> <path d=\"m12 5 7 7-7 7\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 6v6l4 2\" />", "finger": "<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\" /> <path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\" /> <path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\" /> <path d=\"M2 12a10 10 0 0 1 18-6\" /> <path d=\"M2 16h.01\" /> <path d=\"M21.8 16c.2-2 .131-5.354 0-6\" /> <path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\" /> <path d=\"M8.65 22c.21-.66.45-1.32.57-2\" /> <path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\" />", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />", "userplus": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> <line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\" /> <line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\" />", "building": "<path d=\"M10 12h4\" /> <path d=\"M10 8h4\" /> <path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\" /> <path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\" />", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />", "heart": "<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\" />", "box": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /> <path d=\"M12 22V12\" /> <polyline points=\"3.29 7 12 12 20.71 7\" /> <path d=\"m7.5 4.27 9 5.15\" />", "upload": "<path d=\"M12 3v12\" /> <path d=\"m17 8-5-5-5 5\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "download": "<path d=\"M12 15V3\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /> <path d=\"m7 10 5 5 5-5\" />", "home": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "tasks": "<path d=\"M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344\" /> <path d=\"m9 11 3 3L22 4\" />", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />", "doc": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />", "coin": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\" /> <path d=\"M12 18V6\" />", "menu": "<path d=\"M4 5h16\" /> <path d=\"M4 12h16\" /> <path d=\"M4 19h16\" />", "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\" />", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />", "pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" />", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />", "list": "<path d=\"M13 5h8\" /> <path d=\"M13 12h8\" /> <path d=\"M13 19h8\" /> <path d=\"m3 17 2 2 4-4\" /> <path d=\"m3 7 2 2 4-4\" />", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />", "mic": "<path d=\"M12 19v3\" /> <path d=\"M19 10v2a7 7 0 0 1-14 0v-2\" /> <rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\" />", "mail": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\" /> <rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\" />", "xls": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M8 13h2\" /> <path d=\"M14 13h2\" /> <path d=\"M8 17h2\" /> <path d=\"M14 17h2\" />", "open": "<path d=\"M15 3h6v6\" /> <path d=\"M10 14 21 3\" /> <path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />", "cloud": "<path d=\"M12 13v8\" /> <path d=\"M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742\" /> <path d=\"m9 16 3-3 3 3\" />", "restore": "<path d=\"M12 21v-8\" /> <path d=\"M5 16.748A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742\" /> <path d=\"m9 18 3 3 3-3\" />", "gear": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "spark": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" />"};
   function openInvoice(c){
     if ($('#invAsk')) return;
@@ -7986,4 +8130,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261222-0819";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-1700";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
