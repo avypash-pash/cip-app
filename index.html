@@ -913,6 +913,7 @@ details.more[open]>summary{margin-bottom:12px}
     <div id="hmSum" class="sums"></div>
     <div id="hmMonth" style="margin-top:14px"><h3 style="margin:0 0 8px" id="hmMonthT"></h3><div class="sums" id="hmMonthS"></div></div>
     <div class="homegrid">
+      <div class="panel wide" id="hmWk" hidden></div>
       <div class="panel"><h3>היום שלי</h3><ul class="list" id="hmTasks"></ul></div>
       <div class="panel" id="hmBringP"><h3>מה להביא איתי</h3>
         <div id="hmBring"></div>
@@ -4091,6 +4092,7 @@ firebase/app/dist/esm/index.esm.js:
     });
     try { acHomeInv(); } catch (e) {}
     try { impHomeTile(); } catch (e) {}
+    try { wkHome(); } catch (e) {}
     var st = $('#hmStat'); st.textContent = '';
     var cnt = {}; clients.forEach(function(c){ var k = c.status || 'ללא סטטוס'; cnt[k] = (cnt[k] || 0) + 1; });
     var keys = Object.keys(cnt);
@@ -6032,6 +6034,35 @@ firebase/app/dist/esm/index.esm.js:
     return Math.round(t * 100) / 100;
   }
   function wkOpenShift(wid){ var r = null; S.shifts.forEach(function(s){ if (s.wid === wid && !s.out) r = s; }); return r; }
+  function wkToggle(w){
+    var cur = wkOpenShift(w.id), t = wkNow();
+    if (cur) { save('shifts', Object.assign({}, cur, { out: t })); toast(w.name + ' יצא ב־' + t); }
+    else { save('shifts', { id: newId(), wid: w.id, date: toDay(new Date()), in: t, out: '', rate: w.rate, createdAt: Date.now() }); toast(w.name + ' נכנס ב־' + t); }
+  }
+  function wkHome(){
+    var box = $('#hmWk'); if (!box) return;
+    var ws = Array.from(S.workers.values()).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
+    box.hidden = !ws.length; if (!ws.length) return;
+    var today = toDay(new Date()), tp = 0, inN = 0;
+    S.shifts.forEach(function(s){ if (s.date === today) tp += wkPay(s); });
+    ws.forEach(function(w){ if (wkOpenShift(w.id)) inN++; });
+    box.textContent = '';
+    box.append(h('div', { style: 'display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px' },
+      h('h3', { style: 'margin:0', text: 'עובדים · כניסה ויציאה' }),
+      h('span', { class: 'wkm', text: inN + ' במשמרת · עלות היום ' + money2(Math.round(tp * 100) / 100) })));
+    var g = h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px' });
+    ws.forEach(function(w){
+      var op = wkOpenShift(w.id), mins = 0;
+      S.shifts.forEach(function(s){ if (s.wid === w.id && s.date === today) mins += wkMins(s); });
+      g.append(h('div', { style: 'border:1.5px solid ' + (op ? '#2e8b57' : 'var(--line,#d9e2ea)') + ';border-radius:16px;padding:12px 14px;display:grid;gap:8px;background:' + (op ? 'rgba(46,139,87,.08)' : 'transparent') },
+        h('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0' },
+          h('span', { style: 'flex:none;width:10px;height:10px;border-radius:50%;background:' + (op ? '#2e8b57' : '#b9c6d2') }),
+          h('b', { style: 'overflow-wrap:anywhere', text: w.name })),
+        h('div', { class: 'wkm', text: op ? 'במשמרת מ־\u2066' + op.in + '\u2069 · ' + wkHM(wkMins(op)) : (mins ? 'היום ' + wkHM(mins) + ' שעות' : 'לא במשמרת') }),
+        h('button', { class: 'btn', type: 'button', style: 'min-height:52px;border-radius:14px;justify-content:center;font-size:1.1rem;color:#fff;border-color:transparent;background:' + (op ? '#c0392b' : '#2e8b57'), text: op ? 'יציאה' : 'כניסה', on: { click: function(){ wkToggle(w); } } })));
+    });
+    box.append(g, h('div', { style: 'margin-top:10px' }, h('button', { class: 'btn sm ghost', type: 'button', text: 'שעות, תעריפים וסוף יום', on: { click: function(){ setView('wk'); } } })));
+  }
   function wkInit(){
     var v = $('#v-wk'); if (!v || v.dataset.init) return; v.dataset.init = '1';
     var inp = function(id, type, extra){ return h('input', Object.assign({ id: id, type: type }, extra || {})); };
@@ -6078,7 +6109,7 @@ firebase/app/dist/esm/index.esm.js:
       save('shifts', Object.assign({}, old || { id: newId(), createdAt: Date.now() }, { wid: wid, date: d, in: i, out: o || '', rate: rate }));
       toast(old ? 'המשמרת עודכנה' : 'המשמרת נוספה'); wkSReset();
     });
-    setInterval(function(){ if (!v.hidden) { try { wkRender(); } catch (e) {} } }, 30000);
+    setInterval(function(){ if (!v.hidden) { try { wkRender(); } catch (e) {} } else { try { wkHome(); } catch (e) {} } }, 30000);
   }
   function wkWReset(){ WK.wedit = null; $('#wkWN').value = ''; $('#wkWR').value = ''; $('#wkWH').textContent = 'עובד חדש'; }
   function wkSReset(){ WK.edit = null; $('#wkSI').value = ''; $('#wkSO').value = ''; $('#wkSR').value = ''; $('#wkSD').value = toDay(new Date()); $('#wkSH').textContent = 'הוספת משמרת ידנית'; }
@@ -6129,11 +6160,7 @@ firebase/app/dist/esm/index.esm.js:
         nmI.addEventListener('change', upd); rtI.addEventListener('change', upd);
         cards.append(h('div', { class: 'wkc' },
           h('div', { class: 'wkg' }, h('div', {}, h('label', { text: 'שם העובד' }), nmI), h('div', {}, h('label', { text: 'תעריף שעתי שסוכם (₪)' }), rtI)),
-          h('button', { class: 'btn ' + (op ? 'out' : 'in'), type: 'button', text: op ? 'יציאה' : 'כניסה', on: { click: function(){
-            var cur = wkOpenShift(w.id);
-            if (cur) { save('shifts', Object.assign({}, cur, { out: wkNow() })); toast(w.name + ' יצא ב־' + wkNow()); }
-            else { save('shifts', { id: newId(), wid: w.id, date: toDay(new Date()), in: wkNow(), out: '', rate: w.rate, createdAt: Date.now() }); toast(w.name + ' נכנס ב־' + wkNow()); }
-          } } }),
+          h('button', { class: 'btn ' + (op ? 'out' : 'in'), type: 'button', text: op ? 'יציאה' : 'כניסה', on: { click: function(){ wkToggle(w); } } }),
           h('div', { class: 'wkm' }, td.length ? 'היום: ' + td.map(wkRng).join(' · ') + ' · סה״כ ' + wkHM(tm) + ' שעות · ' + money2(tp) : 'היום עוד לא נרשמו שעות'),
           h('div', { class: 'wkm' }, (op ? 'במשמרת מ־\u2066' + op.in + '\u2069 · ' : '') + (due > 0 ? 'לא שולם סה״כ ' + money2(due) : 'הכל שולם')),
           h('div', { style: 'display:flex;justify-content:flex-start' }, confirmBtn('מחק עובד', function(){ remove('workers', w.id); }))));
@@ -7676,4 +7703,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261222-0545";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-0600";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
