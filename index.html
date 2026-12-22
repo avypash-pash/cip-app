@@ -761,6 +761,7 @@ details.more[open]>summary{margin-bottom:12px}
       <button class="tab" role="tab" id="tab-debts" data-view="debts" type="button">גבייה</button>
       <button class="tab" role="tab" id="tab-projects" data-view="projects" type="button">פרויקטים</button>
       <button class="tab" role="tab" id="tab-tithe" data-view="tithe" type="button">מעשרות</button>
+      <button class="tab" role="tab" id="tab-wk" data-view="wk" type="button">עובדים</button>
       <button class="tab" role="tab" id="tab-pricelist" data-view="pricelist" type="button">מחירונים</button>
     </nav>
     <div class="tools">
@@ -964,6 +965,7 @@ details.more[open]>summary{margin-bottom:12px}
     </form>
     <ul class="pjlist" id="pjList"></ul>
   </section>
+  <section id="v-wk" hidden></section>
   <section id="v-pricelist" hidden>
     <div class="panel">
       <h3 style="margin-bottom:10px">מחירונים מספקים</h3>
@@ -2833,7 +2835,7 @@ firebase/app/dist/esm/index.esm.js:
     return Math.round(hh / 24) + ' ימים';
   }
 
-  var S = { tasks: new Map(), clients: new Map(), settings: new Map(), products: new Map(), quotes: new Map(), debts: new Map(), projects: new Map(), tithe: new Map() };
+  var S = { tasks: new Map(), clients: new Map(), settings: new Map(), products: new Map(), quotes: new Map(), debts: new Map(), projects: new Map(), tithe: new Map(), workers: new Map(), shifts: new Map() };
   var IDLE_MS = 60000;
   var AU = { state: 'init', fails: 0, until: 0, hidAt: 0, lastActive: Date.now(), unlocked: false };
   var UI = { todayOnly: false, editTask: null, editDraft: null, view: 'tasks', sel: null, reveal: {}, q: '', sub: 'info' };
@@ -3123,10 +3125,12 @@ firebase/app/dist/esm/index.esm.js:
       (o.debts || []).forEach(function(c){ S.debts.set(c.id, c); });
       (o.projects || []).forEach(function(c){ S.projects.set(c.id, c); });
       (o.tithe || []).forEach(function(c){ S.tithe.set(c.id, c); });
+      (o.workers || []).forEach(function(c){ S.workers.set(c.id, c); });
+      (o.shifts || []).forEach(function(c){ S.shifts.set(c.id, c); });
     } catch (e) {}
   }
   function lsSave(){
-    try { localStorage.setItem(LS, JSON.stringify({ tasks: Array.from(S.tasks.values()), clients: Array.from(S.clients.values()), settings: Array.from(S.settings.values()), products: Array.from(S.products.values()), quotes: Array.from(S.quotes.values()), debts: Array.from(S.debts.values()), projects: Array.from(S.projects.values()), tithe: Array.from(S.tithe.values()) })); } catch (e) {}
+    try { localStorage.setItem(LS, JSON.stringify({ tasks: Array.from(S.tasks.values()), clients: Array.from(S.clients.values()), settings: Array.from(S.settings.values()), products: Array.from(S.products.values()), quotes: Array.from(S.quotes.values()), debts: Array.from(S.debts.values()), projects: Array.from(S.projects.values()), tithe: Array.from(S.tithe.values()), workers: Array.from(S.workers.values()), shifts: Array.from(S.shifts.values()) })); } catch (e) {}
   }
   function save(kind, obj){
     S[kind].set(obj.id, obj);
@@ -3164,10 +3168,10 @@ firebase/app/dist/esm/index.esm.js:
         var uid = user ? await user.id() : null;
         if (db && uid) {
           var base = db.doc('data/users/' + uid + '/app');
-          repo = { tasks: base.collection('tasks'), clients: base.collection('clients'), settings: base.collection('settings'), products: base.collection('products'), quotes: base.collection('quotes'), debts: base.collection('debts'), projects: base.collection('projects'), tithe: base.collection('tithe') };
+          repo = { tasks: base.collection('tasks'), clients: base.collection('clients'), settings: base.collection('settings'), products: base.collection('products'), quotes: base.collection('quotes'), debts: base.collection('debts'), projects: base.collection('projects'), tithe: base.collection('tithe'), workers: base.collection('workers'), shifts: base.collection('shifts') };
           mode = 'cloud';
           setTimeout(function(){ if (!loaded) setStatus('לא מצליח להגיע לנתונים, ממשיך לנסות'); }, 10000);
-          subscribe('tasks'); subscribe('clients'); subscribe('settings'); subscribe('products'); subscribe('quotes'); subscribe('debts'); subscribe('projects'); subscribe('tithe');
+          subscribe('tasks'); subscribe('clients'); subscribe('settings'); subscribe('products'); subscribe('quotes'); subscribe('debts'); subscribe('projects'); subscribe('tithe'); subscribe('workers'); subscribe('shifts');
           return;
         }
       }
@@ -3833,7 +3837,7 @@ firebase/app/dist/esm/index.esm.js:
   function closeEditor(){ EDIT.dirty = false; $('#editor').hidden = true; renderClientList(); renderDetail(); if (window.updBack) window.updBack(); }
 
   /* ---------- views ---------- */
-  var VIEWS = ['home', 'tasks', 'clients', 'quote', 'debts', 'projects', 'tithe', 'pricelist'];
+  var VIEWS = ['home', 'tasks', 'clients', 'quote', 'debts', 'projects', 'tithe', 'pricelist', 'wk'];
   var HIST = [];
   /* ---------- שמירה לפני מעבר בין מסכים ---------- */
   var FLOATS = ['#catalog', '#settings', '#restoreBox', '#lockSet'];
@@ -3914,7 +3918,9 @@ firebase/app/dist/esm/index.esm.js:
     $('#v-projects').hidden = v !== 'projects';
     $('#v-tithe').hidden = v !== 'tithe';
     $('#v-pricelist').hidden = v !== 'pricelist';
-    ['home', 'tasks', 'clients', 'quote', 'debts', 'projects', 'tithe', 'pricelist'].forEach(function(n){ $('#tab-' + n).setAttribute('aria-selected', String(n === v)); });
+    $('#v-wk').hidden = v !== 'wk';
+    if (v === 'wk') { try { wkRender(); } catch (e) {} }
+    ['home', 'tasks', 'clients', 'quote', 'debts', 'projects', 'tithe', 'pricelist', 'wk'].forEach(function(n){ $('#tab-' + n).setAttribute('aria-selected', String(n === v)); });
     if (v === 'projects') pjSig = '';
     if (v === 'pricelist') plSync(false);
     setTimeout(function(){ if (window.updBack) window.updBack(); }, 0);
@@ -4017,7 +4023,7 @@ firebase/app/dist/esm/index.esm.js:
     clients.forEach(function(c){ (c.payments || []).forEach(function(p){ if (toDay(new Date(p.at || 0)).slice(0, 7) === ym) got += Number(p.amount) || 0; }); });
     debts.forEach(function(d){ (d.payments || []).forEach(function(p){ if (toDay(new Date(p.at || 0)).slice(0, 7) === ym) got += Number(p.amount) || 0; }); });
     var pjM = Array.from(S.projects.values()).filter(function(p){ return p.createdAt && toDay(new Date(p.createdAt)).slice(0, 7) === ym; });
-    var pjProfitM = pjM.reduce(function(t, p){ return t + projProfit(p); }, 0);
+    var pjProfitM = pjM.reduce(function(t, p){ return t + projProfit(p); }, 0) - wkCostMonth(ym);
     var mt = $('#hmMonthT');
     if (mt) {
       mt.textContent = 'סיכום ' + new Date().toLocaleDateString('he-IL', { month: 'long', year: 'numeric' });
@@ -4025,7 +4031,7 @@ firebase/app/dist/esm/index.esm.js:
       var mtile = function(k, v, sub, cls){ return h('div', { class: 'sum hmtile ' + (cls || '') }, h('div', { class: 'k', text: k }), h('div', { class: 'v', text: v }), sub ? h('div', { class: 'hmsub', text: sub }) : null); };
       var revM = pjM.reduce(function(t, p){ return t + projRev(p); }, 0);
       ms.append(mtile('סך עסקאות החודש', money(revM), 'לפני מע״מ', ''),
-        mtile('רווח נקי', money(pjProfitM), 'אחרי עלויות, לפני מע״מ', pjProfitM > 0 ? 'clear' : ''));
+        mtile('רווח נקי', money(pjProfitM), 'אחרי עלויות ועובדים, לפני מע״מ', pjProfitM > 0 ? 'clear' : ''));
     }
     var tl = $('#hmTasks'); tl.textContent = '';
     var in3 = now + 3 * 86400000;
@@ -4226,6 +4232,7 @@ firebase/app/dist/esm/index.esm.js:
   $('#menu').addEventListener('toggle', function(){ setTimeout(fitMenu, 0); });
   window.addEventListener('resize', fitMenu);
   function renderAll(){
+    try { wkRender(); } catch (e) {}
     auMirror(); auDecide(); renderAlerts(); renderHome(); renderTasks(); renderPricelists(); fillClientSelect(); renderClientList(); renderDetail(); renderCatalog(); fillQClient(); renderQuotes(); refreshQuoteDefaults(); syncSaveClient(); maybeAutoImport(); showDriveInfo(); renderDebts(); renderProjects(); renderTithe(); updBack();
   }
 
@@ -4482,7 +4489,7 @@ firebase/app/dist/esm/index.esm.js:
   });
   function buildBackup(){
     return { app: 'cip-field-board', version: 1, exportedAt: new Date().toISOString(),
-      tasks: Array.from(S.tasks.values()), clients: Array.from(S.clients.values()), settings: Array.from(S.settings.values()), products: Array.from(S.products.values()), quotes: Array.from(S.quotes.values()), debts: Array.from(S.debts.values()), projects: Array.from(S.projects.values()), tithe: Array.from(S.tithe.values()) };
+      tasks: Array.from(S.tasks.values()), clients: Array.from(S.clients.values()), settings: Array.from(S.settings.values()), products: Array.from(S.products.values()), quotes: Array.from(S.quotes.values()), debts: Array.from(S.debts.values()), projects: Array.from(S.projects.values()), tithe: Array.from(S.tithe.values()), workers: Array.from(S.workers.values()), shifts: Array.from(S.shifts.values()) };
   }
   $('#bBackup').addEventListener('click', function(){
     saveFile('cip-backup-' + toDay(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'הגיבוי נשמר');
@@ -4507,7 +4514,7 @@ firebase/app/dist/esm/index.esm.js:
         h('div', { class: 'row' },
           h('button', { class: 'btn primary', type: 'button', text: 'שחזר', on: { click: async function(){
             box.hidden = true; toast('משחזר…');
-            var jobs = [['clients', cl, 'לקוחות'], ['tasks', tk, 'משימות'], ['settings', st, 'הגדרות ומחירונים'], ['products', pr, 'מוצרים'], ['quotes', qt, 'הצעות'], ['debts', dt, 'חובות'], ['projects', pj, 'פרויקטים'], ['tithe', tt, 'מעשרות']], rpt = [];
+            var jobs = [['clients', cl, 'לקוחות'], ['tasks', tk, 'משימות'], ['settings', st, 'הגדרות ומחירונים'], ['products', pr, 'מוצרים'], ['quotes', qt, 'הצעות'], ['debts', dt, 'חובות'], ['projects', pj, 'פרויקטים'], ['tithe', tt, 'מעשרות'], ['workers', (Array.isArray(o.workers) ? o.workers : []).filter(okDoc), 'עובדים'], ['shifts', (Array.isArray(o.shifts) ? o.shifts : []).filter(okDoc), 'משמרות']], rpt = [];
             for (var ji = 0; ji < jobs.length; ji++) { var okn = 0; for (var jj = 0; jj < jobs[ji][1].length; jj++) { try { await save(jobs[ji][0], jobs[ji][1][jj]); okn++; } catch (e) {} } if (jobs[ji][1].length) rpt.push(jobs[ji][2] + ' ' + okn + '/' + jobs[ji][1].length); }
             toast('השחזור הסתיים: ' + rpt.join(', '));
           } } }),
@@ -4537,6 +4544,8 @@ firebase/app/dist/esm/index.esm.js:
             for (var d2 = 0; d2 < dt.length; d2++) await save('debts', dt[d2]);
             for (var p2 = 0; p2 < pj.length; p2++) await save('projects', pj[p2]);
             for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);
+            var wkj = [(Array.isArray(o.workers) ? o.workers : []).filter(okDoc).map(function(x){ return ['workers', x]; }), (Array.isArray(o.shifts) ? o.shifts : []).filter(okDoc).map(function(x){ return ['shifts', x]; })].reduce(function(a, b){ return a.concat(b); }, []);
+            for (var wi = 0; wi < wkj.length; wi++) await save(wkj[wi][0], wkj[wi][1]);
             toast('השחזור הסתיים');
           } } }),
           h('button', { class: 'btn', type: 'button', text: 'ביטול', on: { click: function(){ box.hidden = true; } } })));
@@ -5974,6 +5983,168 @@ firebase/app/dist/esm/index.esm.js:
     if (window.GDRV && window.GDRV.has()) go();
     else if (seen) document.addEventListener('click', function f(){ document.removeEventListener('click', f, true); go(); }, true);
   })();
+  /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
+  var WK = { edit: null, wedit: null, res: null };
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = [
+      '#v-wk{font-family:"Heebo","Assistant","Segoe UI",Arial,sans-serif}',
+      '#v-wk .wkp{background:var(--surface,#fff);border:1px solid var(--line,#d9e2ea);border-radius:16px;padding:16px 18px;margin-bottom:14px}',
+      '#v-wk h3{margin:0 0 12px;font-size:1.15rem}',
+      '#v-wk .wkc{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px 14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line,#e3e9ee)}',
+      '#v-wk .wkc:last-child{border-bottom:0}',
+      '#v-wk .wkn{font-weight:700;font-size:1.05rem;min-width:0;overflow-wrap:anywhere}',
+      '#v-wk .wkm{color:var(--muted,#5b6b7c);font-size:.88rem}',
+      '#v-wk .wkc .btn{min-height:50px;border-radius:14px;justify-content:center;font-size:1.05rem;width:100%}',
+      '#v-wk .wkc .btn.in{background:#2e8b57;color:#fff;border-color:#2e8b57}',
+      '#v-wk .wkc .btn.out{background:#c0392b;color:#fff;border-color:#c0392b}',
+      '#v-wk .wkg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 18px}',
+      '#v-wk .wkg label{display:block;font-weight:700;font-size:.9rem;margin-bottom:2px}',
+      '#v-wk .wkg input,#v-wk .wkg select{box-sizing:border-box;width:100%;min-height:46px;border:0;border-bottom:1.5px solid #b9c6d2;border-radius:0;background:transparent;padding:8px 2px;font:inherit;color:inherit}',
+      '#v-wk input.ltr{direction:ltr;text-align:right}',
+      '#v-wk .wkb{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}',
+      '#v-wk .wkb .btn{min-height:48px;border-radius:14px;justify-content:center}',
+      '#v-wk .wkr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line,#e3e9ee)}',
+      '#v-wk .wkr:last-child{border-bottom:0}',
+      '#v-wk .wkt{font-weight:700;font-size:1.1rem;padding-top:12px;display:flex;justify-content:space-between}',
+      '#v-wk .wks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:14px}',
+      '#v-wk .wkw{color:#a63d2a;margin:8px 0}',
+      '#v-wk .sbtn{min-height:40px;border-radius:12px;padding:0 14px}'
+    ].join('');
+    document.head.appendChild(st);
+  })();
+  function wkPad(n){ return (n < 10 ? '0' : '') + n; }
+  function wkNow(){ var d = new Date(); return wkPad(d.getHours()) + ':' + wkPad(d.getMinutes()); }
+  function wkMin(s){ var m = /^(\d{1,2}):(\d{2})$/.exec(s || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; }
+  function wkMins(s){
+    var a = wkMin(s.in); if (a == null) return 0;
+    if (s.out) { var b = wkMin(s.out); if (b == null) return 0; var d = b - a; return d < 0 ? d + 1440 : d; }
+    var st = new Date(s.date + 'T' + wkPad(Math.floor(a / 60)) + ':' + wkPad(a % 60) + ':00').getTime();
+    return isFinite(st) ? Math.max(0, Math.round((Date.now() - st) / 60000)) : 0;
+  }
+  function wkRate(s){ var w = S.workers.get(s.wid); var r = s.rate != null && s.rate !== '' ? Number(s.rate) : (w ? Number(w.rate) : 0); return r || 0; }
+  function wkPay(s){ return Math.round(wkMins(s) / 60 * wkRate(s) * 100) / 100; }
+  function wkRng(s){ return '\u2066' + s.in + ' – ' + (s.out || 'עכשיו') + '\u2069'; }
+  function wkHM(m){ return Math.floor(m / 60) + ':' + wkPad(m % 60); }
+  function wkName(id){ var w = S.workers.get(id); return w ? w.name : 'עובד שנמחק'; }
+  function wkCostMonth(ym){
+    var t = 0; S.shifts.forEach(function(s){ if ((s.date || '').slice(0, 7) === ym) t += wkPay(s); });
+    return Math.round(t * 100) / 100;
+  }
+  function wkOpenShift(wid){ var r = null; S.shifts.forEach(function(s){ if (s.wid === wid && !s.out) r = s; }); return r; }
+  function wkInit(){
+    var v = $('#v-wk'); if (!v || v.dataset.init) return; v.dataset.init = '1';
+    var inp = function(id, type, extra){ return h('input', Object.assign({ id: id, type: type }, extra || {})); };
+    v.append(
+      h('div', { class: 'wks', id: 'wkTiles' }),
+      h('div', { class: 'wkp' }, h('h3', { text: 'עובדים · כניסה ויציאה' }), h('div', { id: 'wkCards' })),
+      h('div', { class: 'wkp' }, h('h3', { text: 'סוף יום · כמה לשלם' }),
+        h('div', { class: 'wkg' }, h('div', {}, h('label', { text: 'תאריך', for: 'wkDate' }), inp('wkDate', 'date')), h('div', { style: 'display:flex;align-items:end' }, h('button', { class: 'btn primary', id: 'wkCalc', type: 'button', style: 'width:100%;min-height:48px;border-radius:14px;justify-content:center', text: 'חשב מה לשלם' }))),
+        h('div', { id: 'wkRes' })),
+      h('div', { class: 'wkp' }, h('h3', { id: 'wkSH', text: 'הוספת משמרת ידנית' }),
+        h('div', { class: 'wkg' },
+          h('div', {}, h('label', { text: 'עובד', for: 'wkSW' }), h('select', { id: 'wkSW' })),
+          h('div', {}, h('label', { text: 'תאריך', for: 'wkSD' }), inp('wkSD', 'date')),
+          h('div', {}, h('label', { text: 'כניסה', for: 'wkSI' }), inp('wkSI', 'time', { class: 'ltr' })),
+          h('div', {}, h('label', { text: 'יציאה', for: 'wkSO' }), inp('wkSO', 'time', { class: 'ltr' })),
+          h('div', { style: 'grid-column:1/-1' }, h('label', { text: 'תעריף שעתי למשמרת (ריק = תעריף העובד)', for: 'wkSR' }), inp('wkSR', 'number', { class: 'ltr', inputmode: 'decimal', step: 'any', min: '0' }))),
+        h('div', { class: 'wkb' }, h('button', { class: 'btn primary', id: 'wkSSave', type: 'button', text: 'שמור משמרת' }), h('button', { class: 'btn', id: 'wkSCancel', type: 'button', text: 'נקה' }))),
+      h('div', { class: 'wkp' }, h('h3', { text: 'משמרות החודש' }), h('div', { id: 'wkList' })),
+      h('div', { class: 'wkp' }, h('h3', { id: 'wkWH', text: 'הוספת עובד' }),
+        h('div', { class: 'wkg' },
+          h('div', {}, h('label', { text: 'שם העובד', for: 'wkWN' }), inp('wkWN', 'text')),
+          h('div', {}, h('label', { text: 'תעריף שעתי (₪)', for: 'wkWR' }), inp('wkWR', 'number', { class: 'ltr', inputmode: 'decimal', step: 'any', min: '0' }))),
+        h('div', { class: 'wkb' }, h('button', { class: 'btn primary', id: 'wkWSave', type: 'button', text: 'שמור עובד' }), h('button', { class: 'btn', id: 'wkWCancel', type: 'button', text: 'נקה' })),
+        h('div', { id: 'wkWL', style: 'margin-top:10px' })));
+    $('#wkDate').value = toDay(new Date()); $('#wkSD').value = toDay(new Date());
+    $('#wkCalc').addEventListener('click', function(){ WK.res = $('#wkDate').value || toDay(new Date()); wkRenderRes(); });
+    $('#wkDate').addEventListener('change', function(){ if (WK.res) { WK.res = $('#wkDate').value; wkRenderRes(); } });
+    $('#wkWCancel').addEventListener('click', wkWReset);
+    $('#wkSCancel').addEventListener('click', wkSReset);
+    $('#wkWSave').addEventListener('click', function(){
+      var nm = $('#wkWN').value.trim(), rt = Number($('#wkWR').value);
+      if (!nm) { toast('חסר שם עובד'); return; }
+      if (!(rt >= 0) || $('#wkWR').value === '') { toast('חסר תעריף שעתי'); return; }
+      var old = WK.wedit ? S.workers.get(WK.wedit) : null;
+      save('workers', Object.assign({}, old || { id: newId(), createdAt: Date.now() }, { name: nm, rate: rt }));
+      toast(old ? 'העובד עודכן' : 'העובד נוסף'); wkWReset();
+    });
+    $('#wkSSave').addEventListener('click', function(){
+      var wid = $('#wkSW').value, d = $('#wkSD').value, i = $('#wkSI').value, o = $('#wkSO').value, r = $('#wkSR').value;
+      if (!wid || !S.workers.has(wid)) { toast('בחר עובד'); return; }
+      if (!d || wkMin(i) == null) { toast('חסר תאריך או שעת כניסה'); return; }
+      if (o && wkMin(o) == null) { toast('שעת יציאה לא תקינה'); return; }
+      var old = WK.edit ? S.shifts.get(WK.edit) : null;
+      var rate = r === '' ? S.workers.get(wid).rate : Number(r);
+      save('shifts', Object.assign({}, old || { id: newId(), createdAt: Date.now() }, { wid: wid, date: d, in: i, out: o || '', rate: rate }));
+      toast(old ? 'המשמרת עודכנה' : 'המשמרת נוספה'); wkSReset();
+    });
+    setInterval(function(){ if (!v.hidden) { try { wkRender(); } catch (e) {} } }, 30000);
+  }
+  function wkWReset(){ WK.wedit = null; $('#wkWN').value = ''; $('#wkWR').value = ''; $('#wkWH').textContent = 'הוספת עובד'; }
+  function wkSReset(){ WK.edit = null; $('#wkSI').value = ''; $('#wkSO').value = ''; $('#wkSR').value = ''; $('#wkSD').value = toDay(new Date()); $('#wkSH').textContent = 'הוספת משמרת ידנית'; }
+  function wkRenderRes(){
+    var box = $('#wkRes'); if (!box) return; box.textContent = '';
+    if (!WK.res) return;
+    var d = WK.res, list = Array.from(S.shifts.values()).filter(function(s){ return s.date === d; });
+    if (!list.length) { box.append(h('div', { class: 'wkm', style: 'padding:12px 0', text: 'אין משמרות בתאריך ' + fmtDay(d) + '.' })); return; }
+    var by = {}; list.forEach(function(s){ (by[s.wid] = by[s.wid] || []).push(s); });
+    var total = 0, opens = [];
+    Object.keys(by).forEach(function(wid){
+      var rows = by[wid].sort(function(a, b){ return (a.in || '').localeCompare(b.in || ''); }), mins = 0, pay = 0, unpaid = [];
+      rows.forEach(function(s){ mins += wkMins(s); pay += wkPay(s); if (!s.out) opens.push(wkName(wid)); if (!s.paid) unpaid.push(s); });
+      pay = Math.round(pay * 100) / 100; total += pay;
+      var due = Math.round(unpaid.reduce(function(t, s){ return t + wkPay(s); }, 0) * 100) / 100;
+      box.append(h('div', { class: 'wkr' },
+        h('div', {}, h('div', { class: 'wkn', text: wkName(wid) }), h('div', { class: 'wkm', text: rows.map(wkRng).join(' · ') + ' · ' + wkHM(mins) + ' שעות · ' + money2(wkRate(rows[0])) + ' לשעה' })),
+        h('b', { text: money2(pay) }),
+        due > 0 ? h('button', { class: 'btn sbtn', type: 'button', text: 'שולם', on: { click: function(){ unpaid.forEach(function(s){ if (s.out) save('shifts', Object.assign({}, s, { paid: toDay(new Date()) })); }); toast('סומן כשולם'); } } }) : h('span', { class: 'wkm', text: 'שולם' })));
+    });
+    if (opens.length) box.append(h('div', { class: 'wkw', text: 'עדיין במשמרת: ' + opens.join(', ') + '. הסכום מחושב עד עכשיו, לחץ "יציאה" לסגירה.' }));
+    box.append(h('div', { class: 'wkt' }, h('span', { text: 'סה״כ לתשלום' }), h('span', { text: money2(total) })));
+  }
+  function wkRender(){
+    var v = $('#v-wk'); if (!v) return; wkInit();
+    var ws = Array.from(S.workers.values()).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); });
+    var ym = toDay(new Date()).slice(0, 7), unpaid = 0;
+    S.shifts.forEach(function(s){ if (!s.paid) unpaid += wkPay(s); });
+    var tl = $('#wkTiles'); tl.textContent = '';
+    tl.append(h('div', { class: 'sum' }, h('div', { class: 'k', text: 'עלות עובדים החודש' }), h('div', { class: 'v', text: money2(wkCostMonth(ym)) })),
+      h('div', { class: 'sum left' }, h('div', { class: 'k', text: 'עוד לא שולם' }), h('div', { class: 'v', text: money2(unpaid) })));
+    var cards = $('#wkCards'); cards.textContent = '';
+    if (!ws.length) cards.append(h('div', { class: 'wkm', text: 'עוד אין עובדים. הוסף עובד בתחתית העמוד.' }));
+    ws.forEach(function(w){
+      var op = wkOpenShift(w.id), due = 0; S.shifts.forEach(function(s){ if (s.wid === w.id && !s.paid) due += wkPay(s); });
+      cards.append(h('div', { class: 'wkc' },
+        h('div', {}, h('div', { class: 'wkn', text: w.name }), h('div', { class: 'wkm', text: money2(w.rate) + ' לשעה' + (op ? ' · נכנס ב־\u2066' + op.in + '\u2069 (' + wkHM(wkMins(op)) + ')' : '') + (due > 0 ? ' · לא שולם ' + money2(due) : '') })),
+        h('button', { class: 'btn ' + (op ? 'out' : 'in'), type: 'button', text: op ? 'יציאה' : 'כניסה', on: { click: function(){
+          var cur = wkOpenShift(w.id);
+          if (cur) { save('shifts', Object.assign({}, cur, { out: wkNow() })); toast(w.name + ' יצא'); }
+          else save('shifts', { id: newId(), wid: w.id, date: toDay(new Date()), in: wkNow(), out: '', rate: w.rate, createdAt: Date.now() }), toast(w.name + ' נכנס');
+        } } })));
+    });
+    var sel = $('#wkSW'), cv = sel.value; sel.textContent = '';
+    ws.forEach(function(w){ sel.append(h('option', { value: w.id, text: w.name })); });
+    if (cv && S.workers.has(cv)) sel.value = cv;
+    var list = $('#wkList'); list.textContent = '';
+    var ms = Array.from(S.shifts.values()).filter(function(s){ return (s.date || '').slice(0, 7) === ym; }).sort(function(a, b){ return ((b.date || '') + (b.in || '')).localeCompare((a.date || '') + (a.in || '')); });
+    if (!ms.length) list.append(h('div', { class: 'wkm', text: 'אין משמרות החודש.' }));
+    ms.forEach(function(s){
+      list.append(h('div', { class: 'wkr' },
+        h('div', {}, h('div', { class: 'wkn', text: wkName(s.wid) + ' · ' + fmtDay(s.date) }), h('div', { class: 'wkm', text: wkRng(s) + ' · ' + wkHM(wkMins(s)) + ' שעות · ' + money2(wkRate(s)) + ' לשעה' + (s.paid ? ' · שולם' : '') })),
+        h('b', { text: money2(wkPay(s)) }),
+        h('span', { style: 'display:flex;gap:6px' },
+          h('button', { class: 'btn sbtn', type: 'button', text: 'עריכה', on: { click: function(){ WK.edit = s.id; $('#wkSW').value = s.wid; $('#wkSD').value = s.date; $('#wkSI').value = s.in; $('#wkSO').value = s.out || ''; $('#wkSR').value = s.rate == null ? '' : s.rate; $('#wkSH').textContent = 'עריכת משמרת'; $('#wkSH').scrollIntoView({ block: 'center' }); } } }),
+          confirmBtn('מחק', function(){ remove('shifts', s.id); }))));
+    });
+    var wl = $('#wkWL'); wl.textContent = '';
+    ws.forEach(function(w){
+      wl.append(h('div', { class: 'wkr' }, h('div', { class: 'wkn', text: w.name + ' · ' + money2(w.rate) + ' לשעה' }),
+        h('button', { class: 'btn sbtn', type: 'button', text: 'עריכה', on: { click: function(){ WK.wedit = w.id; $('#wkWN').value = w.name; $('#wkWR').value = w.rate; $('#wkWH').textContent = 'עריכת עובד'; $('#wkWH').scrollIntoView({ block: 'center' }); } } }),
+        confirmBtn('מחק', function(){ remove('workers', w.id); })));
+    });
+    wkRenderRes();
+  }
   function openInvoice(c){
     if ($('#invAsk')) return;
     var close = function(){ var d = $('#invAsk'); if (d) d.remove(); };
@@ -7243,9 +7414,9 @@ firebase/app/dist/esm/index.esm.js:
   /* ---------- bottom nav, quick add, home tiles, dark mode ---------- */
   (function(){
     var app = document.getElementById('app');
-    var MORE = ['debts', 'tithe', 'pricelist'];
+    var MORE = ['debts', 'tithe', 'pricelist', 'wk'];
     var NAV = [['home', 'ראשי', 'home'], ['tasks', 'משימות', 'tasks'], ['clients', 'לקוחות', 'users'], ['quote', 'חשבונות', 'doc'], ['projects', 'פרויקטים', 'folder'], ['search', 'חיפוש', 'search'], ['more', 'עוד', 'menu']];
-    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['settings', 'הגדרות', 'gear']];
+    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['wk', 'עובדים', 'users'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['settings', 'הגדרות', 'gear']];
     function go(v, then){ setView(v, false, function(){ updBack(); window.scrollTo(0, 0); if (then) setTimeout(then, 80); }); }
     function focusIn(sel){ var el = $(sel); if (el) { try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) {} } }
     var ACT = [
@@ -7345,7 +7516,7 @@ firebase/app/dist/esm/index.esm.js:
 
   var v0 = location.hash.slice(1);
   var startV = 'home';
-  try { var sv = localStorage.getItem('cip-view'); if (sv && sv !== 'home' && sessFresh() && ['tasks','clients','quote','debts','projects','tithe','pricelist'].indexOf(sv) >= 0) startV = sv; } catch (e) {}
+  try { var sv = localStorage.getItem('cip-view'); if (sv && sv !== 'home' && sessFresh() && ['tasks','clients','quote','debts','projects','tithe','pricelist','wk'].indexOf(sv) >= 0) startV = sv; } catch (e) {}
   setView(startV, true); HIST.length = 0; if (startV !== 'home') HIST.push('home'); updBack();
   renderAll();
   /* ---------- site photos (saved to Drive) ---------- */
@@ -7495,4 +7666,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261221-2244";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261222-0423";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
