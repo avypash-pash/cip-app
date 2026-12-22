@@ -15,19 +15,24 @@ html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Heebo","As
 main{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top,0px)) 14px 40px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;margin-bottom:14px}
 .head{display:flex;align-items:center;gap:14px}
+.head img[src=""],.head img.bad{display:none}
 .head img{width:56px;height:56px;border-radius:12px;flex:none;object-fit:contain;background:#fff}
 .head b{font-size:1.15rem;display:block}
 .head span{color:var(--mut);font-size:.92rem}
 h1{margin:18px 0 4px;font-size:1.5rem}
-.meta{color:var(--mut);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 18px;margin-top:8px}
-.meta b{color:var(--ink)}
-table{width:100%;border-collapse:collapse;margin-top:6px}
+.meta{color:var(--mut);display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin-top:10px;padding:12px 14px;background:#f5f8fb;border-radius:14px}
+.meta div{display:flex;justify-content:space-between;gap:12px}
+.meta b{color:var(--ink);text-align:left}
+.amt{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+table{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed}
+th:nth-child(2){width:13%}th:nth-child(3){width:25%}th:nth-child(4){width:27%}
+td.n{font-size:.92rem}
 th{text-align:right;color:var(--mut);font-weight:500;font-size:.85rem;border-bottom:1.5px solid var(--line);padding:8px 4px}
 td{padding:11px 4px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n,th.n{text-align:left;white-space:nowrap;direction:ltr}
+td.n,th.n{text-align:left;white-space:nowrap;direction:ltr;unicode-bidi:isolate;padding-inline:4px}
 td.d{overflow-wrap:anywhere}
 .tot{display:grid;gap:6px;margin-top:14px;margin-inline-start:auto;max-width:320px}
-.tot div{display:flex;justify-content:space-between;gap:16px}
+.tot div{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
 .tot .g{font-weight:700;font-size:1.2rem;border-top:1.5px solid var(--ink);padding-top:8px}
 .notes{white-space:pre-wrap;margin-top:14px;color:var(--mut)}
 .banner{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:500}
@@ -1084,13 +1089,13 @@ firebase/app/dist/esm/index.esm.js:
     var expired = st === 'open' && d.validUntil && iso > d.validUntil;
     app.textContent = '';
     var card = el('div', { class: 'card' },
-      el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '' }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
+      el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
       el('h1', { text: 'הצעת מחיר מס׳ ' + (d.number || '') }),
-      el('div', { class: 'meta' }, el('div', {}, 'עבור: ', el('b', { text: d.clientName || '' })), el('div', {}, 'תאריך: ', el('b', { text: d.dateText || '' })), d.validText ? el('div', {}, 'בתוקף עד: ', el('b', { text: d.validText })) : null));
+      el('div', { class: 'meta' }, el('div', {}, el('span', { text: 'עבור' }), el('b', { text: d.clientName || '' })), el('div', {}, el('span', { text: 'תאריך' }), el('b', { class: 'amt', text: d.dateText || '' })), d.validText ? el('div', {}, el('span', { text: 'בתוקף עד' }), el('b', { class: 'amt', text: d.validText })) : null));
     var tb = el('tbody');
     (d.rows || []).forEach(function(r){ tb.append(el('tr', {}, el('td', { class: 'd', text: r.desc || '' }), el('td', { class: 'n', text: String(r.qty) }), el('td', { class: 'n', text: money(r.price) }), el('td', { class: 'n', text: money(r.qty * r.price) }))); });
     card.append(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'תיאור' }), el('th', { class: 'n', text: 'כמות' }), el('th', { class: 'n', text: 'מחיר' }), el('th', { class: 'n', text: 'סה״כ' }))), tb));
-    card.append(el('div', { class: 'tot' }, el('div', {}, el('span', { text: 'סה״כ לפני מע״מ' }), el('span', { text: money(d.sub) })), el('div', {}, el('span', { text: 'מע״מ ' + (Number(d.vatPct) || 0) + '%' }), el('span', { text: money(d.vat) })), el('div', { class: 'g' }, el('span', { text: 'סה״כ לתשלום' }), el('span', { text: money(d.total) }))));
+    card.append(el('div', { class: 'tot' }, el('div', {}, el('span', { text: 'סה״כ לפני מע״מ' }), el('span', { class: 'amt', text: money(d.sub) })), el('div', {}, el('span', { text: 'מע״מ ' + (Number(d.vatPct) || 0) + '%' }), el('span', { class: 'amt', text: money(d.vat) })), el('div', { class: 'g' }, el('span', { text: 'סה״כ לתשלום' }), el('span', { class: 'amt', text: money(d.total) }))));
     if (d.notes) card.append(el('div', { class: 'notes', text: d.notes }));
     if (st === 'approved') app.append(el('div', { class: 'banner ok', text: 'ההצעה אושרה' + (d.answerName ? ' על ידי ' + d.answerName : '') + (d.answeredAt ? ' ב־' + day(d.answeredAt) : '') + '. תודה, ניצור איתך קשר בהמשך.' }));
     else if (st === 'declined') app.append(el('div', { class: 'banner no', text: 'סימנת שאינך מעוניין בהצעה. אם שינית את דעתך, צור קשר עם העסק.' }));
@@ -1112,7 +1117,7 @@ firebase/app/dist/esm/index.esm.js:
       app.append(el('div', { class: 'card' }, el('b', { text: 'אישור ההצעה' }),
         el('label', { for: 'nm', text: 'שם מלא' }), nm,
         el('label', { for: 'nt', text: 'הערה (לא חובה)' }), nt,
-        el('label', { class: 'chk', for: 'ck' }, ck, el('span', { text: 'אני מאשר/ת את ההצעה בסכום ' + money(d.total) + ' כולל מע״מ ובתנאים המפורטים בה.' })),
+        el('label', { class: 'chk', for: 'ck' }, ck, el('span', { text: 'אני מאשר/ת את ההצעה בסכום \u2066' + money(d.total) + '\u2069 כולל מע״מ ובתנאים המפורטים בה.' })),
         ok, no, msg));
       app.append(el('div', { class: 'small', text: 'אפשר לחזור לקישור הזה ולאשר מאוחר יותר' + (d.validText ? ', עד ' + d.validText : '') + '.' }));
     }
