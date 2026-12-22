@@ -1,0 +1,27 @@
+name: סיכום משימות יומי
+on:
+  schedule:
+    # 05:00 ו־06:00 UTC = 08:00 בישראל בקיץ ובחורף. הסקריפט שולח פעם אחת ביום בלבד.
+    - cron: '0 5 * * *'
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'שלח עכשיו גם מחוץ לשעה 8 (לבדיקה)'
+        type: boolean
+        default: false
+concurrency: digest
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix notify --no-audit --no-fund
+      - run: node notify/digest.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: yCNMVCO9LpUBhpIspd65M7vdCRd2
+          FORCE: ${{ inputs.force && '1' || '0' }}
