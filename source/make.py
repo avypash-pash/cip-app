@@ -11,8 +11,8 @@ def rep(a,b):
 
 
 rep('<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>','<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>\n            <button class="btn sm" type="button" id="dPortal">קישור ללקוח</button>')
-rep('for="dealTotal">סה״כ עסקה (₪)','for="dealTotal">סה״כ עסקה כולל מע״מ (₪)')
-rep('for="eDeal">סה״כ עסקה (₪)','for="eDeal">סה״כ עסקה כולל מע״מ (₪)')
+rep('<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="dealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
+rep('<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="eDealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
 rep("advisorRun().then(function(){ toast('יועץ המערכת עדכן את הרעיונות להיום'); }).catch(function(){});", "window.__quiet = 1; advisorRun().then(function(){ window.__quiet = 0; toast('יועץ המערכת עדכן את הרעיונות להיום'); }).catch(function(){ window.__quiet = 0; });")
 
 rep("            for (var i = 0; i < cl.length; i++) await save('clients', cl[i]);\n            for (var j = 0; j < tk.length; j++) await save('tasks', tk[j]);\n            for (var k = 0; k < st.length; k++) await save('settings', st[k]);\n            for (var m = 0; m < pr.length; m++) await save('products', pr[m]);\n            for (var n2 = 0; n2 < qt.length; n2++) await save('quotes', qt[n2]);\n            for (var d2 = 0; d2 < dt.length; d2++) await save('debts', dt[d2]);\n            for (var p2 = 0; p2 < pj.length; p2++) await save('projects', pj[p2]);\n            for (var t2 = 0; t2 < tt.length; t2++) await save('tithe', tt[t2]);\n            toast('השחזור הסתיים');", "            var jobs = [['clients', cl, 'לקוחות'], ['tasks', tk, 'משימות'], ['settings', st, 'הגדרות ומחירונים'], ['products', pr, 'מוצרים'], ['quotes', qt, 'הצעות'], ['debts', dt, 'חובות'], ['projects', pj, 'פרויקטים'], ['tithe', tt, 'מעשרות']], rpt = [];\n            for (var ji = 0; ji < jobs.length; ji++) { var okn = 0; for (var jj = 0; jj < jobs[ji][1].length; jj++) { try { await save(jobs[ji][0], jobs[ji][1][jj]); okn++; } catch (e) {} } if (jobs[ji][1].length) rpt.push(jobs[ji][2] + ' ' + okn + '/' + jobs[ji][1].length); }\n            toast('השחזור הסתיים: ' + rpt.join(', '));")
@@ -242,7 +242,18 @@ def mrep(old,new):
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הצעה ב־EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ ezQuote(q); } } }),")
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")
-mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
+mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    try { dsBal(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
+mrep("    save('quotes', q); bumpNext(num); autoCatalog(q.rows);","    save('quotes', q); bumpNext(num); autoCatalog(q.rows); try { qdDone(); } catch (e) {}")
+
+mrep("total = Number(c.dealTotal) || 0;\n    var totals = [];","total = dealIncl(c);\n    var totals = [];")
+mrep("    var total = Number(c.dealTotal) || 0, left = total - paid;","    var total = dealIncl(c), left = total - paid;")
+mrep("      var total = Number(c.dealTotal) || 0; if (!total) return;","      var total = dealIncl(c); if (!total) return;")
+mrep("return t + (Number(p.amount) || 0); }, 0), tot = Number(c.dealTotal) || 0;","return t + (Number(p.amount) || 0); }, 0), tot = dealIncl(c);")
+mrep("    var dealEl = $('#dealTotal');\n","    var dealEl = $('#dealTotal'); if (document.activeElement !== $('#dealVat')) $('#dealVat').checked = c.dealVat !== false;\n")
+mrep("    save('clients', Object.assign({}, c, { dealTotal: v === '' ? '' : Number(v) }));","    save('clients', Object.assign({}, c, { dealTotal: v === '' ? '' : Number(v), dealVat: $('#dealVat').checked }));")
+mrep("    $('#eDeal').value = c && c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : '';","    $('#eDeal').value = c && c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : ''; $('#eDealVat').checked = !c || c.dealVat !== false;")
+mrep("    c.dealTotal = dv === '' ? '' : Number(dv);","    c.dealTotal = dv === '' ? '' : Number(dv); c.dealVat = $('#eDealVat').checked;")
+mrep("{ dealTotal: t, status: c.status || 'תואם התקנה', gear: gear }","{ dealTotal: t, dealVat: true, status: c.status || 'תואם התקנה', gear: gear }")
 
 # --- statuses: install track vs service-call track ---
 mrep("  var STATUSES = ['קריאת שרות', 'הצעת מחיר', 'תואם התקנה', 'בוצע פריסה', 'התקנת אביזרים', 'הגדרות', 'ההתקנה הסתיימה'];",

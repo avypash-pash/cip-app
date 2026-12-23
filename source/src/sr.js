@@ -21,6 +21,7 @@
   }
   function srSync(){
     try { stMigrate(); } catch (e) {}
+    try { qdMigrate(); } catch (e) {}
     srStart();
     if (!SR.loaded) return;
     var ready = S.clients.size > 0 || Date.now() - SR.t0 > 3000;
@@ -121,31 +122,50 @@
         h('button', { type: 'button', text: 'פתח לקוח', on: { click: function(){ if (c) { setView('clients'); openClient(c.id); } else toast('הלקוח לא מזוהה, הקישור בוטל או שונה'); } } }),
         h('button', { type: 'button', text: 'וואטסאפ ללקוח', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום' + (c ? ' ' + c.name : '') + ', קיבלתי את הפנייה שלך ואחזור אליך בהקדם.\n' + (biz().name || 'C.I.P')), '_blank', 'noopener'); } } }),
         h('button', { type: 'button', text: 'טיפול ותגובה', on: { click: function(){ srModal(r.id); } } })));
-    document.body.insertBefore(bar, document.body.firstChild);
+    alertBox().insertBefore(bar, alertBox().firstChild);
   }
-  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#dSType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}#dSType button{font:inherit;font-weight:700;min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}#dSType button.on{background:var(--accent,#0b3552);border-color:var(--accent,#0b3552);color:#fff}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
-    + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
+  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:relative;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#dSType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}#dSType button{font:inherit;font-weight:700;min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}#dSType button.on{background:var(--accent,#0b3552);border-color:var(--accent,#0b3552);color:#fff}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
+    + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;font:inherit;color:inherit;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln:disabled{cursor:default;opacity:1}.fln.now{box-shadow:0 0 0 3px var(--accent,#0b3552)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
   setInterval(function(){ try { srBar(); srSeenTick(); cpSync(); } catch (e) {} }, 4000);
 
   /* ---------- workflow diagram of a client job ---------- */
+  function dealIncl(c){ var d = Number(c.dealTotal) || 0; return c.dealVat === false ? Math.round(d * (1 + defVat() / 100) * 100) / 100 : d; }
+  function paidOf(c){ return (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0); }
+  function dsBal(c){
+    var m = $('#dMeta'); if (!m) return;
+    var old = document.getElementById('dBal'); if (old) old.remove();
+    var deal = dealIncl(c), paid = paidOf(c); if (!deal) return;
+    var left = Math.round((deal - paid) * 100) / 100;
+    m.append(h('span', { id: 'dBal', class: 'chip' + (left > 0.5 ? ' late' : ' ok'), text: left > 0.5 ? (paid > 0 ? 'שולם ' + money(paid) + ' · נותר ' + money(left) : 'נותר לתשלום ' + money(left)) : left < -0.5 ? 'שולם יותר מהעסקה ב־' + money(-left) : 'שולם במלואו' }));
+  }
+  /* each status node IS the client's real status; derived nodes come from the card's data */
   function flStages(c){
     var qs = Array.from(S.quotes.values()).filter(function(q){ return q.clientId === c.id; });
     var idx = STATUSES.indexOf(c.status); if (idx < 0 && isDoneStatus(c.status) && !isSvc(c.status)) idx = 5;
     var docs = (c.docs || []).filter(function(d){ return ['305', '320'].indexOf(String(d.type)) >= 0 && d.mode !== 'demo'; });
     var gear = Array.isArray(c.gear) ? c.gear : [], gdone = gear.filter(function(g){ return g.d; }).length;
-    var deal = Number(c.dealTotal) || 0, paid = (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
+    var deal = dealIncl(c), paid = paidOf(c);
     return [
       { k: 'meet', t: 'פגישה וסקר', d: true },
-      { k: 'quote', t: 'הצעת מחיר', d: qs.length > 0 || idx >= 0 || deal > 0 },
-      { k: 'ok', t: 'אישור הלקוח', d: deal > 0 || idx >= 1 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'quote', t: 'הצעת מחיר', st: STATUSES[0], d: idx >= 0 || qs.length > 0 || deal > 0 },
+      { k: 'ok', t: 'אישור הלקוח', d: idx >= 1 || deal > 0 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'coord', t: 'תואם התקנה', st: STATUSES[1], d: idx >= 1 },
       { k: 'gear', t: 'הכנת ציוד', d: gear.length > 0 && gdone === gear.length, p: gdone > 0 },
-      { k: 'inst', t: 'התקנה', d: idx >= 5, p: idx >= 2 },
+      { k: 'lay', t: 'בוצע פריסה', st: STATUSES[2], d: idx >= 2 },
+      { k: 'acc', t: 'התקנת אביזרים', st: STATUSES[3], d: idx >= 3 },
+      { k: 'cfg', t: 'הגדרות', st: STATUSES[4], d: idx >= 4 },
+      { k: 'fin', t: 'ההתקנה הסתיימה', st: STATUSES[5], d: idx >= 5 },
       { k: 'inv', t: 'חשבונית', d: docs.length > 0 },
       { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 },
       { k: 'hand', t: 'מסירת פרטים', d: !!c.cpToken }
     ];
   }
-  var FLACT = { quote: ['פתח הצעת מחיר', '#dQuote'], ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
+  var FLACT = { ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
+  function flSetStatus(c, ns){ save('clients', Object.assign({}, c, { status: ns })); stToTasks(c, ns); }
+  function flClick(c, s){
+    if (s.st) { flSetStatus(c, c.status === s.st ? '' : s.st); return; }
+    var a = FLACT[s.k]; if (a) { var b = document.querySelector(a[1]); if (b) b.click(); }
+  }
   function flRender(c){
     var fe = document.getElementById('dFlow');
     if (isSvc(c.status)) { if (fe) fe.remove(); return; }
@@ -153,14 +173,20 @@
     fe.textContent = '';
     var st = flStages(c), cur = -1; st.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
     var g = h('div', { class: 'flg', role: 'list', 'aria-label': 'תרשים שלבי עבודה' });
-    st.forEach(function(s, i){ g.append(h('div', { class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : ''), role: 'listitem' }, h('div', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: s.d ? 'הושלם' : i === cur ? (s.p ? 'בתהליך' : 'השלב הבא') : (s.p ? 'בתהליך' : 'ממתין') }))); });
-    fe.append(h('label', { text: 'תרשים שלבי העבודה' }), g);
+    st.forEach(function(s, i){
+      var isNow = s.st && s.st === c.status;
+      g.append(h('button', { type: 'button', role: 'listitem', class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : '') + (isNow ? ' now' : ''), 'aria-pressed': s.st ? String(!!isNow) : null, disabled: s.k === 'meet', on: { click: function(){ flClick(c, s); } } },
+        h('span', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: isNow ? 'הסטטוס הנוכחי' : s.d ? 'הושלם' : i === cur ? 'השלב הבא' : (s.p ? 'בתהליך' : 'ממתין') })));
+    });
+    fe.append(h('label', { text: 'תרשים שלבי העבודה · לחיצה על שלב מעדכנת את סטטוס הלקוח' }), g);
     if (cur >= 0) {
       var a = FLACT[st[cur].k], row = h('div', { class: 'fnext' }, h('span', { text: 'השלב הבא: ' + st[cur].t }));
-      if (a) row.append(h('button', { class: 'btn sm primary', type: 'button', text: a[0], on: { click: function(){ var b = document.querySelector(a[1]); if (b) b.click(); } } }));
+      if (st[cur].st) row.append(h('button', { class: 'btn sm primary', type: 'button', text: 'סמן: ' + st[cur].st, on: { click: function(){ flSetStatus(c, st[cur].st); } } }));
+      else if (a) row.append(h('button', { class: 'btn sm primary', type: 'button', text: a[0], on: { click: function(){ var b = document.querySelector(a[1]); if (b) b.click(); } } }));
       fe.append(row);
     } else fe.append(h('div', { class: 'fnext' }, h('span', { text: 'כל השלבים הושלמו' })));
   }
+  (function(){ var e = document.getElementById('dealVat'); if (e) e.addEventListener('change', function(){ var c = S.clients.get(UI.sel); if (c && (c.dealVat !== false) !== e.checked) { save('clients', Object.assign({}, c, { dealVat: e.checked })); toast(e.checked ? 'הסכום מסומן ככולל מע״מ' : 'הסכום מסומן ללא מע״מ, מחושב בחיוב כולל מע״מ'); } }); })();
 
   /* ---------- debt reminders: wording follows how late it is, and the send is logged ---------- */
   function drLate(d){ if (!d.due) return 0; var t0 = new Date(); t0.setHours(0, 0, 0, 0); return Math.round((t0 - new Date(d.due + 'T00:00')) / 864e5); }

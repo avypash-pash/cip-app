@@ -71,13 +71,14 @@
       if (!window.GDRV.has() && !(navigator.userActivation && navigator.userActivation.isActive)) { if (manual) toast('לחץ שוב כדי להתחבר לדרייב'); return; }
       var rec = S.settings.get('impProcessed') || { id: 'impProcessed', ids: [], keys: [] };
       var done = {}, keys = {}; (rec.ids || []).forEach(function(i){ done[i] = 1; }); (rec.keys || []).forEach(function(k){ keys[k] = 1; });
-      var files = (await impListFiles()).filter(function(f){ return !done[f.id]; }).slice(0, 40);
+      if (!S.settings.size) await new Promise(function(r){ setTimeout(r, 3000); });
+      var files = (await impListFiles()).filter(function(f){ return !done[f.id] || (/^quote-/i.test(f.name || '') && !S.settings.has('qd-' + f.id)); }).slice(0, 40);
       var res = { files: 0, bad: 0, added: [], changed: [], dup: 0 }, created = [];
       for (var i = 0; i < files.length; i++) {
         var f = files[i], txt;
         try { txt = await (await impDrive('files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true')).text(); } catch (e) { continue; }
         done[f.id] = 1;
-        if (/^quote-/i.test(f.name || '')) { try { if (qdIngest(txt, f)) res.quotes = (res.quotes || 0) + 1; else res.bad++; } catch (e) { res.bad++; } continue; }
+        if (/^quote-/i.test(f.name || '')) { try { var qr = qdIngest(txt, f); if (qr === true) res.quotes = (res.quotes || 0) + 1; else if (qr !== 'dup') res.bad++; } catch (e) { res.bad++; } continue; }
         var inv = impParse(txt);
         if (!inv) { res.bad++; continue; }
         var key = inv.supplier + '|' + inv.invoice;

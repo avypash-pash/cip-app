@@ -1047,7 +1047,7 @@ details.more[open]>summary{margin-bottom:12px}
             <h3>תשלומים</h3>
             <div id="pSum"></div>
             <form class="dealform" id="dealForm" autocomplete="off">
-              <div style="flex:1"><label for="dealTotal">סה״כ עסקה כולל מע״מ (₪)</label><input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
+              <div style="flex:1"><label for="dealTotal">סה״כ עסקה (₪)</label><input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="dealVat" checked><span>הסכום כולל מע״מ</span></label></div>
               <button class="btn" type="submit">עדכן סכום</button>
             </form>
             <form class="payform" id="payForm" autocomplete="off">
@@ -1167,7 +1167,7 @@ details.more[open]>summary{margin-bottom:12px}
             <button class="btn primary svb" type="button" data-save>שמור</button>
             <button class="addb rm" type="button" data-off="#hRouter">הסר ראוטר מהלקוח</button></fieldset>
             <fieldset class="full sysf" id="fPay" data-etab="pay"><legend>תשלום</legend><div class="grid">
-              <div><label for="eDeal">סה״כ עסקה כולל מע״מ (₪)</label><input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
+              <div><label for="eDeal">סה״כ עסקה (₪)</label><input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="eDealVat" checked><span>הסכום כולל מע״מ</span></label></div>
               <div><label for="ePayAmt">סכום ששולם (לא חובה)</label><input id="ePayAmt" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
               <div><label for="ePayStage">לפי שלב עבודה</label><select id="ePayStage"><option value="">ללא שלב</option></select></div>
               <div><label for="ePayDate">תאריך תשלום (ריק = עכשיו)</label><input id="ePayDate" type="date"></div>
@@ -3168,7 +3168,7 @@ firebase/app/dist/esm/index.esm.js:
   });
   function makeReceipt(c, p){
     var upTo = (c.payments || []).filter(function(x){ return (x.at || '') <= (p.at || ''); });
-    var paid = upTo.reduce(function(s, x){ return s + (Number(x.amount) || 0); }, 0), total = Number(c.dealTotal) || 0;
+    var paid = upTo.reduce(function(s, x){ return s + (Number(x.amount) || 0); }, 0), total = dealIncl(c);
     var totals = [];
     if (total) totals.push({ k: 'סה"כ עסקה', v: money2(total) }, { k: 'שולם עד כולל תשלום זה', v: money2(paid) }, { k: 'יתרה לתשלום', v: money2(Math.max(0, total - paid)) });
     totals.push({ k: 'סה"כ שהתקבל', v: money2(p.amount) });
@@ -3621,6 +3621,7 @@ firebase/app/dist/esm/index.esm.js:
         h('button', { class: 'btn sm', type: 'button', text: 'בוצע ביקור שירות', on: { click: function(){ doService(c); } } }));
     }
     try { flRender(c); } catch (e) {}
+    try { dsBal(c); } catch (e) {}
     var stEl = $('#dSteps'); stEl.textContent = '';
     var svcMode = isSvc(c.status), stl = svcMode ? SVC_ST : STATUSES, idx = c.status === 'קריאת שרות' ? 0 : stl.indexOf(c.status);
     var tg = document.getElementById('dSType'); if (!tg) { tg = h('div', { id: 'dSType', class: 'sType' }); stEl.before(tg); }
@@ -3697,7 +3698,7 @@ firebase/app/dist/esm/index.esm.js:
 
     var pays = c.payments || [];
     var paid = pays.reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
-    var total = Number(c.dealTotal) || 0, left = total - paid;
+    var total = dealIncl(c), left = total - paid;
     var ps = $('#pSum'); ps.textContent = '';
     ps.append(h('div', { class: 'sums' },
       h('div', { class: 'sum' }, h('div', { class: 'k', text: 'סה״כ עסקה (כולל מע״מ)' }), h('div', { class: 'v', text: total ? money(total) : '—' })),
@@ -3705,7 +3706,7 @@ firebase/app/dist/esm/index.esm.js:
       h('div', { class: 'sum ' + (total && left <= 0 ? 'clear' : 'left') }, h('div', { class: 'k', text: left < 0 && total ? 'שולם יותר מהעסקה' : 'נותר לתשלום' }), h('div', { class: 'v', text: total ? money(Math.abs(left)) : '—' }))));
     if (total && left > 0.5 && c.phone) ps.append(h('div', { class: 'row' }, h('a', { class: 'btn sm', href: 'https://wa.me/' + waPhone(c.phone) + '?text=' + encodeURIComponent('היי,\nתזכורת ידידותית: נותרה יתרה לתשלום ' + money(left) + '.\nתודה, ' + (biz().name || 'C.I.P')), target: '_blank', rel: 'noopener', text: 'תזכורת בוואטסאפ' })));
     if (total) ps.append(h('div', { class: 'meter', role: 'img', 'aria-label': 'אחוז ששולם' }, h('i', { style: 'width:' + Math.max(0, Math.min(100, paid / total * 100)) + '%' })));
-    var dealEl = $('#dealTotal');
+    var dealEl = $('#dealTotal'); if (document.activeElement !== $('#dealVat')) $('#dealVat').checked = c.dealVat !== false;
     if (document.activeElement !== dealEl) dealEl.value = c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : '';
     var pl = $('#payList'); pl.textContent = '';
     if (!pays.length) pl.append(h('li', { class: 'empty', text: 'עוד לא נרשם תשלום.' }));
@@ -3904,7 +3905,7 @@ firebase/app/dist/esm/index.esm.js:
     $('#icPanels').textContent = ''; $('#icScreens').textContent = '';
     ((c && c.icPanels) || []).forEach(function(d){ icDevCard($('#icPanels'), 'פאנל חיצוני', d); });
     ((c && c.icScreens) || []).forEach(function(d){ icDevCard($('#icScreens'), 'מסך', d); });
-    $('#eDeal').value = c && c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : '';
+    $('#eDeal').value = c && c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : ''; $('#eDealVat').checked = !c || c.dealVat !== false;
     $('#ePayAmt').value = ''; $('#ePayStage').value = ''; $('#ePayDate').value = ''; $('#ePayNote').value = '';
     $('#eWar').value = c && c.warMonths ? String(c.warMonths) : '';
     $('#eSvcEvery').value = c && c.serviceEvery ? String(c.serviceEvery) : '';
@@ -4090,7 +4091,7 @@ firebase/app/dist/esm/index.esm.js:
     var debtSum = openD.reduce(function(t, d){ return t + debtLeft(d); }, 0);
     var dealLeft = 0;
     clients.forEach(function(c){
-      var total = Number(c.dealTotal) || 0; if (!total) return;
+      var total = dealIncl(c); if (!total) return;
       var paid = (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
       if (total > paid) dealLeft += total - paid;
     });
@@ -4463,7 +4464,7 @@ firebase/app/dist/esm/index.esm.js:
       notes: $('#eNotes').value.trim()
     });
     var dv = $('#eDeal').value;
-    c.dealTotal = dv === '' ? '' : Number(dv);
+    c.dealTotal = dv === '' ? '' : Number(dv); c.dealVat = $('#eDealVat').checked;
     var payAmt = Number($('#ePayAmt').value);
     if (payAmt > 0) {
       var pwhen = $('#ePayDate').value ? new Date($('#ePayDate').value + 'T12:00') : new Date();
@@ -4534,7 +4535,7 @@ firebase/app/dist/esm/index.esm.js:
     e.preventDefault();
     var c = S.clients.get(UI.sel); if (!c) return;
     var v = $('#dealTotal').value;
-    save('clients', Object.assign({}, c, { dealTotal: v === '' ? '' : Number(v) }));
+    save('clients', Object.assign({}, c, { dealTotal: v === '' ? '' : Number(v), dealVat: $('#dealVat').checked }));
     toast('סכום העסקה עודכן');
   });
   $('#payForm').addEventListener('submit', function(e){
@@ -4745,7 +4746,7 @@ firebase/app/dist/esm/index.esm.js:
     var cl = Array.from(S.clients.values()).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), 'he'); });
     var clientRows = [['שם', 'טלפון', 'אימייל', 'כתובת', 'ת"ז / ח"פ', 'תאריך התקנה', 'סטטוס', 'מצלמות', 'אזעקה', 'אינטרקום', 'סכום עסקה', 'שולם', 'יתרה']];
     cl.forEach(function(c){
-      var paid = (c.payments || []).reduce(function(t, p){ return t + (Number(p.amount) || 0); }, 0), tot = Number(c.dealTotal) || 0;
+      var paid = (c.payments || []).reduce(function(t, p){ return t + (Number(p.amount) || 0); }, 0), tot = dealIncl(c);
       clientRows.push([c.name, c.phone, c.email, c.address, c.taxId || '', c.installDate, c.status, c.hasCams ? 'כן' : '', c.hasAlarm ? 'כן' : '', c.hasIc ? 'כן' : '', tot || '', paid || '', tot ? Math.max(0, tot - paid) : '']);
     });
     var taskRows = [['משימה', 'לקוח', 'מועד', 'חזרה', 'סטטוס', 'בוצע', 'הערה']];
@@ -5008,7 +5009,7 @@ firebase/app/dist/esm/index.esm.js:
     var t = Math.round(quoteTotals(cur).total * 100) / 100;
     var gear = (Array.isArray(c.gear) ? c.gear : []).map(function(i){ return { t: i.t, d: !!i.d }; }), addedG = 0;
     quoteItems(cur).forEach(function(it){ if (!gear.some(function(g){ return g.t === it.t; })) { gear.push(it); addedG++; } });
-    save('clients', Object.assign({}, c, { dealTotal: t, status: c.status || 'תואם התקנה', gear: gear }));
+    save('clients', Object.assign({}, c, { dealTotal: t, dealVat: true, status: c.status || 'תואם התקנה', gear: gear }));
     save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now() }));
     toast('ההצעה אושרה, העסקה נפתחה בכרטיס הלקוח (' + money(t) + ')' + (addedG ? ' · ' + addedG + ' פריטים נוספו לציוד' : ''));
   }
@@ -5871,8 +5872,8 @@ firebase/app/dist/esm/index.esm.js:
     if (mode !== 'real') return;
     var c = S.clients.get(cid); if (!c) return; total = Number(total) || 0; if (!total) return;
     var o = Object.assign({}, c), note = null;
-    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round(total * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
-    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((Number(o.dealTotal) - total) * 100) / 100); note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
+    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round(total * 100) / 100; o.dealVat = true; note = 'סכום העסקה בכרטיס עודכן'; }
+    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((dealIncl(o) - total) * 100) / 100); o.dealVat = true; note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
     if (type === 320 || type === 400) { o.payments = (o.payments || []).concat([{ id: newId(), amount: total, stage: '', at: new Date().toISOString(), note: (type === 320 ? 'חשבונית מס קבלה ' : 'קבלה ') + (num || '') }]); note = (note ? note + ' והתשלום נרשם' : 'התשלום נרשם בהתחשבנות'); }
     if (note) { save('clients', o); toast(note); }
   }
@@ -6038,13 +6039,14 @@ firebase/app/dist/esm/index.esm.js:
       if (!window.GDRV.has() && !(navigator.userActivation && navigator.userActivation.isActive)) { if (manual) toast('לחץ שוב כדי להתחבר לדרייב'); return; }
       var rec = S.settings.get('impProcessed') || { id: 'impProcessed', ids: [], keys: [] };
       var done = {}, keys = {}; (rec.ids || []).forEach(function(i){ done[i] = 1; }); (rec.keys || []).forEach(function(k){ keys[k] = 1; });
-      var files = (await impListFiles()).filter(function(f){ return !done[f.id]; }).slice(0, 40);
+      if (!S.settings.size) await new Promise(function(r){ setTimeout(r, 3000); });
+      var files = (await impListFiles()).filter(function(f){ return !done[f.id] || (/^quote-/i.test(f.name || '') && !S.settings.has('qd-' + f.id)); }).slice(0, 40);
       var res = { files: 0, bad: 0, added: [], changed: [], dup: 0 }, created = [];
       for (var i = 0; i < files.length; i++) {
         var f = files[i], txt;
         try { txt = await (await impDrive('files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true')).text(); } catch (e) { continue; }
         done[f.id] = 1;
-        if (/^quote-/i.test(f.name || '')) { try { if (qdIngest(txt, f)) res.quotes = (res.quotes || 0) + 1; else res.bad++; } catch (e) { res.bad++; } continue; }
+        if (/^quote-/i.test(f.name || '')) { try { var qr = qdIngest(txt, f); if (qr === true) res.quotes = (res.quotes || 0) + 1; else if (qr !== 'dup') res.bad++; } catch (e) { res.bad++; } continue; }
         var inv = impParse(txt);
         if (!inv) { res.bad++; continue; }
         var key = inv.supplier + '|' + inv.invoice;
@@ -6119,8 +6121,19 @@ firebase/app/dist/esm/index.esm.js:
   })();
   /* ---------- טיוטות הצעה מסיכום פגישה (סוכן ב-Claude כותב קובץ quote-*.json לדרייב) ---------- */
   var QD = {};
-  function qdGet(){ return S.settings.get('qdrafts') || { id: 'qdrafts', items: [] }; }
-  function qdPut(items){ save('settings', { id: 'qdrafts', items: items.slice(-60) }); }
+  /* every draft is its own settings doc "qd-<file id>", so nothing can overwrite another; state: new / opened / done */
+  function qdItems(){
+    var out = [];
+    S.settings.forEach(function(v, k){ if (String(k).indexOf('qd-') === 0 && v && v.client) out.push(v); });
+    return out.sort(function(a, b){ return (a.at || 0) - (b.at || 0); });
+  }
+  function qdPend(){ return qdItems().filter(function(x){ return x.state !== 'done'; }); }
+  function qdSave(it, o){ save('settings', Object.assign({}, it, o || {})); }
+  function qdMigrate(){
+    var leg = S.settings.get('qdrafts'); if (!leg || !(leg.items || []).length) return;
+    (leg.items || []).forEach(function(x){ var id = 'qd-' + (x.file || x.id); if (!S.settings.has(id)) save('settings', { id: id, file: x.file || '', at: x.at || Date.now(), client: x.client, summary: x.summary || '', rows: x.rows || [], notes: x.notes || '', state: x.opened ? 'opened' : 'new' }); });
+    save('settings', { id: 'qdrafts', items: [] });
+  }
   function qdParse(txt){
     var j; try { j = JSON.parse(txt); } catch (e) { return null; }
     if (!j || j.type !== 'cip-quote-draft' || Number(j.version) !== 1 || !Array.isArray(j.rows) || !j.client || !impStr(j.client.name, 80)) return null;
@@ -6133,9 +6146,10 @@ firebase/app/dist/esm/index.esm.js:
   }
   function qdIngest(txt, f){
     var d = qdParse(txt); if (!d) return false;
-    var cur = qdGet(), items = (cur.items || []).slice();
-    items.push({ id: newId(), file: f && f.id, at: Date.now(), client: d.client, summary: d.summary, rows: d.rows, notes: d.notes, opened: false });
-    qdPut(items); return true;
+    var id = 'qd-' + ((f && f.id) || newId());
+    if (S.settings.has(id)) return 'dup';
+    save('settings', { id: id, file: (f && f.id) || '', at: Date.now(), client: d.client, summary: d.summary, rows: d.rows, notes: d.notes, state: 'new' });
+    return true;
   }
   function qdProduct(desc){
     var n = impNorm(desc), best = null;
@@ -6154,34 +6168,58 @@ firebase/app/dist/esm/index.esm.js:
     });
     setRows(rows);
     if (it.notes) $('#qNotes').value = it.notes;
-    qTotals(); QS.dirty = true;
-    var items = (qdGet().items || []).map(function(x){ return x.id === it.id ? Object.assign({}, x, { opened: true }) : x; }); qdPut(items);
+    qTotals(); QS.dirty = true; QS.draftId = it.id;
+    if (it.state !== 'done') qdSave(it, { state: 'opened' });
     var dl = document.getElementById('qdDlg'); if (dl) dl.remove();
+    qdBar();
     toast('טיוטת הצעה נפתחה' + (miss ? ' · ' + miss + ' שורות בלי מחיר, השלם לפני הפקה' : ''));
   }
+  function qdDone(){ var id = QS && QS.draftId; if (!id) return; var it = S.settings.get(id); if (it && it.state !== 'done') qdSave(it, { state: 'done', doneAt: Date.now() }); QS.draftId = null; qdBar(); }
   function qdHomeTile(){
     var box = $('#hmSum'); if (!box) return;
     var old = document.getElementById('qdTile'); if (old) old.remove();
-    var n = (qdGet().items || []).length; if (!n) return;
-    box.append(h('div', { id: 'qdTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ qdModal(); } } }, h('div', { class: 'k', text: 'טיוטות מסיכומי פגישה' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'לחץ לפתיחה' })));
+    var n = qdPend().length; if (!n) return;
+    box.append(h('div', { id: 'qdTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ qdModal(); } } }, h('div', { class: 'k', text: 'טיוטות הצעה ממתינות' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'עד שתטפל בהן' })));
   }
-  (function(){ var st = document.createElement('style'); st.textContent = '#qdDlg{position:fixed;inset:0;z-index:92;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#qdDlg .box{background:#fff;color:#12263f;width:min(620px,100%);border-radius:22px;padding:22px;margin-top:5vh}#qdDlg h3{margin:0 0 10px;font-size:1.3rem}#qdDlg .it{border-top:1px solid #dfe6ec;padding:14px 0}#qdDlg .it b{font-size:1.05rem}#qdDlg .sm{color:#5b6b7c;line-height:1.5;margin:4px 0 10px;white-space:pre-wrap}#qdDlg .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#qdDlg .acts .btn{min-height:46px;border-radius:12px;justify-content:center}#qdDlg .cl{display:grid;grid-template-columns:minmax(0,1fr);margin-top:14px}'; document.head.appendChild(st); })();
+  function alertBox(){
+    var b = document.getElementById('cipAlerts');
+    if (!b) { b = h('div', { id: 'cipAlerts' }); document.body.insertBefore(b, document.body.firstChild); }
+    return b;
+  }
+  function qdBar(){
+    var bar = document.getElementById('qdBar'), list = qdPend(), app = document.getElementById('app'), locked = !app || app.inert;
+    if (!list.length || locked) { if (bar) bar.remove(); return; }
+    var it = list[0], sig = list.map(function(x){ return x.id + x.state; }).join(',');
+    if (bar && bar.dataset.sig === sig) return;
+    if (bar) bar.remove();
+    bar = h('div', { id: 'qdBar', role: 'status', 'data-sig': sig },
+      h('div', { class: 'qt', text: 'טיוטת הצעת מחיר ממתינה לטיפול' + (list.length > 1 ? ' · ' + list.length + ' טיוטות' : '') }),
+      h('div', { class: 'qw', text: it.client.name + ' · ' + it.rows.length + ' שורות' + (it.state === 'opened' ? ' · נפתחה ולא הופקה' : '') }),
+      h('div', { class: 'qa' },
+        h('button', { type: 'button', text: 'פתח הצעה', on: { click: function(){ qdOpen(it); } } }),
+        h('button', { type: 'button', text: 'כל הטיוטות', on: { click: function(){ qdModal(); } } }),
+        h('button', { type: 'button', text: 'טופלה', on: { click: function(){ qdSave(it, { state: 'done', doneAt: Date.now() }); toast('הטיוטה סומנה כטופלה'); qdBar(); renderHome(); } } })));
+    alertBox().append(bar);
+  }
+  setInterval(function(){ try { qdBar(); } catch (e) {} }, 4000);
+  (function(){ var st = document.createElement('style'); st.textContent = '#cipAlerts{position:sticky;top:0;z-index:70}#qdBar{background:#c9731c;color:#fff;padding:10px 16px 12px;display:grid;gap:4px;box-shadow:0 6px 18px rgba(0,0,0,.35)}#qdBar .qt{font-weight:800;font-size:1.05rem}#qdBar .qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#qdBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#7a3f06;cursor:pointer}#qdDlg{position:fixed;inset:0;z-index:92;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#qdDlg .box{background:#fff;color:#12263f;width:min(620px,100%);border-radius:22px;padding:22px;margin-top:5vh}#qdDlg h3{margin:0 0 10px;font-size:1.3rem}#qdDlg .it{border-top:1px solid #dfe6ec;padding:14px 0}#qdDlg .it b{font-size:1.05rem}#qdDlg .sm{color:#5b6b7c;line-height:1.5;margin:4px 0 10px;white-space:pre-wrap}#qdDlg .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}#qdDlg .acts .btn{min-height:46px;border-radius:12px;justify-content:center}#qdDlg .cl{display:grid;grid-template-columns:minmax(0,1fr);margin-top:14px}'; document.head.appendChild(st); })();
   function qdModal(){
     var old = document.getElementById('qdDlg'); if (old) old.remove();
     var dlg = h('div', { id: 'qdDlg' }), box = h('div', { class: 'box' }); dlg.append(box); document.body.append(dlg);
-    var close = function(){ dlg.remove(); }, items = (qdGet().items || []).slice().reverse();
+    var close = function(){ dlg.remove(); }, items = qdPend().reverse();
     dlg.addEventListener('click', function(ev){ if (ev.target === dlg) close(); });
     box.append(h('h3', { text: 'טיוטות מסיכומי פגישה' }));
-    if (!items.length) box.append(h('div', { class: 'sm', text: 'אין טיוטות.' }));
+    if (!items.length) box.append(h('div', { class: 'sm', text: 'אין טיוטות שממתינות לטיפול.' }));
     items.forEach(function(it){
       var c = clientNamed(it.client.name);
       box.append(h('div', { class: 'it' },
-        h('b', { text: it.client.name }), h('span', { class: 'chip', style: 'margin-inline-start:8px', text: c ? 'לקוח קיים' : 'לקוח חדש' }), it.opened ? h('span', { class: 'chip', style: 'margin-inline-start:6px', text: 'נפתחה' }) : null,
+        h('b', { text: it.client.name }), h('span', { class: 'chip', style: 'margin-inline-start:8px', text: c ? 'לקוח קיים' : 'לקוח חדש' }), h('span', { class: 'chip' + (it.state === 'opened' ? '' : ' late'), style: 'margin-inline-start:6px', text: it.state === 'opened' ? 'נפתחה, לא הופקה' : 'חדשה' }),
         h('div', { class: 'sm', text: (it.summary ? it.summary + '\n' : '') + it.rows.length + ' שורות להצעה' }),
         h('div', { class: 'acts' },
           h('button', { class: 'btn primary', type: 'button', text: 'פתח הצעה', on: { click: function(){ qdOpen(it); } } }),
           c ? h('button', { class: 'btn', type: 'button', text: 'כרטיס לקוח', on: { click: function(){ close(); setView('clients'); openClient(c.id); } } }) : h('span'),
-          confirmBtn('מחק טיוטה', function(){ qdPut((qdGet().items || []).filter(function(x){ return x.id !== it.id; })); qdModal(); renderHome(); }))));
+          h('button', { class: 'btn', type: 'button', text: 'טופלה', on: { click: function(){ qdSave(it, { state: 'done', doneAt: Date.now() }); qdModal(); qdBar(); renderHome(); } } }),
+          confirmBtn('מחק טיוטה', function(){ qdSave(it, { state: 'done', doneAt: Date.now(), client: it.client }); qdModal(); qdBar(); renderHome(); }))));
     });
     box.append(h('div', { class: 'cl' }, h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } })));
   }
@@ -6209,6 +6247,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   function srSync(){
     try { stMigrate(); } catch (e) {}
+    try { qdMigrate(); } catch (e) {}
     srStart();
     if (!SR.loaded) return;
     var ready = S.clients.size > 0 || Date.now() - SR.t0 > 3000;
@@ -6309,31 +6348,50 @@ firebase/app/dist/esm/index.esm.js:
         h('button', { type: 'button', text: 'פתח לקוח', on: { click: function(){ if (c) { setView('clients'); openClient(c.id); } else toast('הלקוח לא מזוהה, הקישור בוטל או שונה'); } } }),
         h('button', { type: 'button', text: 'וואטסאפ ללקוח', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום' + (c ? ' ' + c.name : '') + ', קיבלתי את הפנייה שלך ואחזור אליך בהקדם.\n' + (biz().name || 'C.I.P')), '_blank', 'noopener'); } } }),
         h('button', { type: 'button', text: 'טיפול ותגובה', on: { click: function(){ srModal(r.id); } } })));
-    document.body.insertBefore(bar, document.body.firstChild);
+    alertBox().insertBefore(bar, alertBox().firstChild);
   }
-  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#dSType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}#dSType button{font:inherit;font-weight:700;min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}#dSType button.on{background:var(--accent,#0b3552);border-color:var(--accent,#0b3552);color:#fff}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
-    + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
+  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:relative;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#dSType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}#dSType button{font:inherit;font-weight:700;min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}#dSType button.on{background:var(--accent,#0b3552);border-color:var(--accent,#0b3552);color:#fff}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
+    + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;font:inherit;color:inherit;cursor:pointer;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln:disabled{cursor:default;opacity:1}.fln.now{box-shadow:0 0 0 3px var(--accent,#0b3552)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
   setInterval(function(){ try { srBar(); srSeenTick(); cpSync(); } catch (e) {} }, 4000);
 
   /* ---------- workflow diagram of a client job ---------- */
+  function dealIncl(c){ var d = Number(c.dealTotal) || 0; return c.dealVat === false ? Math.round(d * (1 + defVat() / 100) * 100) / 100 : d; }
+  function paidOf(c){ return (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0); }
+  function dsBal(c){
+    var m = $('#dMeta'); if (!m) return;
+    var old = document.getElementById('dBal'); if (old) old.remove();
+    var deal = dealIncl(c), paid = paidOf(c); if (!deal) return;
+    var left = Math.round((deal - paid) * 100) / 100;
+    m.append(h('span', { id: 'dBal', class: 'chip' + (left > 0.5 ? ' late' : ' ok'), text: left > 0.5 ? (paid > 0 ? 'שולם ' + money(paid) + ' · נותר ' + money(left) : 'נותר לתשלום ' + money(left)) : left < -0.5 ? 'שולם יותר מהעסקה ב־' + money(-left) : 'שולם במלואו' }));
+  }
+  /* each status node IS the client's real status; derived nodes come from the card's data */
   function flStages(c){
     var qs = Array.from(S.quotes.values()).filter(function(q){ return q.clientId === c.id; });
     var idx = STATUSES.indexOf(c.status); if (idx < 0 && isDoneStatus(c.status) && !isSvc(c.status)) idx = 5;
     var docs = (c.docs || []).filter(function(d){ return ['305', '320'].indexOf(String(d.type)) >= 0 && d.mode !== 'demo'; });
     var gear = Array.isArray(c.gear) ? c.gear : [], gdone = gear.filter(function(g){ return g.d; }).length;
-    var deal = Number(c.dealTotal) || 0, paid = (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
+    var deal = dealIncl(c), paid = paidOf(c);
     return [
       { k: 'meet', t: 'פגישה וסקר', d: true },
-      { k: 'quote', t: 'הצעת מחיר', d: qs.length > 0 || idx >= 0 || deal > 0 },
-      { k: 'ok', t: 'אישור הלקוח', d: deal > 0 || idx >= 1 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'quote', t: 'הצעת מחיר', st: STATUSES[0], d: idx >= 0 || qs.length > 0 || deal > 0 },
+      { k: 'ok', t: 'אישור הלקוח', d: idx >= 1 || deal > 0 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'coord', t: 'תואם התקנה', st: STATUSES[1], d: idx >= 1 },
       { k: 'gear', t: 'הכנת ציוד', d: gear.length > 0 && gdone === gear.length, p: gdone > 0 },
-      { k: 'inst', t: 'התקנה', d: idx >= 5, p: idx >= 2 },
+      { k: 'lay', t: 'בוצע פריסה', st: STATUSES[2], d: idx >= 2 },
+      { k: 'acc', t: 'התקנת אביזרים', st: STATUSES[3], d: idx >= 3 },
+      { k: 'cfg', t: 'הגדרות', st: STATUSES[4], d: idx >= 4 },
+      { k: 'fin', t: 'ההתקנה הסתיימה', st: STATUSES[5], d: idx >= 5 },
       { k: 'inv', t: 'חשבונית', d: docs.length > 0 },
       { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 },
       { k: 'hand', t: 'מסירת פרטים', d: !!c.cpToken }
     ];
   }
-  var FLACT = { quote: ['פתח הצעת מחיר', '#dQuote'], ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
+  var FLACT = { ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
+  function flSetStatus(c, ns){ save('clients', Object.assign({}, c, { status: ns })); stToTasks(c, ns); }
+  function flClick(c, s){
+    if (s.st) { flSetStatus(c, c.status === s.st ? '' : s.st); return; }
+    var a = FLACT[s.k]; if (a) { var b = document.querySelector(a[1]); if (b) b.click(); }
+  }
   function flRender(c){
     var fe = document.getElementById('dFlow');
     if (isSvc(c.status)) { if (fe) fe.remove(); return; }
@@ -6341,14 +6399,20 @@ firebase/app/dist/esm/index.esm.js:
     fe.textContent = '';
     var st = flStages(c), cur = -1; st.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
     var g = h('div', { class: 'flg', role: 'list', 'aria-label': 'תרשים שלבי עבודה' });
-    st.forEach(function(s, i){ g.append(h('div', { class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : ''), role: 'listitem' }, h('div', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: s.d ? 'הושלם' : i === cur ? (s.p ? 'בתהליך' : 'השלב הבא') : (s.p ? 'בתהליך' : 'ממתין') }))); });
-    fe.append(h('label', { text: 'תרשים שלבי העבודה' }), g);
+    st.forEach(function(s, i){
+      var isNow = s.st && s.st === c.status;
+      g.append(h('button', { type: 'button', role: 'listitem', class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : '') + (isNow ? ' now' : ''), 'aria-pressed': s.st ? String(!!isNow) : null, disabled: s.k === 'meet', on: { click: function(){ flClick(c, s); } } },
+        h('span', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: isNow ? 'הסטטוס הנוכחי' : s.d ? 'הושלם' : i === cur ? 'השלב הבא' : (s.p ? 'בתהליך' : 'ממתין') })));
+    });
+    fe.append(h('label', { text: 'תרשים שלבי העבודה · לחיצה על שלב מעדכנת את סטטוס הלקוח' }), g);
     if (cur >= 0) {
       var a = FLACT[st[cur].k], row = h('div', { class: 'fnext' }, h('span', { text: 'השלב הבא: ' + st[cur].t }));
-      if (a) row.append(h('button', { class: 'btn sm primary', type: 'button', text: a[0], on: { click: function(){ var b = document.querySelector(a[1]); if (b) b.click(); } } }));
+      if (st[cur].st) row.append(h('button', { class: 'btn sm primary', type: 'button', text: 'סמן: ' + st[cur].st, on: { click: function(){ flSetStatus(c, st[cur].st); } } }));
+      else if (a) row.append(h('button', { class: 'btn sm primary', type: 'button', text: a[0], on: { click: function(){ var b = document.querySelector(a[1]); if (b) b.click(); } } }));
       fe.append(row);
     } else fe.append(h('div', { class: 'fnext' }, h('span', { text: 'כל השלבים הושלמו' })));
   }
+  (function(){ var e = document.getElementById('dealVat'); if (e) e.addEventListener('change', function(){ var c = S.clients.get(UI.sel); if (c && (c.dealVat !== false) !== e.checked) { save('clients', Object.assign({}, c, { dealVat: e.checked })); toast(e.checked ? 'הסכום מסומן ככולל מע״מ' : 'הסכום מסומן ללא מע״מ, מחושב בחיוב כולל מע״מ'); } }); })();
 
   /* ---------- debt reminders: wording follows how late it is, and the send is logged ---------- */
   function drLate(d){ if (!d.due) return 0; var t0 = new Date(); t0.setHours(0, 0, 0, 0); return Math.round((t0 - new Date(d.due + 'T00:00')) / 864e5); }
@@ -7285,7 +7349,7 @@ firebase/app/dist/esm/index.esm.js:
     };
     QS.id = q.id; QS.createdAt = q.createdAt;
     $('#qTitle').textContent = 'עריכת הצעה מספר ' + q.number; $('#qSubmit').textContent = 'הפקה';
-    save('quotes', q); bumpNext(num); autoCatalog(q.rows);
+    save('quotes', q); bumpNext(num); autoCatalog(q.rows); try { qdDone(); } catch (e) {}
     produceQuote(q);
   });
   /* ---------- quote assistant (speech or text -> quote lines) ---------- */
@@ -8711,4 +8775,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261223-1621";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261223-1951";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

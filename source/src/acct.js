@@ -239,8 +239,8 @@
     if (mode !== 'real') return;
     var c = S.clients.get(cid); if (!c) return; total = Number(total) || 0; if (!total) return;
     var o = Object.assign({}, c), note = null;
-    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round(total * 100) / 100; note = 'סכום העסקה בכרטיס עודכן'; }
-    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((Number(o.dealTotal) - total) * 100) / 100); note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
+    if ((type === 305 || type === 320) && !(Number(o.dealTotal) > 0)) { o.dealTotal = Math.round(total * 100) / 100; o.dealVat = true; note = 'סכום העסקה בכרטיס עודכן'; }
+    if (type === 330 && Number(o.dealTotal) > 0) { o.dealTotal = Math.max(0, Math.round((dealIncl(o) - total) * 100) / 100); o.dealVat = true; note = 'סכום העסקה בכרטיס הופחת בגובה הזיכוי'; }
     if (type === 320 || type === 400) { o.payments = (o.payments || []).concat([{ id: newId(), amount: total, stage: '', at: new Date().toISOString(), note: (type === 320 ? 'חשבונית מס קבלה ' : 'קבלה ') + (num || '') }]); note = (note ? note + ' והתשלום נרשם' : 'התשלום נרשם בהתחשבנות'); }
     if (note) { save('clients', o); toast(note); }
   }
