@@ -10,6 +10,32 @@
     } catch (e) { return ezEmpty(); }
   }
   function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
+  /* ---------- מפתחות בשרת מאובטח (Cloud Functions + Secret Manager) ---------- */
+  var SRV = window.CIP_SRV = { st: null, busy: false, at: 0 };
+  SRV.check = async function(manual){
+    if (SRV.busy || !window.FBX || !FBX.fn || !FBX.user || !FBX.user()) return null;
+    SRV.busy = true;
+    try {
+      var r = await FBX.fn('status'); SRV.st = r && r.ok ? r : null; SRV.at = Date.now();
+      if (SRV.st) {
+        var wiped = [];
+        var lk = window.CIP_AK ? CIP_AK.get() : ''; if (lk && (/^sk-/.test(lk) ? SRV.st.claude : SRV.st.gemini)) { CIP_AK.set(''); wiped.push('מפתח ה־AI'); }
+        var z = ezGet(), ch = false;
+        if (SRV.st.ezReal && (z.real.key || z.real.email)) { z.real = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount האמיתי'); }
+        if (SRV.st.ezDemo && (z.demo.key || z.demo.email)) { z.demo = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount לבדיקה'); }
+        if (ch) ezSet(z);
+        if (wiped.length) toast('המפתחות עברו לשרת המאובטח ונמחקו מהמכשיר: ' + wiped.join(', '));
+        else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗'));
+      } else if (manual) toast('השרת לא ענה');
+    } catch (e) {
+      SRV.st = null;
+      if (manual) toast('השרת עדיין לא מוגדר (' + String((e && (e.code || e.message)) || e).slice(0, 60) + ')');
+    }
+    SRV.busy = false; try { ezSettingsLabel(); } catch (e2) {}
+    return SRV.st;
+  };
+  (function(){ var n = 0, iv = setInterval(function(){ n++; if (window.FBX && FBX.user && FBX.user()) { clearInterval(iv); setTimeout(function(){ SRV.check(false); }, 1500); } else if (n > 60) clearInterval(iv); }, 2000); })();
+  function srvErr(e){ var c = String((e && e.code) || ''); return { api: true, message: (e && e.message) ? String(e.message).replace(/^functions\//, '') : c }; }
   var EZ_TYPES = [{ v: 305, t: 'חשבונית מס', pay: false }, { v: 320, t: 'חשבונית מס קבלה', pay: true }, { v: 400, t: 'קבלה', pay: true }, { v: 330, t: 'חשבונית מס זיכוי', pay: false }];
   var EZ_QUOTE = { v: 9999, t: 'הצעת מחיר', pay: false };
   var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
@@ -47,7 +73,7 @@
     ].join('');
     document.head.append(st);
   }
-  function ezSettingsLabel(){ var b = document.getElementById('bEZ'); if (!b) return; var s = ezGet(); b.textContent = s[s.mode].key ? 'EasyCount מחובר ✓ (' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') + ')' : 'חיבור EasyCount'; }
+  function ezSettingsLabel(){ var b = document.getElementById('bEZ'); if (!b) return; var s = ezGet(); var onS = SRV.st && (s.mode === 'real' ? SRV.st.ezReal : SRV.st.ezDemo); b.textContent = onS ? 'EasyCount מחובר בשרת ✓ (' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') + ')' : (s[s.mode].key ? 'EasyCount מחובר ✓ (' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') + ')' : 'חיבור EasyCount'); }
   function ezSettings(){
     if ($('#ezSet')) return;
     ezCss();
@@ -100,20 +126,24 @@
     return '';
   }
   async function ezCall(env, ty, payV, data, mail){
-    var s = ezGet(), cr = s[env];
-    if (!cr.key || !cr.email) throw { api: true, message: 'חסר מפתח או אימייל לסביבת ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. אפשר להוסיף בהגדרות ← חיבור EasyCount.' };
+    var s = ezGet(), cr = s[env], onSrv = !!(SRV.st && (env === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
+    if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח או אימייל לסביבת ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. אפשר להוסיף בהגדרות ← חיבור EasyCount.' };
     var t = data.t, tot = Math.round(t.total * 100) / 100;
-    var body = { api_key: cr.key, developer_email: cr.email, type: ty.v, lang: 'he', currency: 'ILS',
+    var body = { api_key: onSrv ? '' : cr.key, developer_email: onSrv ? '' : cr.email, type: ty.v, lang: 'he', currency: 'ILS',
       customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
       item: t.rows.map(function(r){ return { details: r.desc, amount: r.qty, price: r.price, vat_type: 'PRE' }; }),
       price_total: tot, send_email: mail && data.email && env === 'real' ? 1 : 0, comment: data.comment || '' };
     if (data.parent && ty.v === 330) body.parent = data.parent;
     if (ty.pay) body.payment = [ezPayObj(payV, data.pd, tot)];
-    var r = s.proxy
-      ? await fetch(s.proxy, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ mode: env, body: body }) })
-      : await fetch(ezBase(env) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
-    var j = null, raw = ''; try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
-    if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) throw { api: true, message: String(j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + r.status))) };
+    var j = null, raw = '', r = null;
+    if (onSrv) { try { j = await FBX.fn('ez', { mode: env, body: body }); } catch (e) { throw srvErr(e); } }
+    else {
+      r = s.proxy
+        ? await fetch(s.proxy, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ mode: env, body: body }) })
+        : await fetch(ezBase(env) + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
+      try { raw = await r.text(); j = JSON.parse(raw); } catch (e) {}
+    }
+    if (!j || !(j.success === true || j.success === 'true' || j.success === 1)) throw { api: true, message: String(j ? (j.errMsg || j.message || j.error || JSON.stringify(j)) : (raw.slice(0, 200) || ('HTTP ' + (r ? r.status : '')))) };
     return { num: j.doc_number || '', url: j.pdf_link || j.doc_url || '', total: tot, uuid: j.doc_uuid || j.uuid || '' };
   }
   function ezErr(e){

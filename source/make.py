@@ -69,7 +69,7 @@ rep("    var shEl = document.createElement('claude-share'); shEl.id = 'claudeSha
 rep("    var c = e && e.code;\n    if (c === 'approval_required'", "    var c = e && e.code;\n    if (c === 'gauth') return 'צריך להתחבר ל־Google Drive: הגדרות ← חבר Google Drive';\n    if (c === 'not_supported') return 'הפעולה ב־' + what + ' עוד לא זמינה בגרסה העצמאית';\n    if (c === 'approval_required'")
 rep("if (mcp && driveOn() && (!m.liveFiles || getDirty())) scheduleDrive(3000);","if (mcp && driveOn() && window.GDRV.has() && (!m.liveFiles || getDirty())) scheduleDrive(3000);")
 rep("setDirty(true);\n    if (!mcp || !driveOn()) return;","setDirty(true);\n    if (!mcp || !driveOn() || !window.GDRV.has()) return;")
-rep('<button class="btn sm" id="bDrive" type="button" hidden>','<button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>\n          <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>\n          <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>\n          <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>\n          <button class="btn sm" id="bDrive" type="button" hidden>')
+rep('<button class="btn sm" id="bDrive" type="button" hidden>','<button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>\n          <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>\n          <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>\n          <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>\n          <button class="btn sm" id="bSrv" type="button">בדיקת חיבור לשרת מאובטח</button>\n          <button class="btn sm" id="bDrive" type="button" hidden>')
 # 1c. separate Drive folder for the standalone site (and ignore Drive ids restored from the artifact)
 rep("if (m.driveFolderId) return m.driveFolderId;","if (m.driveFolderIdX) return m.driveFolderIdX;")
 rep("{ driveFolderId: id }","{ driveFolderIdX: id }")
@@ -116,9 +116,13 @@ shim = r"""
   window.CIP_AK = AK;
   function smpCall(input, opts){
     opts = opts || {};
+    var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
+    if (window.CIP_SRV && CIP_SRV.st && CIP_SRV.st.ai && window.FBX && FBX.fn) {
+      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
+        var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
+    }
     var key = AK.get();
     if (!key) { if (!AK.ask()) return Promise.reject({ code: 'not_granted', message: 'חסר מפתח Claude' }); key = AK.get(); }
-    var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     var model = opts.modelTier === 'complex' ? 'claude-opus-5-5' : (opts.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
     if (opts.model) model = opts.model;
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
@@ -186,7 +190,7 @@ loader = r"""
   var MAIN = document.getElementById('appjs').textContent;
   function boot(fresh){ var g = document.getElementById('fbGate'); if (g) g.hidden = true; if (fresh) { try { sessionStorage.setItem('cip-alive', '1'); localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} }
     var sc = document.createElement('script'); sc.textContent = MAIN; document.body.appendChild(sc); wireG(); }
-  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ ak.textContent = window.CIP_AK.get() ? 'מפתח לעוזרים מחובר ✓ (לחץ להחלפה)' : 'מפתח לעוזרים (Gemini או Claude)'; }; al(); ak.onclick = function(){ if (window.CIP_AK.get() && !window.confirm('להחליף או למחוק את המפתח?')) return; if (window.CIP_AK.get()) window.CIP_AK.set(''); window.CIP_AK.ask(); al(); }; } var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
+  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : (window.CIP_AK.get() ? 'מפתח לעוזרים מחובר ✓ (לחץ להחלפה)' : 'מפתח לעוזרים (Gemini או Claude)'); }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV && window.CIP_SRV.st && window.CIP_SRV.st.ai) { window.CIP_SRV.check(true); return; } if (window.CIP_AK.get() && !window.confirm('להחליף או למחוק את המפתח?')) return; if (window.CIP_AK.get()) window.CIP_AK.set(''); window.CIP_AK.ask(); al(); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
     b.onclick = function(){ window.GDRV.connect().then(function(){ lab(); var s = document.getElementById('bSyncNow'); if (s) s.click(); }, function(){ var t = document.getElementById('toast'); if (t) { t.querySelector('span').textContent = 'החיבור ל־Google נכשל או בוטל'; t.classList.add('on'); setTimeout(function(){ t.classList.remove('on'); }, 2500); } }); }; }
   function gate(){
     var g = document.getElementById('fbGate'); g.hidden = false; g.textContent = '';

@@ -1,4 +1,5 @@
 import { initializeApp } from 'firebase/app';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer } from 'firebase/firestore';
@@ -6,6 +7,7 @@ import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager
 var CFG = window.CIP_FIREBASE;
 var app = initializeApp(CFG);
 var auth = getAuth(app);
+var fns = getFunctions(app, 'europe-west1');
 var fs = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 var cur = null;
 var first = new Promise(function(res){
@@ -42,6 +44,7 @@ var PUSH = {
 function pubRef(t){ return doc(fs, 'publicQuotes/' + t); }
 function pubcRef(t){ return doc(fs, 'publicClients/' + t); }
 window.FBX = {
+  fn: function(name, data){ return httpsCallable(fns, name, { timeout: 120000 })(data || {}).then(function(r){ return r.data; }); },
   push: PUSH,
   pub: {
     set: function(t, o, merge){ return setDoc(pubRef(t), Object.assign({ owner: cur.uid }, o), merge ? { merge: true } : undefined); },
