@@ -243,6 +243,25 @@ mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")
 mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
+
+# --- statuses: install track vs service-call track ---
+mrep("  var STATUSES = ['קריאת שרות', 'הצעת מחיר', 'תואם התקנה', 'בוצע פריסה', 'התקנת אביזרים', 'הגדרות', 'ההתקנה הסתיימה'];",
+"  var SVC_ST = ['קריאת שירות נפתחה', 'קריאת שירות נסגרה'];\n  var STATUSES = ['הצעת מחיר', 'תואם התקנה', 'בוצע פריסה', 'התקנת אביזרים', 'הגדרות', 'ההתקנה הסתיימה'];\n  var TSTAT_ALL = SVC_ST.concat(STATUSES);\n  function isSvc(x){ return x === 'קריאת שרות' || SVC_ST.indexOf(x) >= 0; }")
+mrep("  function isDoneStatus(x){ return x === TDONE || x === 'התקנה הושלמה' || x === 'הושלם'; }","  function isDoneStatus(x){ return x === TDONE || x === 'קריאת שירות נסגרה' || x === 'התקנה הושלמה' || x === 'הושלם'; }")
+mrep("  function stCls(s){ var i = STATUSES.indexOf(s); if (i < 0 && isDoneStatus(s)) i = 6; return i >= 0 ? ' sc' + i : ''; }","  function stCls(s){ var k = STATUSES.indexOf(s), i = (s === 'קריאת שרות' || s === 'קריאת שירות נפתחה') ? 0 : s === 'קריאת שירות נסגרה' ? 6 : k >= 0 ? k + 1 : isDoneStatus(s) ? 6 : -1; return i >= 0 ? ' sc' + i : ''; }")
+mrep("    if (!st || isDoneStatus(st) || !t || !t.clientId) return;","    if (!st || isDoneStatus(st) || isSvc(st) || !t || !t.clientId) return;")
+mrep("    if (!st || isDoneStatus(st) || !c) return;","    if (!st || isDoneStatus(st) || isSvc(st) || !c) return;")
+mrep("  var TSTAT = STATUSES;","  var TSTAT = TSTAT_ALL;")
+mrep("    if (st === TDONE) { if (!t.done) toggleTask(t);","    if (st === TDONE || st === SVC_ST[1]) { if (!t.done) toggleTask(t);")
+mrep("    if (n.done) n.status = TDONE; else if (t.status === TDONE || t.status === 'הושלם') n.status = '';","    if (n.done) n.status = isSvc(t.status) ? SVC_ST[1] : TDONE; else if (t.status === TDONE || t.status === 'הושלם' || t.status === SVC_ST[1]) n.status = isSvc(t.status) ? SVC_ST[0] : '';")
+mrep("  STATUSES.forEach(function(s){ $('#eStatus').append(h('option', { value: s, text: s })); });","  TSTAT_ALL.forEach(function(s){ $('#eStatus').append(h('option', { value: s, text: s })); });")
+mrep("""    var idx = STATUSES.indexOf(c.status);
+    STATUSES.forEach(function(s, i){""","""    var svcMode = isSvc(c.status), stl = svcMode ? SVC_ST : STATUSES, idx = c.status === 'קריאת שרות' ? 0 : stl.indexOf(c.status);
+    var tg = document.getElementById('dSType'); if (!tg) { tg = h('div', { id: 'dSType', class: 'sType' }); stEl.before(tg); }
+    tg.textContent = '';
+    tg.append(h('button', { type: 'button', class: svcMode ? '' : 'on', text: 'התקנה', 'aria-pressed': String(!svcMode), on: { click: function(){ if (svcMode) save('clients', Object.assign({}, c, { status: '' })); } } }),
+      h('button', { type: 'button', class: svcMode ? 'on' : '', text: 'קריאת שירות', 'aria-pressed': String(svcMode), on: { click: function(){ if (!svcMode) save('clients', Object.assign({}, c, { status: SVC_ST[0] })); } } }));
+    stl.forEach(function(s, i){""")
 mrep("(!paid && ph) ? h('a', { class: 'btn sm', href: 'https://wa.me/' + waPhone(ph) + '?text=' + encodeURIComponent(debtText(d)), target: '_blank', rel: 'noopener', text: 'תזכורת בוואטסאפ' }) : null,","(!paid && ph) ? h('button', { class: 'btn sm', type: 'button', text: drLabel(d), on: { click: function(){ drSend(d, ph); } } }) : null,")
 mrep("    rows.forEach(function(r, i){ $('.lg-n', r).placeholder = 'מיקום מצלמה ' + (i + 1); });","    rows.forEach(function(r, i){ $('.lg-n', r).placeholder = 'מיקום מצלמה ' + (i + 1); });\n    if (box._auto) box._auto(false);")
 mrep("  $('#eCams').addEventListener('input', syncCamRows);","  $('#eCams').addEventListener('input', syncCamRows);\n  try { $('#eLogins').previousElementSibling.before(camAuto($('#eLogins'), $('#eCamPass'))); } catch (e) {}")

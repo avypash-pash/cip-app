@@ -15,7 +15,12 @@
   }
   function srOpen(){ return Array.from(SR.list.values()).filter(function(r){ return r.status === 'new'; }).sort(function(a, b){ return (a.at || 0) - (b.at || 0); }); }
   function srBeep(){ try { var A = window.AudioContext || window.webkitAudioContext, a = new A(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); setTimeout(function(){ o.stop(); a.close(); }, 450); } catch (e) {} }
+  function stMigrate(){
+    S.clients.forEach(function(c){ if (c.status === 'קריאת שרות') save('clients', Object.assign({}, c, { status: SVC_ST[0] })); });
+    S.tasks.forEach(function(t){ if (t.status === 'קריאת שרות') save('tasks', Object.assign({}, t, { status: t.done ? SVC_ST[1] : SVC_ST[0] })); });
+  }
   function srSync(){
+    try { stMigrate(); } catch (e) {}
     srStart();
     if (!SR.loaded) return;
     var ready = S.clients.size > 0 || Date.now() - SR.t0 > 3000;
@@ -25,11 +30,11 @@
         if (seen.indexOf(r.id) >= 0) return;
         srMark(r.id); fresh++;
         var c = srClient(r), tid = 'sr-' + r.id;
-        if (!S.tasks.has(tid)) save('tasks', { id: tid, title: 'קריאת שירות: ' + String(r.desc || '').slice(0, 90), clientId: c ? c.id : '', clientName: c ? '' : (r.name || ''), due: toDay(new Date()), repeat: '', status: 'קריאת שרות', done: false, doneAt: null, createdAt: Date.now(), urgent: true });
+        if (!S.tasks.has(tid)) save('tasks', { id: tid, title: 'קריאת שירות: ' + String(r.desc || '').slice(0, 90), clientId: c ? c.id : '', clientName: c ? '' : (r.name || ''), due: toDay(new Date()), repeat: '', status: SVC_ST[0], done: false, doneAt: null, createdAt: Date.now(), urgent: true });
       });
       SR.list.forEach(function(r){
         if (r.status !== 'withdrawn' || seen.indexOf('w' + r.id) >= 0) return;
-        srMark('w' + r.id); var tw = S.tasks.get('sr-' + r.id); if (tw && !tw.done) save('tasks', Object.assign({}, tw, { done: true, doneAt: Date.now(), title: tw.title + ' (בוטלה על ידי הלקוח)' }));
+        srMark('w' + r.id); var tw = S.tasks.get('sr-' + r.id); if (tw && !tw.done) save('tasks', Object.assign({}, tw, { done: true, doneAt: Date.now(), status: SVC_ST[1], title: tw.title + ' (בוטלה על ידי הלקוח)' }));
         toast('הלקוח ביטל קריאת שירות: ' + srName(r));
       });
       if (fresh) { toast('קריאת שירות חדשה מ' + srName(srOpen()[srOpen().length - 1])); try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {} srBeep(); }
@@ -41,8 +46,8 @@
   function srLbl(st, i){ for (var k = 0; k < SRST.length; k++) if (SRST[k][0] === st) return SRST[k][i]; return st; }
   function srSet(r, o){
     var t = S.tasks.get('sr-' + r.id);
-    if (o.status === 'done' && t && !t.done) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now() }));
-    if (o.status && o.status !== 'done' && t && t.done) save('tasks', Object.assign({}, t, { done: false, doneAt: null }));
+    if (o.status === 'done' && t && !t.done) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now(), status: SVC_ST[1] }));
+    if (o.status && o.status !== 'done' && o.status !== 'withdrawn' && t && t.done) save('tasks', Object.assign({}, t, { done: false, doneAt: null, status: SVC_ST[0] }));
     var cur = SR.list.get(r.id); if (cur) Object.assign(cur, o);
     return FBX.reqs.update(r.id, o).then(function(){ srBar(); try { cpSync(); } catch (e) {} }, function(){ toast('העדכון נכשל'); });
   }
@@ -118,23 +123,23 @@
         h('button', { type: 'button', text: 'טיפול ותגובה', on: { click: function(){ srModal(r.id); } } })));
     document.body.insertBefore(bar, document.body.firstChild);
   }
-  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
+  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#dSType{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 12px}#dSType button{font:inherit;font-weight:700;min-height:46px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}#dSType button.on{background:var(--accent,#0b3552);border-color:var(--accent,#0b3552);color:#fff}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
     + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
   setInterval(function(){ try { srBar(); srSeenTick(); cpSync(); } catch (e) {} }, 4000);
 
   /* ---------- workflow diagram of a client job ---------- */
   function flStages(c){
     var qs = Array.from(S.quotes.values()).filter(function(q){ return q.clientId === c.id; });
-    var idx = STATUSES.indexOf(c.status); if (idx < 0 && isDoneStatus(c.status)) idx = 6;
+    var idx = STATUSES.indexOf(c.status); if (idx < 0 && isDoneStatus(c.status) && !isSvc(c.status)) idx = 5;
     var docs = (c.docs || []).filter(function(d){ return ['305', '320'].indexOf(String(d.type)) >= 0 && d.mode !== 'demo'; });
     var gear = Array.isArray(c.gear) ? c.gear : [], gdone = gear.filter(function(g){ return g.d; }).length;
     var deal = Number(c.dealTotal) || 0, paid = (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
     return [
       { k: 'meet', t: 'פגישה וסקר', d: true },
-      { k: 'quote', t: 'הצעת מחיר', d: qs.length > 0 || idx >= 1 || deal > 0 },
-      { k: 'ok', t: 'אישור הלקוח', d: deal > 0 || idx >= 2 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'quote', t: 'הצעת מחיר', d: qs.length > 0 || idx >= 0 || deal > 0 },
+      { k: 'ok', t: 'אישור הלקוח', d: deal > 0 || idx >= 1 || qs.some(function(q){ return q.status === 'approved'; }) },
       { k: 'gear', t: 'הכנת ציוד', d: gear.length > 0 && gdone === gear.length, p: gdone > 0 },
-      { k: 'inst', t: 'התקנה', d: idx >= 6, p: idx >= 3 },
+      { k: 'inst', t: 'התקנה', d: idx >= 5, p: idx >= 2 },
       { k: 'inv', t: 'חשבונית', d: docs.length > 0 },
       { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 },
       { k: 'hand', t: 'מסירת פרטים', d: !!c.cpToken }
@@ -143,6 +148,7 @@
   var FLACT = { quote: ['פתח הצעת מחיר', '#dQuote'], ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
   function flRender(c){
     var fe = document.getElementById('dFlow');
+    if (isSvc(c.status)) { if (fe) fe.remove(); return; }
     if (!fe) { fe = h('div', { id: 'dFlow' }); var m = $('#dMeta'); if (!m) return; m.after(fe); }
     fe.textContent = '';
     var st = flStages(c), cur = -1; st.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
