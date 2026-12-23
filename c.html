@@ -35,11 +35,17 @@ a.doc small{color:var(--mut)}
 a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .empty{color:var(--mut);padding:8px 0}
 .load{text-align:center;padding:60px 0;color:var(--mut)}
+.dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+.dl button{font:inherit;font-weight:700;cursor:pointer;min-height:48px;border-radius:14px;border:0;background:var(--navy);color:#fff}
+.dl button.o{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+#prt{display:none}
+@media print{body{background:#fff}main,.dl,.small{display:none!important}#prt{display:block;padding:0 6mm;color:#000}#prt h1{font-size:20px;margin:0 0 4px}#prt h2{font-size:15px;margin:14px 0 4px;border-bottom:1px solid #999}#prt table{width:100%;border-collapse:collapse;font-size:12px}#prt td{padding:3px 4px;border-bottom:1px solid #ddd;vertical-align:top}#prt td.v{direction:ltr;text-align:left;unicode-bidi:isolate}}
 .small{color:var(--mut);font-size:.85rem;text-align:center;margin-top:18px}
 </style>
 </head>
 <body>
 <main id="app"><div class="load">טוען…</div></main>
+<div id="prt"></div>
 <script>window.CIP_FIREBASE={
   "apiKey": "AIzaSyBToPq1AAhjZKuwz1HKWwbhMkJ9szt6vIk",
   "authDomain": "cip-pc.firebaseapp.com",
@@ -1067,6 +1073,57 @@ firebase/app/dist/esm/index.esm.js:
     var cp = el('button', { type: 'button', class: 'sm', text: 'העתק' }); cp.addEventListener('click', function(){ copy(txt, cp); });
     return [span, show, cp];
   }
+
+  function crc32(b){ var t = crc32.t; if (!t) { t = crc32.t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } } var r = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) r = t[(r ^ b[i]) & 255] ^ (r >>> 8); return (r ^ 0xFFFFFFFF) >>> 0; }
+  function zip(files){
+    var enc = new TextEncoder(), parts = [], cen = [], off = 0;
+    function u16(n){ return [n & 255, (n >> 8) & 255]; } function u32(n){ return [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255]; }
+    files.forEach(function(f){
+      var nm = enc.encode(f[0]), data = enc.encode(f[1]), crc = crc32(data);
+      var lh = [].concat([0x50, 0x4b, 3, 4], u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(nm.length), u16(0));
+      parts.push(new Uint8Array(lh), nm, data);
+      cen.push(new Uint8Array([].concat([0x50, 0x4b, 1, 2], u16(20), u16(20), u16(0x0800), u16(0), u16(0), u16(0x21), u32(crc), u32(data.length), u32(data.length), u16(nm.length), u16(0), u16(0), u16(0), u16(0), u32(0), u32(off))), nm);
+      off += lh.length + nm.length + data.length;
+    });
+    var csz = 0; cen.forEach(function(c){ csz += c.length; });
+    var end = new Uint8Array([].concat([0x50, 0x4b, 5, 6], u16(0), u16(0), u16(files.length), u16(files.length), u32(csz), u32(off), u16(0)));
+    return new Blob(parts.concat(cen, [end]), { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  }
+  function esc(x){ return String(x == null ? '' : x).replace(/[<>&"]/g, function(c){ return { '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]; }).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, ''); }
+  function colName(i){ return String.fromCharCode(65 + i); }
+  function sheetXml(rows, widths){
+    var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols>' + widths.map(function(w, i){ return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join('') + '</cols><sheetData>';
+    rows.forEach(function(r, ri){ x += '<row r="' + (ri + 1) + '">' + r.map(function(v, ci){ if (typeof v === 'number') return '<c r="' + colName(ci) + (ri + 1) + '"><v>' + v + '</v></c>'; return '<c r="' + colName(ci) + (ri + 1) + '" t="inlineStr"><is><t xml:space="preserve">' + esc(v) + '</t></is></c>'; }).join('') + '</row>'; });
+    return x + '</sheetData></worksheet>';
+  }
+  function flat(d){
+    var rows = [['מערכת', 'פריט', 'ערך']];
+    (d.sections || []).forEach(function(s){ (s.rows || []).forEach(function(r){ rows.push([s.title || '', r.k || '', r.v || '']); if (r.p) rows.push([s.title || '', (r.k || '') + ' · סיסמה', r.p]); }); });
+    return rows;
+  }
+  function xlsx(d){
+    var docs = [['סוג המסמך', 'תאריך', 'סכום', 'קישור']].concat((d.docs || []).filter(function(x){ return /^https:\/\//.test(x.url || ''); }).map(function(x){ return [x.t, x.date, Number(x.total) || 0, x.url]; }));
+    var files = [
+      ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+      ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="מערכות" sheetId="1" r:id="rId1"/><sheet name="חשבוניות" sheetId="2" r:id="rId2"/></sheets></workbook>'],
+      ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/></Relationships>'],
+      ['xl/worksheets/sheet1.xml', sheetXml(flat(d), [22, 30, 42])],
+      ['xl/worksheets/sheet2.xml', sheetXml(docs, [30, 14, 14, 60])]
+    ];
+    return zip(files);
+  }
+  function save(blob, name){ var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+  function printView(d){
+    var p = document.getElementById('prt'); p.textContent = '';
+    p.append(el('h1', { text: (d.bizName || '') + ' · פרטי מערכות וחשבוניות' }), el('div', { text: (d.clientName || '') + ' · ' + new Date().toLocaleDateString('he-IL') }));
+    (d.sections || []).forEach(function(s){
+      p.append(el('h2', { text: s.title || '' }));
+      var t = el('table'); (s.rows || []).forEach(function(r){ t.append(el('tr', {}, el('td', { text: r.k || '' }), el('td', { class: 'v', text: [r.v, r.p ? 'סיסמה: ' + r.p : ''].filter(Boolean).join(' · ') }))); }); p.append(t);
+    });
+    var docs = (d.docs || []).filter(function(x){ return /^https:\/\//.test(x.url || ''); });
+    if (docs.length) { p.append(el('h2', { text: 'חשבוניות וקבלות' })); var t2 = el('table'); docs.forEach(function(x){ t2.append(el('tr', {}, el('td', { text: x.t + ' · ' + x.date }), el('td', { class: 'v', text: money(x.total) }))); }); p.append(t2); }
+  }
   function render(d){
     app.textContent = '';
     app.append(el('div', { class: 'card' },
@@ -1093,6 +1150,8 @@ firebase/app/dist/esm/index.esm.js:
       dc.append(el('a', { class: 'doc', href: x.url, target: '_blank', rel: 'noopener' }, el('b', { text: x.t }), el('span', { class: 'a', text: money(x.total) }), el('small', { text: x.date }), el('span', { class: 'o', text: 'פתח' })));
     });
     app.append(dc);
+    printView(d);
+    app.append(el('div', { class: 'card' }, el('h2', { text: 'הורדת הנתונים' }), el('div', { class: 'empty', text: 'הקבצים כוללים את הסיסמאות. שמור אותם במקום בטוח.' }), el('div', { class: 'dl' }, el('button', { type: 'button', text: 'הורד PDF', on: { click: function(){ window.print(); } } }), el('button', { type: 'button', class: 'o', text: 'הורד Excel', on: { click: function(){ save(xlsx(d), 'פרטי-מערכות-' + (d.clientName || 'לקוח').replace(/[^0-9A-Za-z\u0590-\u05ff ]/g, '') + '.xlsx'); } } }))));
     app.append(el('div', { class: 'small', text: 'הדף הזה אישי. אל תשתף את הקישור עם אחרים.' }));
   }
   var to = setTimeout(function(){ fail('לא הצלחנו לטעון. בדוק חיבור לאינטרנט ונסה שוב.'); }, 20000);
