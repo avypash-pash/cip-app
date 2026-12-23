@@ -1,0 +1,25 @@
+name: פריסת השרת המאובטח
+on:
+  workflow_dispatch:
+concurrency: deploy-functions
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: התקנת חבילות השרת
+        run: npm install --prefix functions --no-audit --no-fund
+      - name: כתיבת פרטי החשבון לקובץ זמני
+        run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: פריסה
+        run: npx --yes firebase-tools@latest deploy --only functions --project cip-pc --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
+      - name: מחיקת הקובץ הזמני
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sa.json"
