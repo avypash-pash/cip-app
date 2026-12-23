@@ -27,13 +27,79 @@
         var c = srClient(r), tid = 'sr-' + r.id;
         if (!S.tasks.has(tid)) save('tasks', { id: tid, title: 'קריאת שירות: ' + String(r.desc || '').slice(0, 90), clientId: c ? c.id : '', clientName: c ? '' : (r.name || ''), due: toDay(new Date()), repeat: '', status: 'קריאת שרות', done: false, doneAt: null, createdAt: Date.now(), urgent: true });
       });
+      SR.list.forEach(function(r){
+        if (r.status !== 'withdrawn' || seen.indexOf('w' + r.id) >= 0) return;
+        srMark('w' + r.id); var tw = S.tasks.get('sr-' + r.id); if (tw && !tw.done) save('tasks', Object.assign({}, tw, { done: true, doneAt: Date.now(), title: tw.title + ' (בוטלה על ידי הלקוח)' }));
+        toast('הלקוח ביטל קריאת שירות: ' + srName(r));
+      });
       if (fresh) { toast('קריאת שירות חדשה מ' + srName(srOpen()[srOpen().length - 1])); try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {} srBeep(); }
     } else setTimeout(srSync, 3200);
     srBar();
+    try { cpSync(); } catch (e) {}
   }
-  function srDone(r){
-    FBX.reqs.update(r.id, { status: 'done', doneAt: Date.now() }).then(function(){ toast('הקריאה סומנה כטופלה'); }, function(){ toast('העדכון נכשל'); });
-    var t = S.tasks.get('sr-' + r.id); if (t && !t.done) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now() }));
+  var SRST = [['new', 'התקבלה', 'התקבלה'], ['handling', 'בטיפול', 'בטיפול'], ['visit', 'צריך להגיע ללקוח', 'נתאם איתך ביקור'], ['done', 'טופלה', 'טופלה']];
+  function srLbl(st, i){ for (var k = 0; k < SRST.length; k++) if (SRST[k][0] === st) return SRST[k][i]; return st; }
+  function srSet(r, o){
+    var t = S.tasks.get('sr-' + r.id);
+    if (o.status === 'done' && t && !t.done) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now() }));
+    if (o.status && o.status !== 'done' && t && t.done) save('tasks', Object.assign({}, t, { done: false, doneAt: null }));
+    var cur = SR.list.get(r.id); if (cur) Object.assign(cur, o);
+    return FBX.reqs.update(r.id, o).then(function(){ srBar(); try { cpSync(); } catch (e) {} }, function(){ toast('העדכון נכשל'); });
+  }
+  function srSeenTick(){
+    var app = document.getElementById('app'), r = srOpen()[0];
+    if (!r || r.seenAt || !app || app.inert || document.visibilityState !== 'visible' || !document.getElementById('srBar')) { SR.vs = null; return; }
+    if (SR.vs === r.id) { SR.vs = null; srSet(r, { seenAt: Date.now() }); } else SR.vs = r.id;
+  }
+  function srWaText(r){
+    var c = srClient(r), st = srLbl(r.status, 2);
+    return 'שלום' + (c ? ' ' + c.name : '') + ', עדכון לגבי הפנייה שלך: ' + st + '.' + (r.reply ? '\n' + r.reply : '') + '\n' + (biz().name || 'C.I.P');
+  }
+  function srModal(id){
+    var r = SR.list.get(id); if (!r) return;
+    var old = document.getElementById('srDlg'); if (old) old.remove();
+    var dlg = h('div', { id: 'srDlg' }), box = h('div', { class: 'box' }); dlg.append(box); document.body.append(dlg);
+    var close = function(){ dlg.remove(); }, c = srClient(r), pick = r.status === 'withdrawn' ? 'new' : (r.status === 'new' && !r.seenAt ? 'handling' : r.status), ph = waPhone((c && c.phone) || r.phone || '');
+    dlg.addEventListener('click', function(ev){ if (ev.target === dlg) close(); });
+    var reply = h('textarea', { rows: '4', maxlength: '400', placeholder: 'תגובה ללקוח (תופיע בדף שלו)', 'aria-label': 'תגובה ללקוח' }); reply.value = r.reply || '';
+    var row = h('div', { class: 'srs' });
+    var paint = function(){ row.textContent = ''; SRST.forEach(function(x){ row.append(h('button', { type: 'button', class: x[0] === pick ? 'on' : '', text: x[1], on: { click: function(){ pick = x[0]; paint(); } } })); }); };
+    paint();
+    box.append(h('h3', { text: 'קריאת שירות · ' + srName(r) }),
+      h('div', { class: 'sub', text: fmtDay(toDay(new Date(r.at || Date.now()))) + (r.phone ? ' · ' + r.phone : '') + (r.status === 'withdrawn' ? ' · הלקוח ביטל' : '') }),
+      h('div', { class: 'srq', text: r.desc || '' }),
+      h('label', { text: 'שלב הטיפול' }), row,
+      h('label', { text: 'תגובה' }), reply,
+      h('div', { class: 'acts' },
+        h('button', { class: 'btn primary', type: 'button', text: 'שמור ועדכן את הלקוח', on: { click: function(){ var o = { status: pick, reply: reply.value.trim(), seenAt: r.seenAt || Date.now() }; if (o.reply !== (r.reply || '')) o.replyAt = Date.now(); if (pick === 'done') o.doneAt = Date.now(); srSet(r, o).then(function(){ toast('עודכן, הלקוח יראה בדף שלו'); close(); srHomeRefresh(); }); } } }),
+        h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } var tmp = Object.assign({}, r, { status: pick, reply: reply.value.trim() }); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(srWaText(tmp)), '_blank', 'noopener'); } } }),
+        h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
+        confirmBtn('מחק קריאה', function(){ FBX.reqs.del(r.id).then(function(){ SR.list.delete(r.id); srBar(); try { cpSync(); } catch (e) {} close(); srHomeRefresh(); toast('הקריאה נמחקה'); }, function(){ toast('המחיקה נכשלה'); }); })));
+  }
+  function srListModal(){
+    var old = document.getElementById('srDlg'); if (old) old.remove();
+    var dlg = h('div', { id: 'srDlg' }), box = h('div', { class: 'box' }); dlg.append(box); document.body.append(dlg);
+    var close = function(){ dlg.remove(); };
+    dlg.addEventListener('click', function(ev){ if (ev.target === dlg) close(); });
+    box.append(h('h3', { text: 'קריאות שירות' }));
+    var all = Array.from(SR.list.values()).sort(function(a, b){ return (b.at || 0) - (a.at || 0); }).slice(0, 40);
+    if (!all.length) box.append(h('div', { class: 'sub', text: 'אין קריאות.' }));
+    all.forEach(function(r){
+      box.append(h('div', { class: 'sri' }, h('div', {}, h('b', { text: srName(r) }), h('div', { class: 'sub', text: (r.status === 'withdrawn' ? 'בוטלה על ידי הלקוח' : srLbl(r.status, 1)) + ' · ' + fmtDay(toDay(new Date(r.at || 0))) + ' · ' + String(r.desc || '').slice(0, 60) })), h('button', { class: 'btn sm', type: 'button', text: 'פתח', on: { click: function(){ srModal(r.id); } } })));
+    });
+    box.append(h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } })));
+  }
+  function srHomeRefresh(){ try { renderHome(); } catch (e) {} }
+  function srHome(){
+    var box = $('#hmSum'); if (!box) return;
+    var old = document.getElementById('srTile'); if (old) old.remove();
+    var n = Array.from(SR.list.values()).filter(function(r){ return r.status === 'handling' || r.status === 'visit'; }).length; if (!n) return;
+    box.append(h('div', { id: 'srTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: srListModal } }, h('div', { class: 'k', text: 'קריאות שירות בטיפול' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'לחץ לצפייה ולתגובה' })));
+  }
+  function srMirror(c){
+    if (!c.cpToken) return [];
+    return Array.from(SR.list.values()).filter(function(r){ return r.token === c.cpToken && r.status !== 'withdrawn'; }).sort(function(a, b){ return (a.at || 0) - (b.at || 0); }).slice(-10)
+      .map(function(r){ return { id: r.id, d: String(r.desc || '').slice(0, 500), at: r.at || 0, st: r.status || 'new', seen: !!r.seenAt, reply: String(r.reply || '').slice(0, 400), rat: r.replyAt || 0 }; });
   }
   function srBar(){
     var bar = document.getElementById('srBar'), list = srOpen(), app = document.getElementById('app'), locked = !app || app.inert;
@@ -49,12 +115,12 @@
       h('div', { class: 'sra' },
         h('button', { type: 'button', text: 'פתח לקוח', on: { click: function(){ if (c) { setView('clients'); openClient(c.id); } else toast('הלקוח לא מזוהה, הקישור בוטל או שונה'); } } }),
         h('button', { type: 'button', text: 'וואטסאפ ללקוח', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום' + (c ? ' ' + c.name : '') + ', קיבלתי את הפנייה שלך ואחזור אליך בהקדם.\n' + (biz().name || 'C.I.P')), '_blank', 'noopener'); } } }),
-        h('button', { type: 'button', text: 'טופל', on: { click: function(){ srDone(r); } } })));
+        h('button', { type: 'button', text: 'טיפול ותגובה', on: { click: function(){ srModal(r.id); } } })));
     document.body.insertBefore(bar, document.body.firstChild);
   }
-  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
+  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#srDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#srDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:20px;display:grid;gap:10px}#srDlg h3{margin:0}#srDlg .sub{color:#5b6b7c;font-size:.92rem}#srDlg .srq{background:#f3f6f9;border-radius:14px;padding:12px;overflow-wrap:anywhere}#srDlg label{font-weight:700}#srDlg textarea{width:100%;font:inherit;border:1.5px solid #cfd9e2;border-radius:12px;padding:10px}#srDlg .srs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .srs button{font:inherit;font-weight:600;min-height:46px;border-radius:12px;border:1.5px solid #0b3552;background:#fff;color:#0b3552;cursor:pointer}#srDlg .srs button.on{background:#0b3552;color:#fff}#srDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#srDlg .sri{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid #e3e9ee}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
     + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
-  setInterval(function(){ try { srBar(); } catch (e) {} }, 4000);
+  setInterval(function(){ try { srBar(); srSeenTick(); cpSync(); } catch (e) {} }, 4000);
 
   /* ---------- workflow diagram of a client job ---------- */
   function flStages(c){

@@ -42,6 +42,13 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .rq textarea,.rq input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;color:var(--ink)}
 .rq textarea{min-height:96px;resize:vertical}
 .rq .sm2{font:inherit;font-weight:700;cursor:pointer;min-height:48px;width:100%;margin-top:12px;border-radius:14px;border:0;background:var(--red);color:#fff}
+.tk{font-weight:700;letter-spacing:-2px;color:#8a97a3}.tk.b{color:#1d7be0}
+.rr{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}.rr:first-of-type{border-top:0}
+.rr .m{display:flex;justify-content:space-between;gap:10px;color:var(--mut);font-size:.9rem}
+.rr .tx{overflow-wrap:anywhere}
+.tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tr span{border-radius:10px;padding:6px 2px;text-align:center;font-size:.8rem;border:1.5px solid var(--line);color:var(--mut)}.tr span.d{border-color:#2f8f5b;color:#17603a}.tr span.c{border-color:#c98a12;color:#7a4f00;font-weight:700}
+.rp{background:#eef5fb;border-radius:12px;padding:10px 12px}
+.rr .del{font:inherit;cursor:pointer;min-height:40px;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-weight:600}
 .fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
 .fl div{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;color:var(--mut)}
 .fl div.d{border-color:#2f8f5b;color:#17603a;font-weight:600}
@@ -61,7 +68,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   function el(tag, props){
     var n = document.createElement(tag); props = props || {};
     for (var k in props) { if (k === 'text') n.textContent = props[k]; else if (k === 'on') { for (var e in props.on) n.addEventListener(e, props.on[e]); } else n.setAttribute(k, props[k]); }
-    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; n.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; (Array.isArray(c) ? c : [c]).forEach(function(x){ if (x != null && x !== false) n.append(x.nodeType ? x : document.createTextNode(String(x))); }); }
     return n;
   }
   function money(n){ return '₪' + (Number(n) || 0).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -133,7 +140,40 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var cur = -1; d.flow.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
     return el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }), el('div', { class: 'fl' }, d.flow.map(function(s, i){ return el('div', { class: s.d ? 'd' : i === cur ? 'c' : '' }, el('span', { text: s.d ? '✓' : String(i + 1) }), el('span', { text: s.t })); })));
   }
+
+  var RQ_ST = ['התקבלה', 'בטיפול', 'נתאם איתך ביקור', 'טופלה'];
+  function rqLocal(){ try { return JSON.parse(localStorage.getItem('cip-rql-' + t) || '[]'); } catch (e) { return []; } }
+  function rqLocalSet(a){ try { localStorage.setItem('cip-rql-' + t, JSON.stringify(a.slice(-20))); } catch (e) {} }
+  function rqHidden(){ try { return JSON.parse(localStorage.getItem('cip-rqh-' + t) || '[]'); } catch (e) { return []; } }
+  function reqsCard(d){
+    var hid = rqHidden(), list = (d.reqs || []).slice(), have = {}; list.forEach(function(r){ have[r.id] = 1; });
+    rqLocal().forEach(function(r){ if (!have[r.id]) list.push({ id: r.id, d: r.d, at: r.at, st: 'new', seen: false }); });
+    list = list.filter(function(r){ return hid.indexOf(r.id) < 0; }).sort(function(a, b){ return b.at - a.at; });
+    if (!list.length) return null;
+    var box = el('div', { class: 'card' }, el('h2', { text: 'הפניות שלי' }));
+    list.forEach(function(r){
+      var st = r.st || 'new', seen = !!r.seen || st !== 'new', idx = st === 'new' ? (seen ? 1 : 0) : st === 'handling' ? 1 : st === 'visit' ? 2 : 3;
+      var row = el('div', { class: 'rr' },
+        el('div', { class: 'm' }, el('span', { text: new Date(r.at).toLocaleDateString('he-IL') }), el('span', {}, el('span', { class: 'tk' + (seen ? ' b' : ''), text: seen ? '✓✓' : '✓' }), ' ' + (seen ? RQ_ST[idx] : 'נשלחה'))),
+        el('div', { class: 'tx', text: r.d }),
+        el('div', { class: 'tr' }, RQ_ST.map(function(x, i){ return el('span', { class: seen ? (i < idx || (i === idx && idx === 3) ? 'd' : i === idx ? 'c' : '') : (i === 0 ? 'c' : ''), text: x }); })));
+      if (r.reply) row.append(el('div', { class: 'rp' }, el('b', { text: 'תגובה: ' }), el('span', { text: r.reply })));
+      if (st !== 'done') {
+        var del = el('button', { type: 'button', class: 'del', text: 'מחק את הפנייה (אין תקלה)' });
+        del.addEventListener('click', function(){
+          if (!del.dataset.ok) { del.dataset.ok = '1'; del.textContent = 'לחץ שוב לאישור'; return; }
+          del.disabled = true;
+          window.QPUBX.reqCancel(r.id).then(function(){ var h2 = rqHidden(); h2.push(r.id); try { localStorage.setItem('cip-rqh-' + t, JSON.stringify(h2)); } catch (e) {} render(d0); }, function(){ del.disabled = false; del.textContent = 'המחיקה נכשלה, נסה שוב'; });
+        });
+        row.append(del);
+      }
+      box.append(row);
+    });
+    return box;
+  }
+  var sentFlag = false;
   function reqCard(){
+    if (sentFlag) return el('div', { class: 'card' }, el('h2', { text: 'הפנייה נשלחה' }), el('div', { class: 'empty', text: 'קיבלנו את הדיווח ונחזור אליך בהקדם. את הסטטוס אפשר לראות למעלה, בכרטיס "הפניות שלי".' }));
     var key = 'cip-rq-' + t, box = el('div', { class: 'card rq' }, el('h2', { text: 'דיווח על תקלה או בקשת שירות' }));
     var desc = el('textarea', { maxlength: '500', placeholder: 'מה קרה? למשל: מצלמה בחצר לא מציגה תמונה', 'aria-label': 'תיאור התקלה' }), ph = el('input', { type: 'tel', inputmode: 'tel', placeholder: 'טלפון לחזרה (לא חובה)', 'aria-label': 'טלפון' }), msg = el('div', { class: 'empty', text: '' });
     var go = el('button', { type: 'button', class: 'sm2', text: 'שלח לטכנאי' });
@@ -142,9 +182,11 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
       var last = 0; try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
       if (Date.now() - last < 60000) { msg.textContent = 'הפנייה נשלחה הרגע. אפשר לשלוח עוד אחת בעוד דקה.'; return; }
       go.disabled = true; msg.textContent = 'שולח…';
-      window.QPUBX.req({ token: t, desc: v.slice(0, 500), phone: ph.value.trim().slice(0, 30), name: String(d0.clientName || '').slice(0, 80), at: Date.now(), status: 'new' }).then(function(){
+      var at = Date.now();
+      window.QPUBX.req({ token: t, desc: v.slice(0, 500), phone: ph.value.trim().slice(0, 30), name: String(d0.clientName || '').slice(0, 80), at: at, status: 'new' }).then(function(rid){
         try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
-        box.textContent = ''; box.append(el('h2', { text: 'הפנייה נשלחה' }), el('div', { class: 'empty', text: 'קיבלנו את הדיווח ונחזור אליך בהקדם.' }));
+        if (rid) { var a = rqLocal(); a.push({ id: rid, at: at, d: v.slice(0, 500) }); rqLocalSet(a); }
+        sentFlag = true; render(d0);
       }, function(){ go.disabled = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או התקשר ישירות.'; });
     });
     box.append(desc, ph, go, msg); return box;
@@ -157,6 +199,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
       el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
       el('h1', { text: 'שלום ' + (d.clientName || '') })));
     var fc = flowCard(d); if (fc) app.append(fc);
+    var rc = reqsCard(d); if (rc) app.append(rc);
     (d.sections || []).forEach(function(s){
       var c = el('div', { class: 'card' }, el('h2', { text: s.title || '' }));
       (s.rows || []).forEach(function(r){
