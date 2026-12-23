@@ -7032,15 +7032,34 @@ firebase/app/dist/esm/index.esm.js:
   function cpSigOf(d){ return JSON.stringify(d); }
   function cpSigGet(){ try { return JSON.parse(localStorage.getItem('cip-cpsig') || '{}'); } catch (e) { return {}; } }
   function cpSigSet(tok, sig){ var m = cpSigGet(); m[tok] = sig; try { localStorage.setItem('cip-cpsig', JSON.stringify(m)); } catch (e) {} }
+  function cpB64(u8){ var b = ''; for (var i = 0; i < u8.length; i++) b += String.fromCharCode(u8[i]); return btoa(b); }
+  function cpIdOf(c){ var d = String(c.taxId || '').replace(/\D/g, ''); return d.length >= 7 && d.length <= 9 ? ('000000000' + d).slice(-9) : ''; }
+  function cpPinOf(c){ return cpIdOf(c) || c.cpPin || ''; }
+  function cpPinGen(){ var a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + (a[0] % 900000)); }
+  async function cpKey(pin, salt, it){ var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: it, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt']); }
+  async function cpEncrypt(d, pin, kind){
+    var salt = crypto.getRandomValues(new Uint8Array(16)), IT = 250000, key = await cpKey(pin, salt, IT), n = 0;
+    async function enc(txt){ var iv = crypto.getRandomValues(new Uint8Array(12)); var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(txt))); return cpB64(iv) + '.' + cpB64(ct); }
+    for (var i = 0; i < (d.sections || []).length; i++) { var rows = d.sections[i].rows || [];
+      for (var j = 0; j < rows.length; j++) { var r = rows[j];
+        if (r.s) { r.v = await enc(r.v); r.e = 1; n++; }
+        if (r.p) { r.p = await enc(r.p); r.pe = 1; n++; } } }
+    if (n) d.enc = { salt: cpB64(salt), it: IT, kind: kind };
+    return d;
+  }
   async function cpPush(c, force){
-    var cur = S.clients.get(c.id) || c, tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
-    if (!tok) { tok = cpTok(); await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, d), false); save('clients', Object.assign({}, cur, { cpToken: tok })); cpSigSet(tok, sig); return tok; }
-    if (force || cpSigGet()[tok] !== sig) { await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, d), true); cpSigSet(tok, sig); }
+    var cur = S.clients.get(c.id) || c;
+    if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
+    var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
+    var pin = cpPinOf(cur), pubD = await cpEncrypt(JSON.parse(JSON.stringify(d)), pin, cpIdOf(cur) ? 'id' : 'code');
+    if (!tok) { tok = cpTok(); await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, pubD), false); save('clients', Object.assign({}, cur, { cpToken: tok })); cpSigSet(tok, sig); return tok; }
+    if (force || cpSigGet()[tok] !== sig) { await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, pubD), true); cpSigSet(tok, sig); }
+    var c3 = S.clients.get(c.id) || cur; if (c3.cpPinUsed !== pin) save('clients', Object.assign({}, c3, { cpPinUsed: pin }));
     return tok;
   }
   function cpSync(){
     if (CP.busy || !cpOk()) return;
-    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)); })[0];
+    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c))); })[0];
     if (!todo) return;
     CP.busy = true;
     cpPush(todo, true).catch(function(){}).then(function(){ CP.busy = false; });
@@ -7062,7 +7081,11 @@ firebase/app/dist/esm/index.esm.js:
       box.textContent = '';
       box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),
         h('div', { class: 'sub', text: 'הלקוח רואה את פרטי המערכות (' + nsys + ') והחשבוניות והקבלות (' + ndoc + '). לא מוצגים סכומי עסקה, רווח, עלויות, הערות פנימיות או קוד מתקין. הדף מתעדכן לבד כשאתה משנה את הלקוח.' }),
-        h('div', { class: 'warn', text: 'בדף יש סיסמאות. הן מוסתרות עד שהלקוח לוחץ "הצג", אבל כל מי שיש לו את הקישור רואה אותו. שלח רק ללקוח, ובטל את הקישור אם הוא התפרסם.' }),
+        h('div', { class: 'warn', text: cpIdOf(cur) ? 'סיסמאות המערכות בדף מוצפנות. הלקוח יפתח אותן בהקלדת מספר תעודת הזהות שלו (שמור בכרטיס). אין קוד לשלוח.' : 'סיסמאות המערכות בדף מוצפנות. אין מספר זהות בכרטיס הלקוח, ולכן נוצר קוד אקראי. שלח אותו בהודעה נפרדת, או הוסף ת״ז בכרטיס והקישור יתעדכן לבד.' }),
+        cpIdOf(cur) ? h('span') : h('div', { style: 'font-size:1.6rem;font-weight:800;letter-spacing:.25em;direction:ltr;text-align:center;padding:6px 0', text: cur.cpPin || '' }),
+        cpIdOf(cur) ? h('span') : h('div', { class: 'acts' },
+          h('button', { class: 'btn', type: 'button', text: 'שלח קוד בוואטסאפ (בנפרד)', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('קוד הגישה לפרטי המערכות שלך: ' + cur.cpPin), '_blank', 'noopener'); } } }),
+          confirmBtn('קוד חדש', function(){ var c2 = S.clients.get(c.id) || c; save('clients', Object.assign({}, c2, { cpPin: cpPinGen() })); cpPush(c2, true).then(function(){ toast('נוצר קוד חדש. הקוד הישן לא יעבוד יותר'); close(); cpOpen(c); }, function(){ toast('הפעולה נכשלה'); }); })),
         inp,
         h('div', { class: 'acts' },
           h('button', { class: 'btn primary', type: 'button', text: 'העתק קישור', on: { click: function(ev){ inp.select(); var b2 = ev.currentTarget, ok = function(){ b2.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
@@ -8813,4 +8836,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261223-2134";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261223-2216";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

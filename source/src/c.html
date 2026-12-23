@@ -108,7 +108,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   }
   function flat(d){
     var rows = [['מערכת', 'פריט', 'ערך']];
-    (d.sections || []).forEach(function(s){ (s.rows || []).forEach(function(r){ rows.push([s.title || '', r.k || '', r.v || '']); if (r.p) rows.push([s.title || '', (r.k || '') + ' · סיסמה', r.p]); }); });
+    (d.sections || []).forEach(function(s){ (s.rows || []).forEach(function(r){ if (!r.e) rows.push([s.title || '', r.k || '', r.v || '']); if (r.p && !r.pe) rows.push([s.title || '', (r.k || '') + ' · סיסמה', r.p]); }); });
     return rows;
   }
   function xlsx(d){
@@ -129,7 +129,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     p.append(el('h1', { text: (d.bizName || '') + ' · פרטי מערכות וחשבוניות' }), el('div', { text: (d.clientName || '') + ' · ' + new Date().toLocaleDateString('he-IL') }));
     (d.sections || []).forEach(function(s){
       p.append(el('h2', { text: s.title || '' }));
-      var t = el('table'); (s.rows || []).forEach(function(r){ t.append(el('tr', {}, el('td', { text: r.k || '' }), el('td', { class: 'v', text: [r.v, r.p ? 'סיסמה: ' + r.p : ''].filter(Boolean).join(' · ') }))); }); p.append(t);
+      var t = el('table'); (s.rows || []).forEach(function(r){ t.append(el('tr', {}, el('td', { text: r.k || '' }), el('td', { class: 'v', text: [r.e ? '' : r.v, r.p && !r.pe ? 'סיסמה: ' + r.p : ''].filter(Boolean).join(' · ') }))); }); p.append(t);
     });
     var docs = (d.docs || []).filter(function(x){ return /^https:\/\//.test(x.url || ''); });
     if (docs.length) { p.append(el('h2', { text: 'חשבוניות וקבלות' })); var t2 = el('table'); docs.forEach(function(x){ t2.append(el('tr', {}, el('td', { text: x.t + ' · ' + x.date }), el('td', { class: 'v', text: money(x.total) }))); }); p.append(t2); }
@@ -192,6 +192,41 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     box.append(desc, ph, go, msg); return box;
   }
   var d0 = {};
+  function unb64(b){ var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  var uFails = 0, uWait = 0;
+  async function decAll(d, pin){
+    var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+    var key = await crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(d.enc.salt), iterations: d.enc.it, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+    async function dec(x){ var p = x.split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p[0]) }, key, unb64(p[1]))); }
+    var out = [];
+    for (var i = 0; i < d.sections.length; i++) for (var j = 0; j < d.sections[i].rows.length; j++) { var r = d.sections[i].rows[j]; out.push([r, r.e ? await dec(r.v) : null, r.pe ? await dec(r.p) : null]); }
+    out.forEach(function(o){ if (o[1] != null) { o[0].v = o[1]; delete o[0].e; } if (o[2] != null) { o[0].p = o[2]; delete o[0].pe; } });
+  }
+  var uAuto = false;
+  function autoUnlock(d){
+    if (uAuto || !d.enc) return; uAuto = true;
+    var pin = ''; try { pin = localStorage.getItem('cip-pin-' + t) || ''; } catch (e) {}
+    if (!pin) return;
+    decAll(d, pin).then(function(){ render(d0); }, function(){ try { localStorage.removeItem('cip-pin-' + t); } catch (e) {} });
+  }
+  function unlockCard(d){
+    if (!d.enc) return null;
+    var locked = (d.sections || []).some(function(s){ return (s.rows || []).some(function(r){ return r.e || r.pe; }); });
+    if (!locked) return null;
+    var inp = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '9', placeholder: d.enc.kind === 'id' ? 'מספר תעודת זהות' : 'קוד גישה', style: 'direction:ltr;text-align:center;font-size:1.2rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box', 'aria-label': 'קוד גישה' });
+    var rem = el('input', { type: 'checkbox', id: 'remPin', checked: 'checked' });
+    var remL = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, rem, el('span', { text: 'זכור אותי במכשיר הזה' }));
+    var msg = el('div', { style: 'color:#b3261e;min-height:1.3em;margin-top:6px', text: '' });
+    var btn = el('button', { type: 'button', class: 'sm', style: 'margin-top:8px;width:100%;min-height:46px', text: 'פתח את הסיסמאות' });
+    function go(){
+      var now = Date.now(); if (now < uWait) { msg.textContent = 'נסה שוב בעוד ' + Math.ceil((uWait - now) / 1000) + ' שניות'; return; }
+      var pin = inp.value.replace(/\D/g, ''); if (d.enc.kind === 'id' && pin) pin = ('000000000' + pin).slice(-9); if (!pin) { msg.textContent = 'הקלד את הקוד שקיבלת מהעסק'; return; }
+      btn.disabled = true; btn.textContent = 'בודק…';
+      decAll(d, pin).then(function(){ if (rem.checked) { try { localStorage.setItem('cip-pin-' + t, pin); } catch (e) {} } render(d0); }, function(){ uFails++; if (uFails >= 5) { uWait = Date.now() + 30000; uFails = 0; } msg.textContent = 'הקוד שגוי'; btn.disabled = false; btn.textContent = 'פתח את הסיסמאות'; });
+    }
+    btn.addEventListener('click', go); inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+    return el('div', { class: 'card' }, el('h2', { text: 'פרטי גישה מוגנים' }), el('div', { style: 'margin-bottom:8px', text: d.enc.kind === 'id' ? 'הסיסמאות מוצפנות. הקלד את מספר תעודת הזהות שלך כדי לראות אותן.' : 'הסיסמאות מוצפנות. הקלד את קוד הגישה שקיבלת מהעסק בהודעה נפרדת.' }), inp, remL, btn, msg);
+  }
   function render(d){
     d0 = d;
     app.textContent = '';
@@ -200,15 +235,19 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
       el('h1', { text: 'שלום ' + (d.clientName || '') })));
     var fc = flowCard(d); if (fc) app.append(fc);
     var rc = reqsCard(d); if (rc) app.append(rc);
+    var uc = unlockCard(d); if (uc) app.append(uc);
+    autoUnlock(d);
     (d.sections || []).forEach(function(s){
       var c = el('div', { class: 'card' }, el('h2', { text: s.title || '' }));
       (s.rows || []).forEach(function(r){
         var v = el('div', { class: 'v' });
-        if (r.s) secret(r.v).forEach(function(x){ v.append(x); });
+        if (r.s && r.e) v.append(el('span', { text: '🔒 מוגן בקוד' }));
+        else if (r.s) secret(r.v).forEach(function(x){ v.append(x); });
         else {
           v.append(el('span', { text: r.v }));
           if (r.p) v.append(el('span', { style: 'flex-basis:100%;height:0' }));
-          if (r.p) secret(r.p).forEach(function(x){ v.append(x); });
+          if (r.p && r.pe) v.append(el('span', { text: '🔒 סיסמה מוגנת בקוד' }));
+          else if (r.p) secret(r.p).forEach(function(x){ v.append(x); });
         }
         c.append(el('div', { class: 'row' }, el('div', { class: 'k', text: r.k }), v));
       });
