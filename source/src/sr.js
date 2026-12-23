@@ -1,0 +1,142 @@
+  /* ---------- service requests from the client page: red bar + task ---------- */
+  var SR = { list: new Map(), started: false, loaded: false, t0: Date.now() };
+  function srSeen(){ try { return JSON.parse(localStorage.getItem('cip-srseen') || '[]'); } catch (e) { return []; } }
+  function srMark(id){ var a = srSeen(); if (a.indexOf(id) < 0) { a.push(id); try { localStorage.setItem('cip-srseen', JSON.stringify(a.slice(-300))); } catch (e) {} } }
+  function srClient(r){ var t = r.token, f = null; S.clients.forEach(function(c){ if (!f && c.cpToken && c.cpToken === t) f = c; }); return f; }
+  function srName(r){ var c = srClient(r); return c ? (c.name || 'לקוח') : (r.name || 'לקוח לא מזוהה'); }
+  function srStart(){
+    if (SR.started || !(window.FBX && FBX.reqs && FBX.user && FBX.user())) return;
+    SR.started = true;
+    FBX.reqs.onSnapshot(function(snap){
+      SR.list.clear(); SR.loaded = true;
+      snap.docs.forEach(function(d){ var o = d.data(); o.id = d.id; SR.list.set(d.id, o); });
+      srSync();
+    }, function(){ SR.started = false; });
+  }
+  function srOpen(){ return Array.from(SR.list.values()).filter(function(r){ return r.status === 'new'; }).sort(function(a, b){ return (a.at || 0) - (b.at || 0); }); }
+  function srBeep(){ try { var A = window.AudioContext || window.webkitAudioContext, a = new A(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.value = 0.15; o.start(); setTimeout(function(){ o.stop(); a.close(); }, 450); } catch (e) {} }
+  function srSync(){
+    srStart();
+    if (!SR.loaded) return;
+    var ready = S.clients.size > 0 || Date.now() - SR.t0 > 3000;
+    if (ready) {
+      var seen = srSeen(), fresh = 0;
+      srOpen().forEach(function(r){
+        if (seen.indexOf(r.id) >= 0) return;
+        srMark(r.id); fresh++;
+        var c = srClient(r), tid = 'sr-' + r.id;
+        if (!S.tasks.has(tid)) save('tasks', { id: tid, title: 'קריאת שירות: ' + String(r.desc || '').slice(0, 90), clientId: c ? c.id : '', clientName: c ? '' : (r.name || ''), due: toDay(new Date()), repeat: '', status: 'קריאת שרות', done: false, doneAt: null, createdAt: Date.now(), urgent: true });
+      });
+      if (fresh) { toast('קריאת שירות חדשה מ' + srName(srOpen()[srOpen().length - 1])); try { navigator.vibrate && navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {} srBeep(); }
+    } else setTimeout(srSync, 3200);
+    srBar();
+  }
+  function srDone(r){
+    FBX.reqs.update(r.id, { status: 'done', doneAt: Date.now() }).then(function(){ toast('הקריאה סומנה כטופלה'); }, function(){ toast('העדכון נכשל'); });
+    var t = S.tasks.get('sr-' + r.id); if (t && !t.done) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now() }));
+  }
+  function srBar(){
+    var bar = document.getElementById('srBar'), list = srOpen(), app = document.getElementById('app'), locked = !app || app.inert;
+    try { document.title = (list.length && !locked ? '(' + list.length + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, ''); if (navigator.setAppBadge) { list.length ? navigator.setAppBadge(list.length) : navigator.clearAppBadge(); } } catch (e) {}
+    if (!list.length || locked) { if (bar) bar.remove(); return; }
+    var r = list[0], c = srClient(r), ph = waPhone((c && c.phone) || r.phone || '');
+    var sig = list.map(function(x){ return x.id; }).join(','); if (bar && bar.dataset.sig === sig) return;
+    if (bar) bar.remove();
+    bar = h('div', { id: 'srBar', role: 'alert', 'data-sig': sig },
+      h('div', { class: 'srt', text: 'קריאת שירות חדשה' + (list.length > 1 ? ' · ' + list.length + ' ממתינות' : '') }),
+      h('div', { class: 'srw', text: srName(r) + (r.phone ? ' · ' + r.phone : '') + ' · ' + fmtDay(toDay(new Date(r.at || Date.now()))) }),
+      h('div', { class: 'srd', text: r.desc || '' }),
+      h('div', { class: 'sra' },
+        h('button', { type: 'button', text: 'פתח לקוח', on: { click: function(){ if (c) { setView('clients'); openClient(c.id); } else toast('הלקוח לא מזוהה, הקישור בוטל או שונה'); } } }),
+        h('button', { type: 'button', text: 'וואטסאפ ללקוח', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('שלום' + (c ? ' ' + c.name : '') + ', קיבלתי את הפנייה שלך ואחזור אליך בהקדם.\n' + (biz().name || 'C.I.P')), '_blank', 'noopener'); } } }),
+        h('button', { type: 'button', text: 'טופל', on: { click: function(){ srDone(r); } } })));
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  (function(){ var st = document.createElement('style'); st.textContent = '#srBar{position:sticky;top:0;z-index:70;background:#c4261d;color:#fff;padding:max(10px,env(safe-area-inset-top,0px)) 16px 12px;box-shadow:0 6px 18px rgba(0,0,0,.45);display:grid;gap:4px;animation:srp 1.6s ease-in-out infinite}@keyframes srp{50%{background:#e23a2f}}@media(prefers-reduced-motion:reduce){#srBar{animation:none}}#srBar .srt{font-weight:800;font-size:1.1rem}#srBar .srw{opacity:.95}#srBar .srd{font-size:1rem;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#srBar .sra{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}#srBar button{font:inherit;font-weight:700;min-height:44px;border-radius:99px;border:0;background:#fff;color:#a01810;cursor:pointer}'
+    + '#dFlow{margin:0 0 18px}.flg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}@media(max-width:520px){.flg{grid-template-columns:repeat(2,minmax(0,1fr))}}.fln{position:relative;border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;display:grid;gap:6px;justify-items:center;align-content:start;background:var(--surface)}.fln .n{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:1.5px solid var(--line);font-weight:700}.fln b{font-size:.95rem}.fln small{color:var(--muted)}.fln.dn{border-color:var(--ok)}.fln.dn .n{background:var(--ok);color:#06251a;border-color:var(--ok)}.fln.cur{border-color:var(--warn);box-shadow:0 0 0 2px var(--warn)}.fln.cur .n{background:var(--warn);color:#2b1b00;border-color:var(--warn)}.fln:not(:last-child)::after{content:"\\25C0";position:absolute;left:-11px;top:50%;transform:translateY(-50%);font-size:.65rem;color:var(--muted)}.fln:nth-child(4n)::after{display:none}@media(max-width:520px){.fln:nth-child(2n)::after{display:none}.fln:nth-child(4n)::after{display:none}}.fnext{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;flex-wrap:wrap}'; document.head.appendChild(st); })();
+  setInterval(function(){ try { srBar(); } catch (e) {} }, 4000);
+
+  /* ---------- workflow diagram of a client job ---------- */
+  function flStages(c){
+    var qs = Array.from(S.quotes.values()).filter(function(q){ return q.clientId === c.id; });
+    var idx = STATUSES.indexOf(c.status); if (idx < 0 && isDoneStatus(c.status)) idx = 6;
+    var docs = (c.docs || []).filter(function(d){ return ['305', '320'].indexOf(String(d.type)) >= 0 && d.mode !== 'demo'; });
+    var gear = Array.isArray(c.gear) ? c.gear : [], gdone = gear.filter(function(g){ return g.d; }).length;
+    var deal = Number(c.dealTotal) || 0, paid = (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0);
+    return [
+      { k: 'meet', t: 'פגישה וסקר', d: true },
+      { k: 'quote', t: 'הצעת מחיר', d: qs.length > 0 || idx >= 1 || deal > 0 },
+      { k: 'ok', t: 'אישור הלקוח', d: deal > 0 || idx >= 2 || qs.some(function(q){ return q.status === 'approved'; }) },
+      { k: 'gear', t: 'הכנת ציוד', d: gear.length > 0 && gdone === gear.length, p: gdone > 0 },
+      { k: 'inst', t: 'התקנה', d: idx >= 6, p: idx >= 3 },
+      { k: 'inv', t: 'חשבונית', d: docs.length > 0 },
+      { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 },
+      { k: 'hand', t: 'מסירת פרטים', d: !!c.cpToken }
+    ];
+  }
+  var FLACT = { quote: ['פתח הצעת מחיר', '#dQuote'], ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
+  function flRender(c){
+    var fe = document.getElementById('dFlow');
+    if (!fe) { fe = h('div', { id: 'dFlow' }); var m = $('#dMeta'); if (!m) return; m.after(fe); }
+    fe.textContent = '';
+    var st = flStages(c), cur = -1; st.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
+    var g = h('div', { class: 'flg', role: 'list', 'aria-label': 'תרשים שלבי עבודה' });
+    st.forEach(function(s, i){ g.append(h('div', { class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : ''), role: 'listitem' }, h('div', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: s.d ? 'הושלם' : i === cur ? (s.p ? 'בתהליך' : 'השלב הבא') : (s.p ? 'בתהליך' : 'ממתין') }))); });
+    fe.append(h('label', { text: 'תרשים שלבי העבודה' }), g);
+    if (cur >= 0) {
+      var a = FLACT[st[cur].k], row = h('div', { class: 'fnext' }, h('span', { text: 'השלב הבא: ' + st[cur].t }));
+      if (a) row.append(h('button', { class: 'btn sm primary', type: 'button', text: a[0], on: { click: function(){ var b = document.querySelector(a[1]); if (b) b.click(); } } }));
+      fe.append(row);
+    } else fe.append(h('div', { class: 'fnext' }, h('span', { text: 'כל השלבים הושלמו' })));
+  }
+
+  /* ---------- debt reminders: wording follows how late it is, and the send is logged ---------- */
+  function drLate(d){ if (!d.due) return 0; var t0 = new Date(); t0.setHours(0, 0, 0, 0); return Math.round((t0 - new Date(d.due + 'T00:00')) / 864e5); }
+  function drText(d){
+    var b = biz(), left = debtLeft(d), late = drLate(d), nm = b.name || 'C.I.P', what = d.note ? ' עבור ' + d.note : '';
+    if (late > 14) return 'שלום,\nהתשלום' + what + ' על סך ' + money(left) + ' עדיין פתוח, ועבר מועדו לפני ' + late + ' ימים. אשמח שנסגור את זה השבוע. אם יש בעיה, דבר איתי ונמצא פתרון.\nתודה, ' + nm;
+    if (late > 0) return 'שלום,\nתזכורת: התשלום' + what + ' על סך ' + money(left) + ' עבר את מועדו (' + fmtDay(d.due) + '). אשמח לסגור בקרוב.\nתודה, ' + nm;
+    return debtText(d);
+  }
+  function drSend(d, ph){
+    window.open('https://wa.me/' + waPhone(ph) + '?text=' + encodeURIComponent(drText(d)), '_blank', 'noopener');
+    save('debts', Object.assign({}, d, { lastRemind: new Date().toISOString(), remindCount: (Number(d.remindCount) || 0) + 1 }));
+  }
+  function drLabel(d){ return 'תזכורת בוואטסאפ' + (d.lastRemind ? ' · נשלחה ' + fmtDay(toDay(new Date(d.lastRemind))) : ''); }
+  function drHome(){
+    var box = $('#hmSum'); if (!box) return;
+    var old = document.getElementById('drTile'); if (old) old.remove();
+    var n = Array.from(S.debts.values()).filter(function(d){ return debtLeft(d) > 0 && drLate(d) > 0 && (!d.lastRemind || Date.now() - new Date(d.lastRemind) > 7 * 864e5); }).length;
+    if (!n) return;
+    box.append(h('div', { id: 'drTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ setView('debts'); } } }, h('div', { class: 'k', text: 'חובות לתזכורת' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'באיחור, בלי תזכורת בשבוע האחרון' })));
+  }
+
+  /* ---------- weekly backup to Google Drive ---------- */
+  function bkMeta(){ return S.settings.get('bkmeta') || { id: 'bkmeta' }; }
+  function bkDays(){ var m = bkMeta(); return m.at ? Math.floor((Date.now() - m.at) / 864e5) : null; }
+  function bkDue(){ var d = bkDays(); return d === null || d >= 7; }
+  async function bkRun(manual){
+    if (bkRun.busy) return; bkRun.busy = true;
+    try {
+      if (manual) toast('מגבה לדרייב…');
+      var api = window.GDRV.api, q = "name = 'CIP גיבויים' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+      var fj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + encodeURIComponent(q))).json(), fid = fj.files && fj.files[0] && fj.files[0].id;
+      if (!fid) fid = (await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: 'CIP גיבויים', contentMimeType: 'application/vnd.google-apps.folder' })).payload.id;
+      var n = new Date(), nm = 'cip-backup-' + toDay(n) + '-' + ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2) + '.json';
+      await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup()) });
+      var lj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&orderBy=createdTime desc&pageSize=100&q=' + encodeURIComponent("'" + fid + "' in parents and trashed = false"))).json();
+      var old = (lj.files || []).slice(8);
+      for (var i = 0; i < old.length; i++) { try { await window.CIP_MCP.callTool('Google Drive', 'trash_file', { fileId: old[i].id }); } catch (e) {} }
+      save('settings', { id: 'bkmeta', at: Date.now(), name: nm });
+      toast('הגיבוי נשמר בדרייב (' + nm + ')');
+    } catch (e) { toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'הגיבוי לדרייב נכשל'); }
+    finally { bkRun.busy = false; }
+  }
+  function bkHome(){
+    var box = $('#hmSum'); if (!box) return;
+    var old = document.getElementById('bkTile'); if (old) old.remove();
+    if (!bkDue()) return;
+    var d = bkDays();
+    box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי שבועי' }), h('div', { class: 'v', text: d === null ? 'טרם' : d + ' ימים' }), h('div', { class: 'sub', text: 'לחץ לגיבוי לדרייב' })));
+  }
+  setTimeout(function(){ try { if (S.settings.size && bkDue() && window.GDRV && window.GDRV.has()) bkRun(false); } catch (e) {} }, 6000);

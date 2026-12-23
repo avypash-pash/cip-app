@@ -39,6 +39,13 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .dl button{font:inherit;font-weight:700;cursor:pointer;min-height:48px;border-radius:14px;border:0;background:var(--navy);color:#fff}
 .dl button.o{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
 #prt{display:none}
+.rq textarea,.rq input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;color:var(--ink)}
+.rq textarea{min-height:96px;resize:vertical}
+.rq .sm2{font:inherit;font-weight:700;cursor:pointer;min-height:48px;width:100%;margin-top:12px;border-radius:14px;border:0;background:var(--red);color:#fff}
+.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+.fl div{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;color:var(--mut)}
+.fl div.d{border-color:#2f8f5b;color:#17603a;font-weight:600}
+.fl div.c{border-color:#c98a12;color:#7a4f00;font-weight:600}
 @media print{body{background:#fff}main,.dl,.small{display:none!important}#prt{display:block;padding:0 6mm;color:#000}#prt h1{font-size:20px;margin:0 0 4px}#prt h2{font-size:15px;margin:14px 0 4px;border-bottom:1px solid #999}#prt table{width:100%;border-collapse:collapse;font-size:12px}#prt td{padding:3px 4px;border-bottom:1px solid #ddd;vertical-align:top}#prt td.v{direction:ltr;text-align:left;unicode-bidi:isolate}}
 .small{color:var(--mut);font-size:.85rem;text-align:center;margin-top:18px}
 </style>
@@ -120,11 +127,36 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var docs = (d.docs || []).filter(function(x){ return /^https:\/\//.test(x.url || ''); });
     if (docs.length) { p.append(el('h2', { text: 'חשבוניות וקבלות' })); var t2 = el('table'); docs.forEach(function(x){ t2.append(el('tr', {}, el('td', { text: x.t + ' · ' + x.date }), el('td', { class: 'v', text: money(x.total) }))); }); p.append(t2); }
   }
+
+  function flowCard(d){
+    if (!d.flow || !d.flow.length) return null;
+    var cur = -1; d.flow.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
+    return el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }), el('div', { class: 'fl' }, d.flow.map(function(s, i){ return el('div', { class: s.d ? 'd' : i === cur ? 'c' : '' }, el('span', { text: s.d ? '✓' : String(i + 1) }), el('span', { text: s.t })); })));
+  }
+  function reqCard(){
+    var key = 'cip-rq-' + t, box = el('div', { class: 'card rq' }, el('h2', { text: 'דיווח על תקלה או בקשת שירות' }));
+    var desc = el('textarea', { maxlength: '500', placeholder: 'מה קרה? למשל: מצלמה בחצר לא מציגה תמונה', 'aria-label': 'תיאור התקלה' }), ph = el('input', { type: 'tel', inputmode: 'tel', placeholder: 'טלפון לחזרה (לא חובה)', 'aria-label': 'טלפון' }), msg = el('div', { class: 'empty', text: '' });
+    var go = el('button', { type: 'button', class: 'sm2', text: 'שלח לטכנאי' });
+    go.addEventListener('click', function(){
+      var v = desc.value.trim(); if (v.length < 3) { msg.textContent = 'כתוב בכמה מילים מה קרה.'; return; }
+      var last = 0; try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
+      if (Date.now() - last < 60000) { msg.textContent = 'הפנייה נשלחה הרגע. אפשר לשלוח עוד אחת בעוד דקה.'; return; }
+      go.disabled = true; msg.textContent = 'שולח…';
+      window.QPUBX.req({ token: t, desc: v.slice(0, 500), phone: ph.value.trim().slice(0, 30), name: String(d0.clientName || '').slice(0, 80), at: Date.now(), status: 'new' }).then(function(){
+        try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+        box.textContent = ''; box.append(el('h2', { text: 'הפנייה נשלחה' }), el('div', { class: 'empty', text: 'קיבלנו את הדיווח ונחזור אליך בהקדם.' }));
+      }, function(){ go.disabled = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או התקשר ישירות.'; });
+    });
+    box.append(desc, ph, go, msg); return box;
+  }
+  var d0 = {};
   function render(d){
+    d0 = d;
     app.textContent = '';
     app.append(el('div', { class: 'card' },
       el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
       el('h1', { text: 'שלום ' + (d.clientName || '') })));
+    var fc = flowCard(d); if (fc) app.append(fc);
     (d.sections || []).forEach(function(s){
       var c = el('div', { class: 'card' }, el('h2', { text: s.title || '' }));
       (s.rows || []).forEach(function(r){
@@ -147,6 +179,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     });
     app.append(dc);
     printView(d);
+    app.append(reqCard());
     app.append(el('div', { class: 'card' }, el('h2', { text: 'הורדת הנתונים' }), el('div', { class: 'empty', text: 'הקבצים כוללים את הסיסמאות. שמור אותם במקום בטוח.' }), el('div', { class: 'dl' }, el('button', { type: 'button', text: 'הורד PDF', on: { click: function(){ window.print(); } } }), el('button', { type: 'button', class: 'o', text: 'הורד Excel', on: { click: function(){ save(xlsx(d), 'פרטי-מערכות-' + (d.clientName || 'לקוח').replace(/[^0-9A-Za-z\u0590-\u05ff ]/g, '') + '.xlsx'); } } }))));
     app.append(el('div', { class: 'small', text: 'הדף הזה אישי. אל תשתף את הקישור עם אחרים.' }));
   }

@@ -229,7 +229,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
 assert main.count(_eb)==1
@@ -242,6 +242,8 @@ def mrep(old,new):
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הצעה ב־EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ ezQuote(q); } } }),")
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")
+mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
+mrep("(!paid && ph) ? h('a', { class: 'btn sm', href: 'https://wa.me/' + waPhone(ph) + '?text=' + encodeURIComponent(debtText(d)), target: '_blank', rel: 'noopener', text: 'תזכורת בוואטסאפ' }) : null,","(!paid && ph) ? h('button', { class: 'btn sm', type: 'button', text: drLabel(d), on: { click: function(){ drSend(d, ph); } } }) : null,")
 mrep("    rows.forEach(function(r, i){ $('.lg-n', r).placeholder = 'מיקום מצלמה ' + (i + 1); });","    rows.forEach(function(r, i){ $('.lg-n', r).placeholder = 'מיקום מצלמה ' + (i + 1); });\n    if (box._auto) box._auto(false);")
 mrep("  $('#eCams').addEventListener('input', syncCamRows);","  $('#eCams').addEventListener('input', syncCamRows);\n  try { $('#eLogins').previousElementSibling.before(camAuto($('#eLogins'), $('#eCamPass'))); } catch (e) {}")
 mrep("    card._lbox = lbox;","    card._lbox = lbox;\n    try { $('.lhead', card).before(camAuto(lbox, $('.x-camPass', card))); } catch (e) {}")
@@ -270,7 +272,7 @@ mrep("class: 'q-qty ltr', type: 'number', min: '0', step: 'any', 'aria-label': '
 mrep("var IDLE_MS = 300000;","var IDLE_MS = 60000;")
 mrep("      var cs = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.cost == null ? '' : p.cost, placeholder: 'עלות', 'aria-label': 'מחיר עלות' });","      var cs = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.cost == null ? '' : p.cost, placeholder: 'עלות', 'aria-label': 'מחיר עלות' });\n      if (p.needsPrice) { pr.style.borderColor = '#d9534f'; pr.placeholder = 'צריך מחיר'; }\n      if (p.costLast) { cs.title = 'עודכנה מחשבונית ספק ' + (p.costLast.supplier || '') + ': ' + (p.costLast.from == null ? '' : p.costLast.from + ' ← ') + p.costLast.to; }")
 mrep("        var np = Object.assign({}, p, { name: name, price: price });","        var np = Object.assign({}, p, { name: name, price: price }); if (price > 0) delete np.needsPrice;")
-mrep("    var st = $('#hmStat'); st.textContent = '';","    try { acHomeInv(); } catch (e) {}\n    try { impHomeTile(); } catch (e) {}\n    try { qdHomeTile(); } catch (e) {}\n    try { wkHome(); } catch (e) {}\n    try { wkHomeTile(); } catch (e) {}\n    try { uiSparks(); } catch (e) {}\n    try { uiHome(); } catch (e) {}\n    var st = $('#hmStat'); st.textContent = '';")
+mrep("    var st = $('#hmStat'); st.textContent = '';","    try { acHomeInv(); } catch (e) {}\n    try { impHomeTile(); } catch (e) {}\n    try { qdHomeTile(); } catch (e) {}\n    try { drHome(); } catch (e) {}\n    try { bkHome(); } catch (e) {}\n    try { wkHome(); } catch (e) {}\n    try { wkHomeTile(); } catch (e) {}\n    try { uiSparks(); } catch (e) {}\n    try { uiHome(); } catch (e) {}\n    var st = $('#hmStat'); st.textContent = '';")
 mrep("$('#dInv').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) openInvoice(c); });","$('#dInv').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) acOpenDoc('305', c); });")
 mrep("$('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) openQuote(c); });","$('#dQuote').textContent = 'הנהלת חשבונות'; $('#dInv').style.display = 'none'; $('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) acOpenHub(c); });")
 mrep("go('quote', function(){ $('#qNew').click(); focusIn('#qName'); })","go('quote', function(){ acSet('quote'); $('#qNew').click(); focusIn('#qName'); })")
@@ -281,7 +283,7 @@ mrep("  function loadQuote(q){","  function loadQuote(q){\n    try { if (UI.view
 mrep("if (sv && sv !== 'home' && sessFresh() && ['tasks'", "if (sv && sv !== 'home' && false && ['tasks'")
 mrep("  function titheOwed(){ var t = Array.from(S.projects.values()).reduce(function(s, p){ return s + Math.max(0, projProfit(p)); }, 0); return t * TITHE_RATE; }","  function titheOwed(){ var t = Array.from(S.projects.values()).reduce(function(s, p){ return s + Math.max(0, projProfit(p)); }, 0); return Math.max(0, t - wkCostAll()) * TITHE_RATE; }")
 mrep("    var nb = $('#dNotes'); nb.textContent = '';","    try { ezDocsList(c, dq, cq); } catch (e) {}\n    var nb = $('#dNotes'); nb.textContent = '';")
-mrep("    auMirror(); auDecide();","    auMirror(); auDecide();\n    try { cpSync(); } catch (e) {}")
+mrep("    auMirror(); auDecide();","    auMirror(); auDecide();\n    try { cpSync(); } catch (e) {}\n    try { srSync(); } catch (e) {}")
 mrep("h('div', { class: 'k', text: 'סה״כ עסקה' })","h('div', { class: 'k', text: 'סה״כ עסקה (כולל מע״מ)' })")
 mrep("  function quoteItems(q){ return (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; }); }","  function quoteItems(q){\n    var its = (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; });\n    ['תעלות', 'כבלים', 'צינורות'].forEach(function(w){ if (!its.some(function(i){ return i.t.indexOf(w) >= 0 || (w === 'כבלים' && i.t.indexOf('כבל') >= 0) || (w === 'צינורות' && i.t.indexOf('צינור') >= 0) || (w === 'תעלות' && i.t.indexOf('תעלה') >= 0); })) its.push({ t: w, d: false }); });\n    return its;\n  }")
 mrep("function(){ setView('quote'); }]","function(){ setView('quote', false, function(){ acSet('quote'); loadQuote(x); }); }]")
@@ -322,6 +324,6 @@ open('/home/claude/sa/dist/q.html','w',encoding='utf-8').write(_q)
 
 _c=open('/home/claude/sa/src/c.html',encoding='utf-8').read()
 if len(sys.argv)>=2:
-    _qp+=";window.QPUBX.getc=function(t){var p=JSON.parse(localStorage.getItem('fake-pubc')||'{}');return Promise.resolve(p[t]||null)};"
+    _qp+=";window.QPUBX.getc=function(t){var p=JSON.parse(localStorage.getItem('fake-pubc')||'{}');return Promise.resolve(p[t]||null)};window.QPUBX.req=function(o){var m=JSON.parse(localStorage.getItem('fake-reqs')||'{}');m['r'+Date.now()]=o;localStorage.setItem('fake-reqs',JSON.stringify(m));return Promise.resolve()};"
 _c=_c.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp)
 open('/home/claude/sa/dist/c.html','w',encoding='utf-8').write(_c)

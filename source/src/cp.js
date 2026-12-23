@@ -32,7 +32,7 @@
       .sort(function(a, b){ return (b.at || 0) - (a.at || 0); })
       .map(function(d){ return { t: cpStr((d.typeName || 'מסמך') + (d.number ? ' ' + d.number : '')), date: new Date(d.at || 0).toLocaleDateString('he-IL'), total: Number(d.total) || 0, url: d.url }; });
     var b = biz();
-    return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs };
+    return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs, flow: flStages(c).filter(function(x){ return x.k !== 'pay' && x.k !== 'meet'; }).map(function(x){ return { t: x.t, d: !!x.d }; }) };
   }
   function cpSigOf(d){ return JSON.stringify(d); }
   function cpSigGet(){ try { return JSON.parse(localStorage.getItem('cip-cpsig') || '{}'); } catch (e) { return {}; } }

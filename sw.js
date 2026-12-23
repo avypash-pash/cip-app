@@ -6,7 +6,7 @@ self.addEventListener('push',function(e){
   try { var j = e.data ? e.data.json() : {}; d = j.data || j.notification || j || {}; } catch (x) { try { d = { body: e.data.text() }; } catch (y) {} }
   e.waitUntil(self.registration.showNotification(d.title || 'C.I.P', {
     body: d.body || '', icon: 'logo-192.png', badge: 'logo-64.png', lang: 'he', dir: 'rtl',
-    tag: d.tag || 'cip', renotify: true, data: { url: d.url || './' }
+    tag: d.tag || 'cip', renotify: true, requireInteraction: d.tag === 'cip-service', vibrate: d.tag === 'cip-service' ? [300, 150, 300, 150, 300] : undefined, data: { url: d.url || './' }
   }));
 });
 self.addEventListener('notificationclick',function(e){

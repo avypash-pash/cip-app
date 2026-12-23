@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, deleteDoc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer } from 'firebase/firestore';
 
 var CFG = window.CIP_FIREBASE;
 var app = initializeApp(CFG);
@@ -53,6 +53,11 @@ window.FBX = {
     set: function(t, o, merge){ return setDoc(pubcRef(t), Object.assign({ owner: cur.uid }, o), merge ? { merge: true } : undefined); },
     get: function(t){ return getDocFromServer(pubcRef(t)); },
     del: function(t){ return deleteDoc(pubcRef(t)); }
+  },
+  reqs: {
+    onSnapshot: function(ok, err){ return onSnapshot(collection(fs, 'clientReqs'), ok, err); },
+    update: function(id, o){ return updateDoc(doc(fs, 'clientReqs/' + id), o); },
+    del: function(id){ return deleteDoc(doc(fs, 'clientReqs/' + id)); }
   },
   ready: function(){ return first; },
   user: function(){ return cur; },

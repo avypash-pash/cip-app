@@ -31,5 +31,19 @@ service cloud.firestore {
       allow create, update, delete: if request.auth != null
         && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2';
     }
+
+    // קריאות שירות מדף הלקוח: כל מי שיש לו קישור תקף יכול ליצור קריאה. קריאה, עדכון ומחיקה רק לבעלים.
+    match /clientReqs/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['token', 'desc', 'name', 'phone', 'at', 'status'])
+        && request.resource.data.token is string && request.resource.data.token.size() == 32
+        && exists(/databases/$(database)/documents/publicClients/$(request.resource.data.token))
+        && request.resource.data.desc is string && request.resource.data.desc.size() >= 3 && request.resource.data.desc.size() <= 600
+        && request.resource.data.status == 'new'
+        && request.resource.data.at is number
+        && (!('name' in request.resource.data) || request.resource.data.name.size() <= 80)
+        && (!('phone' in request.resource.data) || request.resource.data.phone.size() <= 30);
+      allow read, update, delete: if request.auth != null
+        && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2';
+    }
   }
 }
