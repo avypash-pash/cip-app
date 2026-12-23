@@ -2923,8 +2923,11 @@ firebase/app/dist/esm/index.esm.js:
   function stCls(s){ var k = STATUSES.indexOf(s), i = (s === 'קריאת שרות' || s === 'קריאת שירות נפתחה') ? 0 : s === 'קריאת שירות נסגרה' ? 6 : k >= 0 ? k + 1 : isDoneStatus(s) ? 6 : -1; return i >= 0 ? ' sc' + i : ''; }
   function withLegacy(sel, cur){ if (cur && !Array.prototype.some.call(sel.options, function(o){ return o.value === cur; })) sel.append(h('option', { value: cur, text: cur })); }
   function stToClient(t, st){
-    if (!st || isDoneStatus(st) || isSvc(st) || !t || !t.clientId) return;
-    var c = S.clients.get(t.clientId); if (c && c.status !== st) save('clients', Object.assign({}, c, { status: st }));
+    if (!st || isDoneStatus(st) || isSvc(st) || !t) return;
+    var c = t.clientId ? S.clients.get(t.clientId) : ((t.clientName ? clientNamed(t.clientName) : null) || clientNamed(String(t.title || '').trim()));
+    if (!c) { toast('המשימה לא מקושרת ללקוח, לכן הסטטוס לא עודכן בכרטיס הלקוח'); return; }
+    if (c.status !== st) save('clients', Object.assign({}, c, { status: st }));
+    if (!t.clientId) { var t2 = S.tasks.get(t.id) || t; save('tasks', Object.assign({}, t2, { clientId: c.id, status: st })); }
   }
   function stToTasks(c, st){
     if (!st || isDoneStatus(st) || isSvc(st) || !c) return;
@@ -7313,6 +7316,78 @@ firebase/app/dist/esm/index.esm.js:
     }, { passive: true });
     window.cipSwipe = function(dx){ var i = ORDER.indexOf(UI.view); var ni = dx > 0 ? i + 1 : i - 1; if (i >= 0 && ni >= 0 && ni < ORDER.length) setView(ORDER[ni], false, function(){ window.scrollTo(0, 0); }); };
   })();
+
+  /* ---------- בוחר עם חיפוש (לקוח / מוצר) אחיד בכל המערכת ---------- */
+  (function(){
+    var IDS = /^(tClient|qClient|qProd|hbCl|dbClient|pjClient|xCopySel)$/, AL = /^לקוח$|מוצר|מהקטלוג|מהצעת מחיר|ייבוא|פריטים מתוך/, FIRST = /^(ללא לקוח|לקוח חדש|אדם אחר)/, SKIP = /סטטוס|שלב|תקופה|אמצעי|סוג|חזרה|אחריות|עיגול|סינון|הודעה/;
+    function norm(x){ return String(x || '').toLowerCase().replace(/[\u0591-\u05c7"'׳״.\-_,()]/g, '').replace(/\s+/g, ' ').trim(); }
+    function wanted(sel){
+      if (sel.multiple || sel.size > 1 || sel.hasAttribute('data-nocb')) return false;
+      var al = sel.getAttribute('aria-label') || '', f = sel.options[0] ? sel.options[0].text : '';
+      if (IDS.test(sel.id || '')) return true;
+      if (SKIP.test(al) || /Stat|Stage|Filter/.test(sel.id || '')) return false;
+      if (AL.test(al) || FIRST.test(f.trim())) return true;
+      return sel.options.length > 14;
+    }
+    function selText(sel){ var o = sel.options[sel.selectedIndex]; return o && sel.value !== '' ? o.text : ''; }
+    function ph(sel){ var o = sel.options[0]; return o && o.value === '' ? o.text : 'בחירה…'; }
+    function openSheet(sel, btn){
+      var old = document.getElementById('cbOv'); if (old) old.remove();
+      var ov = h('div', { id: 'cbOv', role: 'dialog', 'aria-label': 'בחירה' }), box = h('div', { class: 'cbBox' });
+      var inp = h('input', { type: 'search', class: 'cbQ', placeholder: 'הקלד שם לחיפוש…', autocomplete: 'off', 'aria-label': 'חיפוש' });
+      var list = h('div', { class: 'cbList', role: 'listbox' });
+      ov.append(box); box.append(inp, list); document.body.append(ov);
+      function close(){ ov.remove(); try { btn.focus(); } catch (e) {} }
+      function pick(v){ sel.value = v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); sync(sel, btn); close(); }
+      var opts = Array.from(sel.options).filter(function(o){ return !o.hidden; }).map(function(o){ return { v: o.value, t: o.text, n: norm(o.text), dis: o.disabled }; });
+      var first = null;
+      function render(){
+        var q = norm(inp.value), res;
+        if (!q) res = opts.slice(); else {
+          var a = [], b = [], c = [];
+          opts.forEach(function(o){ if (o.v === '') return; if (o.n.indexOf(q) === 0) a.push(o); else if (o.n.split(' ').some(function(w){ return w.indexOf(q) === 0; })) b.push(o); else if (o.n.indexOf(q) >= 0) c.push(o); });
+          res = a.concat(b, c);
+        }
+        list.textContent = ''; first = null;
+        var shown = res.slice(0, 200);
+        shown.forEach(function(o){
+          var cur = o.v === sel.value;
+          var b2 = h('button', { type: 'button', role: 'option', class: 'cbIt' + (cur ? ' cur' : '') + (o.v === '' ? ' none' : ''), text: o.t, on: { click: function(){ pick(o.v); } } });
+          if (o.dis) b2.disabled = true; else if (!first) first = o;
+          list.append(b2);
+        });
+        if (!shown.length) list.append(h('div', { class: 'cbNo', text: 'לא נמצאו תוצאות' }));
+        if (res.length > shown.length) list.append(h('div', { class: 'cbNo', text: 'עוד ' + (res.length - shown.length) + ' תוצאות. המשך להקליד כדי לצמצם.' }));
+      }
+      inp.addEventListener('input', render);
+      inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); var q = norm(inp.value); var m = list.querySelector('.cbIt:not(.none):not(:disabled)'); if (q && m) m.click(); else if (!q && first) { /* בלי חיפוש: אל תבחר אוטומטית */ } } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+      ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
+      render(); setTimeout(function(){ try { inp.focus(); } catch (e) {} }, 30);
+    }
+    function sync(sel, btn){
+      var t = selText(sel); btn.textContent = t || ph(sel); btn.classList.toggle('empty', !t); btn.disabled = !!sel.disabled;
+      btn.title = sel.getAttribute('aria-label') || '';
+    }
+    function wrap(sel){
+      if (sel.getAttribute('data-cb')) return;
+      sel.setAttribute('data-cb', '1');
+      var btn = h('button', { type: 'button', class: 'cbBtn', 'aria-haspopup': 'dialog' });
+      if (sel.style && sel.style.flex) btn.style.flex = sel.style.flex;
+      btn.addEventListener('click', function(e){ e.preventDefault(); if (!sel.disabled) openSheet(sel, btn); });
+      sel.insertAdjacentElement('afterend', btn); sync(sel, btn);
+      sel.addEventListener('change', function(){ sync(sel, btn); });
+      if (sel.id) { Array.prototype.forEach.call(document.querySelectorAll('label[for="' + sel.id + '"]'), function(l){ l.addEventListener('click', function(e){ e.preventDefault(); btn.click(); }); }); }
+      btn._sel = sel;
+    }
+    function scan(){ Array.prototype.forEach.call(document.querySelectorAll('select:not([data-cb])'), function(s){ try { if (wanted(s)) wrap(s); } catch (e) {} }); }
+    var pend = false;
+    new MutationObserver(function(){ if (pend) return; pend = true; requestAnimationFrame(function(){ pend = false; scan(); }); }).observe(document.body, { childList: true, subtree: true });
+    setInterval(function(){ Array.prototype.forEach.call(document.querySelectorAll('.cbBtn'), function(b){ if (b._sel && !b._sel.isConnected) { b.remove(); return; } if (b._sel) sync(b._sel, b); }); }, 500);
+    var st = document.createElement('style');
+    st.textContent = 'select[data-cb]{display:none!important}.cbBtn{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;border:1px solid var(--line,#c4cfd9);border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:start;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbBtn.empty{color:#6b7c8c}.cbBtn:disabled{opacity:.55}.qpick .cbBtn{flex:1;min-width:0}#cbOv{position:fixed;inset:0;z-index:140;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px 12px 0}#cbOv .cbBox{background:#fff;color:#0f2740;width:min(560px,100%);max-height:calc(100% - 24px);display:flex;flex-direction:column;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.35);overflow:hidden}.cbQ{margin:12px;padding:12px 14px;font:inherit;font-size:1.05rem;border:1px solid #c4cfd9;border-radius:12px;min-height:48px}.cbList{overflow:auto;padding:0 12px 12px;display:grid;gap:6px}.cbIt{display:block;width:100%;min-height:48px;padding:10px 14px;border:1px solid #e1e8ee;border-radius:12px;background:#f6f9fb;font:inherit;text-align:start;color:inherit;cursor:pointer}.cbIt.cur{border-color:#0d3b5e;background:#e4eef6;font-weight:700}.cbIt.none{color:#6b7c8c}.cbIt:disabled{opacity:.45}.cbNo{padding:12px;color:#6b7c8c;text-align:center}';
+    document.head.appendChild(st);
+    scan();
+  })();
   var LUCIDE = {"refresh": "<path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" /> <path d=\"M21 3v5h-5\" /> <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" /> <path d=\"M8 16H3v5\" />", "trash": "<path d=\"M10 11v6\" /> <path d=\"M14 11v6\" /> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /> <path d=\"M3 6h18\" /> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "edit": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\" /> <path d=\"m15 5 4 4\" />", "search": "<path d=\"m21 21-4.34-4.34\" /> <circle cx=\"11\" cy=\"11\" r=\"8\" />", "plus": "<path d=\"M5 12h14\" /> <path d=\"M12 5v14\" />", "back": "<path d=\"M5 12h14\" /> <path d=\"m12 5 7 7-7 7\" />", "x": "<path d=\"M18 6 6 18\" /> <path d=\"m6 6 12 12\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "save": "<path d=\"M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z\" /> <path d=\"M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7\" /> <path d=\"M7 3v4a1 1 0 0 0 1 1h7\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M12 6v6l4 2\" />", "finger": "<path d=\"M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4\" /> <path d=\"M14 13.12c0 2.38 0 6.38-1 8.88\" /> <path d=\"M17.29 21.02c.12-.6.43-2.3.5-3.02\" /> <path d=\"M2 12a10 10 0 0 1 18-6\" /> <path d=\"M2 16h.01\" /> <path d=\"M21.8 16c.2-2 .131-5.354 0-6\" /> <path d=\"M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2\" /> <path d=\"M8.65 22c.21-.66.45-1.32.57-2\" /> <path d=\"M9 6.8a6 6 0 0 1 9 5.2v2\" />", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\" /> <circle cx=\"12\" cy=\"7\" r=\"4\" />", "userplus": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" /> <line x1=\"19\" x2=\"19\" y1=\"8\" y2=\"14\" /> <line x1=\"22\" x2=\"16\" y1=\"11\" y2=\"11\" />", "building": "<path d=\"M10 12h4\" /> <path d=\"M10 8h4\" /> <path d=\"M14 21v-3a2 2 0 0 0-4 0v3\" /> <path d=\"M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2\" /> <path d=\"M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16\" />", "folder": "<path d=\"M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z\" />", "heart": "<path d=\"M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5\" />", "box": "<path d=\"M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z\" /> <path d=\"M12 22V12\" /> <polyline points=\"3.29 7 12 12 20.71 7\" /> <path d=\"m7.5 4.27 9 5.15\" />", "upload": "<path d=\"M12 3v12\" /> <path d=\"m17 8-5-5-5 5\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "download": "<path d=\"M12 15V3\" /> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /> <path d=\"m7 10 5 5 5-5\" />", "home": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" /> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />", "tasks": "<path d=\"M21 10.656V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h12.344\" /> <path d=\"m9 11 3 3L22 4\" />", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\" /> <path d=\"M16 3.128a4 4 0 0 1 0 7.744\" /> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\" /> <circle cx=\"9\" cy=\"7\" r=\"4\" />", "doc": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M10 9H8\" /> <path d=\"M16 13H8\" /> <path d=\"M16 17H8\" />", "coin": "<circle cx=\"12\" cy=\"12\" r=\"10\" /> <path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\" /> <path d=\"M12 18V6\" />", "menu": "<path d=\"M4 5h16\" /> <path d=\"M4 12h16\" /> <path d=\"M4 19h16\" />", "phone": "<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\" />", "bell": "<path d=\"M10.268 21a2 2 0 0 0 3.464 0\" /> <path d=\"M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "copy": "<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\" /> <path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\" />", "pin": "<path d=\"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0\" /> <circle cx=\"12\" cy=\"10\" r=\"3\" />", "camera": "<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\" /> <circle cx=\"12\" cy=\"13\" r=\"3\" />", "list": "<path d=\"M13 5h8\" /> <path d=\"M13 12h8\" /> <path d=\"M13 19h8\" /> <path d=\"m3 17 2 2 4-4\" /> <path d=\"m3 7 2 2 4-4\" />", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\" /> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\" />", "mic": "<path d=\"M12 19v3\" /> <path d=\"M19 10v2a7 7 0 0 1-14 0v-2\" /> <rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\" />", "mail": "<path d=\"m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7\" /> <rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\" />", "xls": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /> <path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /> <path d=\"M8 13h2\" /> <path d=\"M14 13h2\" /> <path d=\"M8 17h2\" /> <path d=\"M14 17h2\" />", "open": "<path d=\"M15 3h6v6\" /> <path d=\"M10 14 21 3\" /> <path d=\"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6\" />", "cloud": "<path d=\"M12 13v8\" /> <path d=\"M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742\" /> <path d=\"m9 16 3-3 3 3\" />", "restore": "<path d=\"M12 21v-8\" /> <path d=\"M5 16.748A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742\" /> <path d=\"m9 18 3 3 3-3\" />", "gear": "<path d=\"M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915\" /> <circle cx=\"12\" cy=\"12\" r=\"3\" />", "moon": "<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\" />", "spark": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\" /> <path d=\"M20 2v4\" /> <path d=\"M22 4h-4\" /> <circle cx=\"4\" cy=\"20\" r=\"2\" />"};
   function openInvoice(c){
     if ($('#invAsk')) return;
@@ -8836,4 +8911,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261223-2216";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261223-2228";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
