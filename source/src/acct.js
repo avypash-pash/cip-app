@@ -108,8 +108,8 @@
     acRender();
   }
   function acEnvChip(){
-    var s = ezGet(), cr = s[s.mode];
-    return h('span', { class: 'ac-env' + (s.mode === 'real' && cr.key ? ' real' : ''), text: cr.key ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
+    var s = ezGet(), cr = s[s.mode], S0 = window.CIP_SRV && CIP_SRV.st, on = !!(S0 && (s.mode === 'real' ? S0.ezReal : S0.ezDemo)) || !!cr.key;
+    return h('span', { class: 'ac-env' + (s.mode === 'real' && on ? ' real' : ''), text: on ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
   }
   function acDocs(){
     var L = [];

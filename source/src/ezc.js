@@ -23,6 +23,7 @@
         var z = ezGet(), ch = false;
         if (SRV.st.ezReal && (z.real.key || z.real.email)) { z.real = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount האמיתי'); }
         if (SRV.st.ezDemo && (z.demo.key || z.demo.email)) { z.demo = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount לבדיקה'); }
+        if (SRV.st.ezReal && !SRV.st.ezDemo && z.mode === 'demo' && !z.demo.key) { z.mode = 'real'; ch = true; }
         if (ch) ezSet(z);
         if (wiped.length) toast('המפתחות עברו לשרת המאובטח ונמחקו מהמכשיר: ' + wiped.join(', '));
         else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗'));
@@ -154,7 +155,8 @@
 
   function ezStart(c, data, quoteId, pre){
     var s = ezGet();
-    if (!s[s.mode].key || !s[s.mode].email) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
+    var onSrvNow = !!(SRV.st && (s.mode === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
+    if (!onSrvNow && (!s[s.mode].key || !s[s.mode].email)) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
     if ($('#ezAsk')) return;
     var t = data.t, rows = t.rows, b = biz();
     if (!rows.length || !(t.sub > 0)) { toast('אין פריטים עם מחיר'); return; }
@@ -196,7 +198,7 @@
       var demoBtn = null;
       if (demoBtn) demoBtn.addEventListener('click', async function(){
         if (demoBtn.disabled) return;
-        if (!ezGet().demo.key) { toast('להוספת מפתח בדיקה: הגדרות ← חיבור EasyCount'); return; }
+        if (!ezGet().demo.key && !(SRV.st && SRV.st.ezDemo)) { toast('להוספת מפתח בדיקה: הגדרות ← חיבור EasyCount'); return; }
         demoBtn.disabled = true; var l0 = demoBtn.textContent; demoBtn.textContent = 'מפיק מסמך ניסיון…'; out.hidden = true;
         try {
           var r = await ezCall('demo', ty, payV, data, false);

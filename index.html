@@ -5333,6 +5333,7 @@ firebase/app/dist/esm/index.esm.js:
         var z = ezGet(), ch = false;
         if (SRV.st.ezReal && (z.real.key || z.real.email)) { z.real = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount האמיתי'); }
         if (SRV.st.ezDemo && (z.demo.key || z.demo.email)) { z.demo = { key: '', email: '' }; ch = true; wiped.push('מפתח EasyCount לבדיקה'); }
+        if (SRV.st.ezReal && !SRV.st.ezDemo && z.mode === 'demo' && !z.demo.key) { z.mode = 'real'; ch = true; }
         if (ch) ezSet(z);
         if (wiped.length) toast('המפתחות עברו לשרת המאובטח ונמחקו מהמכשיר: ' + wiped.join(', '));
         else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗'));
@@ -5464,7 +5465,8 @@ firebase/app/dist/esm/index.esm.js:
 
   function ezStart(c, data, quoteId, pre){
     var s = ezGet();
-    if (!s[s.mode].key || !s[s.mode].email) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
+    var onSrvNow = !!(SRV.st && (s.mode === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
+    if (!onSrvNow && (!s[s.mode].key || !s[s.mode].email)) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
     if ($('#ezAsk')) return;
     var t = data.t, rows = t.rows, b = biz();
     if (!rows.length || !(t.sub > 0)) { toast('אין פריטים עם מחיר'); return; }
@@ -5506,7 +5508,7 @@ firebase/app/dist/esm/index.esm.js:
       var demoBtn = null;
       if (demoBtn) demoBtn.addEventListener('click', async function(){
         if (demoBtn.disabled) return;
-        if (!ezGet().demo.key) { toast('להוספת מפתח בדיקה: הגדרות ← חיבור EasyCount'); return; }
+        if (!ezGet().demo.key && !(SRV.st && SRV.st.ezDemo)) { toast('להוספת מפתח בדיקה: הגדרות ← חיבור EasyCount'); return; }
         demoBtn.disabled = true; var l0 = demoBtn.textContent; demoBtn.textContent = 'מפיק מסמך ניסיון…'; out.hidden = true;
         try {
           var r = await ezCall('demo', ty, payV, data, false);
@@ -5824,8 +5826,8 @@ firebase/app/dist/esm/index.esm.js:
     acRender();
   }
   function acEnvChip(){
-    var s = ezGet(), cr = s[s.mode];
-    return h('span', { class: 'ac-env' + (s.mode === 'real' && cr.key ? ' real' : ''), text: cr.key ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
+    var s = ezGet(), cr = s[s.mode], S0 = window.CIP_SRV && CIP_SRV.st, on = !!(S0 && (s.mode === 'real' ? S0.ezReal : S0.ezDemo)) || !!cr.key;
+    return h('span', { class: 'ac-env' + (s.mode === 'real' && on ? ' real' : ''), text: on ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
   }
   function acDocs(){
     var L = [];
@@ -8996,4 +8998,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261223-2245";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261223-2336";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
