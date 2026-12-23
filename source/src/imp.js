@@ -59,7 +59,7 @@
     for (var pg = 0; pg < 10; pg++) {
       var q = "'" + IMP.FID + "' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'";
       var r = await impDrive('files?q=' + encodeURIComponent(q) + '&fields=' + encodeURIComponent('nextPageToken,files(id,name,size)') + '&pageSize=200&supportsAllDrives=true&includeItemsFromAllDrives=true' + (tok ? '&pageToken=' + encodeURIComponent(tok) : ''));
-      var j = await r.json(); (j.files || []).forEach(function(f){ if (/^invoice-.+\.json$/i.test(f.name || '') && Number(f.size || 0) < 300000) out.push(f); });
+      var j = await r.json(); (j.files || []).forEach(function(f){ if (/^(invoice|quote)-.+\.json$/i.test(f.name || '') && Number(f.size || 0) < 300000) out.push(f); });
       tok = j.nextPageToken || ''; if (!tok) break;
     }
     return out;
@@ -76,7 +76,9 @@
       for (var i = 0; i < files.length; i++) {
         var f = files[i], txt;
         try { txt = await (await impDrive('files/' + encodeURIComponent(f.id) + '?alt=media&supportsAllDrives=true')).text(); } catch (e) { continue; }
-        var inv = impParse(txt); done[f.id] = 1;
+        done[f.id] = 1;
+        if (/^quote-/i.test(f.name || '')) { try { if (qdIngest(txt, f)) res.quotes = (res.quotes || 0) + 1; else res.bad++; } catch (e) { res.bad++; } continue; }
+        var inv = impParse(txt);
         if (!inv) { res.bad++; continue; }
         var key = inv.supplier + '|' + inv.invoice;
         if (inv.invoice && keys[key]) { res.dup++; continue; }
@@ -103,7 +105,8 @@
         save('settings', { id: 'impProcessed', ids: ids, keys: ks });
       }
       var pend = Array.from(S.products.values()).filter(impZero).length;
-      if (res.files || res.changed.length || (manual && pend)) impModal(res);
+      if (res.quotes) { toast(res.quotes + ' טיוטות הצעה חדשות מסיכום פגישה'); try { qdModal(); } catch (e) {} }
+      else if (res.files || res.changed.length || (manual && pend)) impModal(res);
       else if (manual) toast(res.bad ? 'אין חשבוניות חדשות (' + res.bad + ' קבצים לא תקינים)' : 'אין חשבוניות ספקים חדשות');
     } catch (e) {
       if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'קליטת החשבוניות נכשלה');

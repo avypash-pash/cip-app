@@ -229,7 +229,8 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-main=main.replace(_oi,_ezc+_mic+_acct+_imp+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()
+main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
 assert main.count(_eb)==1
 main=main.replace(_eb,"h('button', { class: 'btn rust', type: 'button', text: 'הפק ב־EasyCount', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),\n          "+_eb)
@@ -269,7 +270,7 @@ mrep("class: 'q-qty ltr', type: 'number', min: '0', step: 'any', 'aria-label': '
 mrep("var IDLE_MS = 300000;","var IDLE_MS = 60000;")
 mrep("      var cs = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.cost == null ? '' : p.cost, placeholder: 'עלות', 'aria-label': 'מחיר עלות' });","      var cs = h('input', { class: 'ltr', type: 'number', min: '0', step: 'any', value: p.cost == null ? '' : p.cost, placeholder: 'עלות', 'aria-label': 'מחיר עלות' });\n      if (p.needsPrice) { pr.style.borderColor = '#d9534f'; pr.placeholder = 'צריך מחיר'; }\n      if (p.costLast) { cs.title = 'עודכנה מחשבונית ספק ' + (p.costLast.supplier || '') + ': ' + (p.costLast.from == null ? '' : p.costLast.from + ' ← ') + p.costLast.to; }")
 mrep("        var np = Object.assign({}, p, { name: name, price: price });","        var np = Object.assign({}, p, { name: name, price: price }); if (price > 0) delete np.needsPrice;")
-mrep("    var st = $('#hmStat'); st.textContent = '';","    try { acHomeInv(); } catch (e) {}\n    try { impHomeTile(); } catch (e) {}\n    try { wkHome(); } catch (e) {}\n    try { wkHomeTile(); } catch (e) {}\n    try { uiSparks(); } catch (e) {}\n    try { uiHome(); } catch (e) {}\n    var st = $('#hmStat'); st.textContent = '';")
+mrep("    var st = $('#hmStat'); st.textContent = '';","    try { acHomeInv(); } catch (e) {}\n    try { impHomeTile(); } catch (e) {}\n    try { qdHomeTile(); } catch (e) {}\n    try { wkHome(); } catch (e) {}\n    try { wkHomeTile(); } catch (e) {}\n    try { uiSparks(); } catch (e) {}\n    try { uiHome(); } catch (e) {}\n    var st = $('#hmStat'); st.textContent = '';")
 mrep("$('#dInv').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) openInvoice(c); });","$('#dInv').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) acOpenDoc('305', c); });")
 mrep("$('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) openQuote(c); });","$('#dQuote').textContent = 'הנהלת חשבונות'; $('#dInv').style.display = 'none'; $('#dQuote').addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (c) acOpenHub(c); });")
 mrep("go('quote', function(){ $('#qNew').click(); focusIn('#qName'); })","go('quote', function(){ acSet('quote'); $('#qNew').click(); focusIn('#qName'); })")
