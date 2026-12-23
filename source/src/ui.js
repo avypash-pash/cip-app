@@ -113,3 +113,29 @@
   var qlEl = document.getElementById('qLines');
   if (qlEl) qlEl.addEventListener('change', function(e){ setTimeout(function(){ qpAuto(e); }, 0); });
   (function(){ var s = document.createElement('style'); s.textContent = '.qrow .qact button:first-child:not(:last-child){display:none}'; document.head.appendChild(s); })();
+
+  /* ---------- החלקה ימינה/שמאלה בין הלשוניות הראשיות ---------- */
+  (function(){
+    var ORDER = ['home', 'tasks', 'clients', 'quote', 'projects'], t0 = null;
+    function blocked(el){
+      for (var e = el; e && e !== document.body; e = e.parentElement) {
+        var tg = e.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT' || tg === 'CANVAS' || tg === 'TABLE') return true;
+        if (e.id === 'sheetOv' || e.id === 'srDlg' || e.id === 'qdDlg' || e.getAttribute && (e.getAttribute('role') === 'dialog' || e.hasAttribute('data-noswipe'))) return true;
+        if (e.scrollWidth > e.clientWidth + 8) { var ox = getComputedStyle(e).overflowX; if (ox === 'auto' || ox === 'scroll') return true; }
+      }
+      return false;
+    }
+    document.addEventListener('touchstart', function(ev){
+      if (ev.touches.length !== 1 || document.querySelector('#sheetOv,#srDlg,#qdDlg,.ezx-ov,dialog[open]') || blocked(ev.target)) { t0 = null; return; }
+      var t = ev.touches[0]; t0 = { x: t.clientX, y: t.clientY, at: Date.now() };
+    }, { passive: true });
+    document.addEventListener('touchend', function(ev){
+      if (!t0) return; var t = ev.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y, dt = Date.now() - t0.at; t0 = null;
+      if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 2 || dt > 800) return;
+      var i = ORDER.indexOf(UI.view); if (i < 0) return;
+      var ni = dx > 0 ? i + 1 : i - 1; if (ni < 0 || ni >= ORDER.length) return;
+      setView(ORDER[ni], false, function(){ window.scrollTo(0, 0); });
+    }, { passive: true });
+    window.cipSwipe = function(dx){ var i = ORDER.indexOf(UI.view); var ni = dx > 0 ? i + 1 : i - 1; if (i >= 0 && ni >= 0 && ni < ORDER.length) setView(ORDER[ni], false, function(){ window.scrollTo(0, 0); }); };
+  })();

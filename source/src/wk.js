@@ -46,7 +46,7 @@
     return isFinite(st) ? Math.max(0, Math.round((Date.now() - st) / 60000)) : 0;
   }
   function wkRate(s){ var w = S.workers.get(s.wid); var r = s.rate != null && s.rate !== '' ? Number(s.rate) : (w ? Number(w.rate) : 0); return r || 0; }
-  function wkPay(s){ return Math.round(wkMins(s) / 60 * wkRate(s) * 100) / 100; }
+  function wkPay(s){ if (s.fixed != null && s.fixed !== '' && s.out) return Math.round(Number(s.fixed) * 100) / 100; return Math.round(wkMins(s) / 60 * wkRate(s) * 100) / 100; }
   function wkRng(s){ return '\u2066' + s.in + ' – ' + (s.out || 'עכשיו') + '\u2069'; }
   function wkHM(m){ return Math.floor(m / 60) + ':' + wkPad(m % 60); }
   function wkName(id){ var w = S.workers.get(id); return w ? w.name : 'עובד שנמחק'; }
@@ -58,7 +58,7 @@
   function wkOpenShift(wid){ var r = null; S.shifts.forEach(function(s){ if (s.wid === wid && !s.out) r = s; }); return r; }
   function wkToggle(w){
     var cur = wkOpenShift(w.id), t = wkNow();
-    if (cur) { save('shifts', Object.assign({}, cur, { out: t })); toast(w.name + ' יצא ב־' + t); }
+    if (cur) { save('shifts', Object.assign({}, cur, { out: t, paid: toDay(new Date()) })); toast(w.name + ' יצא ב־' + t + ' · סומן כשולם'); }
     else { save('shifts', { id: newId(), wid: w.id, date: toDay(new Date()), in: t, out: '', rate: w.rate, createdAt: Date.now() }); toast(w.name + ' נכנס ב־' + t); }
   }
   function wkHome(){
@@ -199,10 +199,27 @@
     ms.forEach(function(s){
       list.append(h('div', { class: 'wkr' },
         h('div', {}, h('div', { class: 'wkn', text: wkName(s.wid) + ' · ' + fmtDay(s.date) }), h('div', { class: 'wkm', text: wkRng(s) + ' · ' + wkHM(wkMins(s)) + ' שעות · ' + money2(wkRate(s)) + ' לשעה' + (s.paid ? ' · שולם' : '') })),
-        h('b', { text: money2(wkPay(s)) }),
+        (function(){
+          var fx = s.fixed != null && s.fixed !== '' && s.out, inp = h('input', { type: 'number', class: 'ltr', inputmode: 'decimal', step: 'any', min: '0', value: String(wkPay(s)), 'aria-label': 'סך הכל ליום (לעריכה)', style: 'width:92px;min-height:40px;text-align:center;font-weight:700;' + (fx ? 'border-color:#c9731c' : '') });
+          if (!s.out) { inp.disabled = true; }
+          function commit(){
+            var cur = S.shifts.get(s.id) || s, v = inp.value.trim(); if (v === '' ) { inp.value = String(wkPay(cur)); return; }
+            var n = Number(v); if (!isFinite(n) || n < 0) { toast('סכום לא תקין'); inp.value = String(wkPay(cur)); return; }
+            if (Math.abs(n - wkPay(cur)) < 0.005) return;
+            var calc = Math.round(wkMins(cur) / 60 * wkRate(cur) * 100) / 100;
+            var ns = Object.assign({}, cur, { fixed: n }); if (Math.abs(n - calc) < 0.005) delete ns.fixed;
+            save('shifts', ns); toast('הסכום עודכן ל־' + money2(n));
+          }
+          inp.addEventListener('change', commit);
+          inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); inp.blur(); } });
+          return inp;
+        })(),
         h('span', { style: 'display:flex;gap:6px' },
           h('button', { class: 'btn sbtn', type: 'button', text: 'עריכה', on: { click: function(){ WK.edit = s.id; $('#wkSW').value = s.wid; $('#wkSD').value = s.date; $('#wkSI').value = s.in; $('#wkSO').value = s.out || ''; $('#wkSR').value = s.rate == null ? '' : s.rate; $('#wkSH').textContent = 'עריכת משמרת'; $('#wkSH').scrollIntoView({ block: 'center' }); } } }),
-          confirmBtn('מחק', function(){ remove('shifts', s.id); }))));
+          confirmBtn('מחק', function(){ remove('shifts', s.id); })),
+        h('div', { style: 'grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px' },
+          h('button', { class: 'btn sbtn', type: 'button', text: s.paid ? 'שולם ✓ (לחץ לביטול)' : 'סמן כשולם', on: { click: function(){ var cur = S.shifts.get(s.id) || s, ns = Object.assign({}, cur); if (cur.paid) delete ns.paid; else ns.paid = toDay(new Date()); save('shifts', ns); } } }),
+          s.fixed != null && s.fixed !== '' ? h('button', { class: 'btn sbtn', type: 'button', text: 'חזרה לחישוב לפי שעות', on: { click: function(){ var cur = S.shifts.get(s.id) || s, ns = Object.assign({}, cur); delete ns.fixed; save('shifts', ns); } } }) : h('span')))); 
     });
     wkRenderRes();
   }

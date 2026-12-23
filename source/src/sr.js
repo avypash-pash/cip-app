@@ -129,7 +129,7 @@
   setInterval(function(){ try { srBar(); srSeenTick(); cpSync(); } catch (e) {} }, 4000);
 
   /* ---------- workflow diagram of a client job ---------- */
-  function dealIncl(c){ var d = Number(c.dealTotal) || 0; return c.dealVat === false ? Math.round(d * (1 + defVat() / 100) * 100) / 100 : d; }
+  function dealIncl(c){ return Number(c.dealTotal) || 0; } /* הסימון V הוא תווית בלבד: הסכום תמיד נלקח כמו שהוקלד, בלי להוסיף מע״מ */
   function paidOf(c){ return (c.payments || []).reduce(function(s, p){ return s + (Number(p.amount) || 0); }, 0); }
   function dsBal(c){
     var m = $('#dMeta'); if (!m) return;

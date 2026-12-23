@@ -10,6 +10,7 @@ def rep(a,b):
     s=s.replace(a,b)
 
 
+rep('<button class="btn primary" type="submit" id="qSubmit">הפקה</button>','<button class="btn primary" type="submit" id="qSubmit">הפק ב־EasyCount</button>')
 rep('<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>','<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>\n            <button class="btn sm" type="button" id="dPortal">קישור ללקוח</button>')
 rep('<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="dealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
 rep('<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="eDealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
@@ -239,7 +240,10 @@ def mrep(old,new):
     global main
     assert main.count(old)==1,('main anchor',old[:70])
     main=main.replace(old,new)
-mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הצעה ב־EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ ezQuote(q); } } }),")
+mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),")
+mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
+main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק ב־EasyCount';")
+main=main.replace("h('button', { class: 'btn sm', type: 'button', text: 'הפקה', on: { click: function(){ produceQuote(q); } } }),","h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ produceQuote(q); } } }),")
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")
 mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    try { dsBal(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
@@ -314,7 +318,7 @@ mrep("if (sv && sv !== 'home' && sessFresh() && ['tasks'", "if (sv && sv !== 'ho
 mrep("  function titheOwed(){ var t = Array.from(S.projects.values()).reduce(function(s, p){ return s + Math.max(0, projProfit(p)); }, 0); return t * TITHE_RATE; }","  function titheOwed(){ var t = Array.from(S.projects.values()).reduce(function(s, p){ return s + Math.max(0, projProfit(p)); }, 0); return Math.max(0, t - wkCostAll()) * TITHE_RATE; }")
 mrep("    var nb = $('#dNotes'); nb.textContent = '';","    try { ezDocsList(c, dq, cq); } catch (e) {}\n    var nb = $('#dNotes'); nb.textContent = '';")
 mrep("    auMirror(); auDecide();","    auMirror(); auDecide();\n    try { cpSync(); } catch (e) {}\n    try { srSync(); } catch (e) {}")
-mrep("h('div', { class: 'k', text: 'סה״כ עסקה' })","h('div', { class: 'k', text: 'סה״כ עסקה (כולל מע״מ)' })")
+mrep("h('div', { class: 'k', text: 'סה״כ עסקה' })","h('div', { class: 'k', text: 'סה״כ עסקה' })")
 mrep("  function quoteItems(q){ return (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; }); }","  function quoteItems(q){\n    var its = (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { t: r.qty + ' × ' + r.desc, d: false }; });\n    ['תעלות', 'כבלים', 'צינורות'].forEach(function(w){ if (!its.some(function(i){ return i.t.indexOf(w) >= 0 || (w === 'כבלים' && i.t.indexOf('כבל') >= 0) || (w === 'צינורות' && i.t.indexOf('צינור') >= 0) || (w === 'תעלות' && i.t.indexOf('תעלה') >= 0); })) its.push({ t: w, d: false }); });\n    return its;\n  }")
 mrep("function(){ setView('quote'); }]","function(){ setView('quote', false, function(){ acSet('quote'); loadQuote(x); }); }]")
 mrep("  acRender();\n\n  function acOpenDoc","  acRender();\n\n  function acOpenDoc") if False else None
