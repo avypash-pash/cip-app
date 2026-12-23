@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // רק הבעלים (המשתמש שלך) קורא וכותב את הנתונים שלו. כל השאר נחסם.
+    match /owners/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2';
+    }
+
+    // הצעות מחיר לאישור לקוח (דף ציבורי עם קישור שאי אפשר לנחש)
+    match /publicQuotes/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, delete: if request.auth != null
+        && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2';
+      allow update: if (request.auth != null
+          && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2')
+        || (resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['status', 'answerName', 'answerNote', 'answeredAt', 'viewedAt'])
+          && request.resource.data.status in ['open', 'approved', 'declined']
+          && (!('answerName' in request.resource.data) || request.resource.data.answerName.size() <= 80)
+          && (!('answerNote' in request.resource.data) || request.resource.data.answerNote.size() <= 400));
+    }
+
+    // קישור אישי ללקוח: מערכות וחשבוניות בלבד. קריאה רק עם הקישור, כתיבה רק לבעלים.
+    match /publicClients/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update, delete: if request.auth != null
+        && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2';
+    }
+  }
+}

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>הצעת מחיר</title>
+<link rel="icon" href="logo-64.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&display=swap">
+<style>
+:root{--ink:#12263f;--mut:#5b6b7c;--line:#dfe6ec;--bg:#eef2f6;--card:#fff;--navy:#0b3552;--red:#a63d2a;--ok:#2e8b57}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Heebo","Assistant","Segoe UI",Arial,sans-serif;font-size:16px;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:max(16px,env(safe-area-inset-top,0px)) 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:22px 20px;margin-bottom:14px}
+.head{display:flex;align-items:center;gap:14px}
+.head img[src=""],.head img.bad{display:none}
+.head img{width:56px;height:56px;border-radius:12px;flex:none;object-fit:contain;background:#fff}
+.head b{font-size:1.15rem;display:block}
+.head span{color:var(--mut);font-size:.92rem}
+h1{margin:18px 0 4px;font-size:1.5rem}
+.meta{color:var(--mut);display:grid;grid-template-columns:minmax(0,1fr);gap:2px;margin-top:10px;padding:12px 14px;background:#f5f8fb;border-radius:14px}
+.meta div{display:flex;justify-content:space-between;gap:12px}
+.meta b{color:var(--ink);text-align:left}
+.amt{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+table{width:100%;border-collapse:collapse;margin-top:14px;table-layout:fixed}
+th:nth-child(2){width:13%}th:nth-child(3){width:25%}th:nth-child(4){width:27%}
+td.n{font-size:.92rem}
+th{text-align:right;color:var(--mut);font-weight:500;font-size:.85rem;border-bottom:1.5px solid var(--line);padding:8px 4px}
+td{padding:11px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:left;white-space:nowrap;direction:ltr;unicode-bidi:isolate;padding-inline:4px}
+td.d{overflow-wrap:anywhere}
+.tot{display:grid;gap:6px;margin-top:14px;margin-inline-start:auto;max-width:320px}
+.tot div{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.tot .g{font-weight:700;font-size:1.2rem;border-top:1.5px solid var(--ink);padding-top:8px}
+.notes{white-space:pre-wrap;margin-top:14px;color:var(--mut)}
+.banner{border-radius:14px;padding:14px 16px;margin-bottom:14px;font-weight:500}
+.banner.ok{background:rgba(46,139,87,.12);color:#1f6b41}
+.banner.no{background:#eceff3;color:var(--mut)}
+.banner.warn{background:rgba(166,61,42,.1);color:var(--red)}
+label{display:block;font-weight:700;margin:14px 0 2px}
+input[type=text],textarea{width:100%;border:0;border-bottom:1.5px solid #b9c6d2;border-radius:0;background:transparent;padding:10px 2px;font:inherit;color:inherit;outline:0}
+input[type=text]:focus,textarea:focus{border-bottom-color:var(--navy)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-weight:400}
+.chk input{width:22px;height:22px;flex:none;margin-top:2px}
+button{font:inherit;cursor:pointer;border-radius:14px;min-height:54px;width:100%;border:1.5px solid var(--navy);background:var(--navy);color:#fff;font-weight:700;font-size:1.1rem}
+button[disabled]{opacity:.45;cursor:default}
+button.sec{background:transparent;color:var(--mut);border-color:var(--line);font-weight:500;font-size:1rem;min-height:46px;margin-top:10px}
+.err{color:var(--red);margin-top:10px}
+.load{text-align:center;padding:60px 0;color:var(--mut)}
+.small{color:var(--mut);font-size:.85rem;text-align:center;margin-top:18px}
+</style>
+</head>
+<body>
+<main id="app"><div class="load">טוען את ההצעה…</div></main>
+<script>window.CIP_FIREBASE=/*CFG*/;</script>
+<script>/*QPUB*/</script>
+<script>
+(function(){
+  var app = document.getElementById('app');
+  function el(tag, props){
+    var n = document.createElement(tag); props = props || {};
+    for (var k in props) { if (k === 'text') n.textContent = props[k]; else if (k === 'on') { for (var e in props.on) n.addEventListener(e, props.on[e]); } else n.setAttribute(k, props[k]); }
+    for (var i = 2; i < arguments.length; i++) { var c = arguments[i]; if (c == null || c === false) continue; n.append(c.nodeType ? c : document.createTextNode(String(c))); }
+    return n;
+  }
+  function money(n){ return '₪' + (Number(n) || 0).toLocaleString('he-IL', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function day(ms){ return new Date(ms).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' }); }
+  var t = new URLSearchParams(location.search).get('t') || location.hash.slice(1);
+  function fail(msg){ app.textContent = ''; app.append(el('div', { class: 'card' }, el('b', { text: msg }))); }
+  if (!/^[a-f0-9]{32}$/.test(t || '')) { fail('הקישור אינו תקין. בקש מהעסק קישור חדש.'); return; }
+  var busy = false;
+  function load(first){
+    var to = setTimeout(function(){ if (first) fail('לא הצלחנו לטעון את ההצעה. בדוק חיבור לאינטרנט ונסה שוב.'); }, 20000);
+    window.QPUBX.get(t).then(function(d){
+      clearTimeout(to);
+      if (!d) { fail('ההצעה לא נמצאה, או שהקישור בוטל. בקש מהעסק קישור חדש.'); return; }
+      render(d);
+      if (first && !d.viewedAt && (d.status || 'open') === 'open') window.QPUBX.update(t, { viewedAt: Date.now() }).catch(function(){});
+    }).catch(function(){ clearTimeout(to); fail('לא הצלחנו לטעון את ההצעה. נסה שוב בעוד רגע.'); });
+  }
+  function render(d){
+    var st = d.status || 'open', today = new Date(), iso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2);
+    var expired = st === 'open' && d.validUntil && iso > d.validUntil;
+    app.textContent = '';
+    var card = el('div', { class: 'card' },
+      el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
+      el('h1', { text: 'הצעת מחיר מס׳ ' + (d.number || '') }),
+      el('div', { class: 'meta' }, el('div', {}, el('span', { text: 'עבור' }), el('b', { text: d.clientName || '' })), el('div', {}, el('span', { text: 'תאריך' }), el('b', { class: 'amt', text: d.dateText || '' })), d.validText ? el('div', {}, el('span', { text: 'בתוקף עד' }), el('b', { class: 'amt', text: d.validText })) : null));
+    var tb = el('tbody');
+    (d.rows || []).forEach(function(r){ tb.append(el('tr', {}, el('td', { class: 'd', text: r.desc || '' }), el('td', { class: 'n', text: String(r.qty) }), el('td', { class: 'n', text: money(r.price) }), el('td', { class: 'n', text: money(r.qty * r.price) }))); });
+    card.append(el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'תיאור' }), el('th', { class: 'n', text: 'כמות' }), el('th', { class: 'n', text: 'מחיר' }), el('th', { class: 'n', text: 'סה״כ' }))), tb));
+    card.append(el('div', { class: 'tot' }, el('div', {}, el('span', { text: 'סה״כ לפני מע״מ' }), el('span', { class: 'amt', text: money(d.sub) })), el('div', {}, el('span', { text: 'מע״מ ' + (Number(d.vatPct) || 0) + '%' }), el('span', { class: 'amt', text: money(d.vat) })), el('div', { class: 'g' }, el('span', { text: 'סה״כ לתשלום' }), el('span', { class: 'amt', text: money(d.total) }))));
+    if (d.notes) card.append(el('div', { class: 'notes', text: d.notes }));
+    if (st === 'approved') app.append(el('div', { class: 'banner ok', text: 'ההצעה אושרה' + (d.answerName ? ' על ידי ' + d.answerName : '') + (d.answeredAt ? ' ב־' + day(d.answeredAt) : '') + '. תודה, ניצור איתך קשר בהמשך.' }));
+    else if (st === 'declined') app.append(el('div', { class: 'banner no', text: 'סימנת שאינך מעוניין בהצעה. אם שינית את דעתך, צור קשר עם העסק.' }));
+    else if (expired) app.append(el('div', { class: 'banner warn', text: 'תוקף ההצעה עבר. לאישור או לעדכון ההצעה צור קשר' + (d.bizPhone ? ' בטלפון ' + d.bizPhone : ' עם העסק') + '.' }));
+    app.append(card);
+    if (st === 'open' && !expired) {
+      var nm = el('input', { type: 'text', id: 'nm', autocomplete: 'name', maxlength: '80' }), nt = el('textarea', { id: 'nt', rows: '2', maxlength: '400' });
+      var ck = el('input', { type: 'checkbox', id: 'ck' }), ok = el('button', { type: 'button', text: 'אני מאשר/ת את ההצעה', disabled: 'disabled' }), msg = el('div', { class: 'err' });
+      var check = function(){ if (nm.value.trim().length >= 2 && ck.checked) ok.removeAttribute('disabled'); else ok.setAttribute('disabled', 'disabled'); };
+      nm.addEventListener('input', check); ck.addEventListener('change', check);
+      var send = function(status){
+        if (busy) return; busy = true; msg.textContent = '';
+        window.QPUBX.update(t, { status: status, answerName: nm.value.trim().slice(0, 80), answerNote: nt.value.trim().slice(0, 400), answeredAt: Date.now() })
+          .then(function(){ busy = false; load(false); }, function(){ busy = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או צור קשר עם העסק.'; });
+      };
+      ok.addEventListener('click', function(){ if (!ok.hasAttribute('disabled')) send('approved'); });
+      var no = el('button', { type: 'button', class: 'sec', text: 'לא מעוניין/ת בהצעה' }), armed = false;
+      no.addEventListener('click', function(){ if (nm.value.trim().length < 2) { msg.textContent = 'כתוב את שמך כדי לסגור את ההצעה.'; return; } if (!armed) { armed = true; no.textContent = 'לחץ שוב לאישור הדחייה'; return; } send('declined'); });
+      app.append(el('div', { class: 'card' }, el('b', { text: 'אישור ההצעה' }),
+        el('label', { for: 'nm', text: 'שם מלא' }), nm,
+        el('label', { for: 'nt', text: 'הערה (לא חובה)' }), nt,
+        el('label', { class: 'chk', for: 'ck' }, ck, el('span', { text: 'אני מאשר/ת את ההצעה בסכום \u2066' + money(d.total) + '\u2069 כולל מע״מ ובתנאים המפורטים בה.' })),
+        ok, no, msg));
+      app.append(el('div', { class: 'small', text: 'אפשר לחזור לקישור הזה ולאשר מאוחר יותר' + (d.validText ? ', עד ' + d.validText : '') + '.' }));
+    }
+  }
+  load(true);
+})();
+</script>
+</body>
+</html>
