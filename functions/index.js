@@ -96,7 +96,7 @@ exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_D
   if (!body || !Array.isArray(body.item) || body.item.length > 80) throw new HttpsError('invalid-argument', 'מסמך לא תקין');
   body.api_key = key; body.developer_email = email;
   const base = real ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';
-  const r = await fetch(base + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body) });
+  const r = await fetch(base + '/api/createDoc', { method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json' }, body: JSON.stringify(body) });
   const raw = await r.text();
   let j = null; try { j = JSON.parse(raw); } catch (e) { /* not json */ }
   if (!j) throw new HttpsError('internal', raw.slice(0, 200) || ('HTTP ' + r.status));
