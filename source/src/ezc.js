@@ -2,14 +2,11 @@
   var EZK = 'cip-ez';
   function ezEmpty(){ return { mode: 'demo', proxy: '', demo: { key: '', email: '' }, real: { key: '', email: '' } }; }
   function ezGet(){
-    try {
-      var o = JSON.parse(localStorage.getItem(EZK) || '{}'), r = ezEmpty(); r.mode = o.mode === 'real' ? 'real' : 'demo'; r.proxy = o.proxy || '';
-      if (o.demo || o.real) { r.demo = Object.assign(r.demo, o.demo || {}); r.real = Object.assign(r.real, o.real || {}); }
-      else if (o.key || o.email) r[r.mode] = { key: o.key || '', email: o.email || '' };
-      return r;
-    } catch (e) { return ezEmpty(); }
+    /* מפתחות EasyCount נשמרים רק בשרת המאובטח. מהמכשיר נשמר רק מצב העבודה (בדיקה/אמיתי) */
+    try { var o = JSON.parse(localStorage.getItem(EZK) || '{}'), r = ezEmpty(); r.mode = o.mode === 'real' ? 'real' : 'demo'; return r; } catch (e) { return ezEmpty(); }
   }
-  function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
+  function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify({ mode: o && o.mode === 'real' ? 'real' : 'demo' })); } catch (e) {} }
+  (function(){ try { var z = JSON.parse(localStorage.getItem(EZK) || '{}'); if (z.key || z.email || z.proxy || z.demo || z.real) ezSet(z); } catch (e) {} })();
   /* ---------- מפתחות בשרת מאובטח (Cloud Functions + Secret Manager) ---------- */
   var SRV = window.CIP_SRV = { st: null, busy: false, at: 0 };
   SRV.check = async function(manual){
@@ -79,25 +76,24 @@
     if ($('#ezSet')) return;
     ezCss();
     var s = ezGet(), close = function(){ var d = $('#ezSet'); if (d) d.remove(); };
-    var inp = function(t, v, ph){ return h('input', { type: t, class: 'ltr', autocomplete: 'off', value: v || '', placeholder: ph || '' }); };
-    var dk = inp('password', s.demo.key, 'מפתח סביבת הבדיקה'), de = inp('email', s.demo.email, 'אימייל חשבון הבדיקה');
-    var rk = inp('password', s.real.key, 'מפתח הסביבה האמיתית'), re = inp('email', s.real.email, 'אימייל החשבון האמיתי');
-    var px = inp('url', s.proxy, 'https://script.google.com/macros/s/.../exec');
     var mode = h('select', {}, h('option', { value: 'demo', text: 'בדיקה: מסמכי ניסיון' }), h('option', { value: 'real', text: 'אמיתי: מסמכי מס אמיתיים' }));
     mode.value = s.mode;
-    var collect = function(clearKeys){ return { mode: mode.value, proxy: px.value.trim(), demo: { key: clearKeys ? '' : dk.value.trim(), email: de.value.trim() }, real: { key: clearKeys ? '' : rk.value.trim(), email: re.value.trim() } }; };
+    var st = h('div', { class: 'ezx-sum' });
+    var paint = function(){
+      st.textContent = '';
+      var x = SRV.st;
+      if (!x) { st.append(h('div', {}, h('span', { text: 'השרת המאובטח' }), h('b', { text: 'לא ענה (לחץ "בדוק חיבור")' }))); return; }
+      st.append(h('div', {}, h('span', { text: 'סביבה אמיתית' }), h('b', { text: x.ezReal ? 'מחוברת ✓' : 'חסר מפתח בשרת ✗' })), h('div', {}, h('span', { text: 'סביבת בדיקה' }), h('b', { text: x.ezDemo ? 'מחוברת ✓' : 'חסר מפתח בשרת ✗' })));
+    };
+    paint();
     var dlg = h('div', { id: 'ezSet', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'חיבור EasyCount' },
       h('div', { class: 'askbox invbox' },
         h('h3', { text: 'חיבור EasyCount' }),
-        h('p', { text: 'המפתחות נשמרים רק במכשיר הזה, לא בענן ולא בגיבוי. לכל סביבה יש מפתח משלה.' }),
-        h('label', { text: 'סביבה פעילה' }), mode,
-        h('h4', { class: 'invh', text: 'סביבת בדיקה (demo.ezcount.co.il)' }), dk, de,
-        h('h4', { class: 'invh', text: 'סביבה אמיתית (ezcount.co.il)' }), rk, re,
-        h('h4', { class: 'invh', text: 'גשר (Apps Script)' }), px,
-        h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק את קוד הגשר', on: { click: function(){ copy(EZ_BRIDGE); } } }),
+        h('p', { text: 'מפתחות EasyCount נשמרים רק בשרת המאובטח (Secret Manager), ולא במכשיר. כאן בוחרים רק באיזו סביבה עובדים.' }),
+        h('label', { text: 'סביבה פעילה' }), mode, st,
         h('div', { class: 'invbtns' },
-          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet(collect(false)); ezSettingsLabel(); close(); toast('החיבור נשמר (' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה') + ')'); } } }),
-          h('button', { class: 'btn ghost', type: 'button', text: 'מחק מפתחות', on: { click: function(){ ezSet(collect(true)); ezSettingsLabel(); close(); toast('המפתחות נמחקו'); } } }),
+          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet({ mode: mode.value }); ezSettingsLabel(); close(); toast('הסביבה הפעילה: ' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה')); } } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'בדוק חיבור', on: { click: function(){ SRV.check(true).then(paint); } } }),
           h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
     document.body.append(dlg);
@@ -128,7 +124,7 @@
   }
   async function ezCall(env, ty, payV, data, mail){
     var s = ezGet(), cr = s[env], onSrv = !!(SRV.st && (env === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
-    if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח או אימייל לסביבת ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. אפשר להוסיף בהגדרות ← חיבור EasyCount.' };
+    if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח EasyCount בשרת עבור הסביבה ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. המפתחות נשמרים רק ב־Secret Manager של השרת' };
     var t = data.t, tot = Math.round(t.total * 100) / 100;
     var body = { api_key: onSrv ? '' : cr.key, developer_email: onSrv ? '' : cr.email, type: ty.v, lang: 'he', currency: 'ILS',
       customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',

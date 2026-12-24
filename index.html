@@ -5297,14 +5297,11 @@ firebase/app/dist/esm/index.esm.js:
   var EZK = 'cip-ez';
   function ezEmpty(){ return { mode: 'demo', proxy: '', demo: { key: '', email: '' }, real: { key: '', email: '' } }; }
   function ezGet(){
-    try {
-      var o = JSON.parse(localStorage.getItem(EZK) || '{}'), r = ezEmpty(); r.mode = o.mode === 'real' ? 'real' : 'demo'; r.proxy = o.proxy || '';
-      if (o.demo || o.real) { r.demo = Object.assign(r.demo, o.demo || {}); r.real = Object.assign(r.real, o.real || {}); }
-      else if (o.key || o.email) r[r.mode] = { key: o.key || '', email: o.email || '' };
-      return r;
-    } catch (e) { return ezEmpty(); }
+    /* מפתחות EasyCount נשמרים רק בשרת המאובטח. מהמכשיר נשמר רק מצב העבודה (בדיקה/אמיתי) */
+    try { var o = JSON.parse(localStorage.getItem(EZK) || '{}'), r = ezEmpty(); r.mode = o.mode === 'real' ? 'real' : 'demo'; return r; } catch (e) { return ezEmpty(); }
   }
-  function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify(o)); } catch (e) {} }
+  function ezSet(o){ try { localStorage.setItem(EZK, JSON.stringify({ mode: o && o.mode === 'real' ? 'real' : 'demo' })); } catch (e) {} }
+  (function(){ try { var z = JSON.parse(localStorage.getItem(EZK) || '{}'); if (z.key || z.email || z.proxy || z.demo || z.real) ezSet(z); } catch (e) {} })();
   /* ---------- מפתחות בשרת מאובטח (Cloud Functions + Secret Manager) ---------- */
   var SRV = window.CIP_SRV = { st: null, busy: false, at: 0 };
   SRV.check = async function(manual){
@@ -5374,25 +5371,24 @@ firebase/app/dist/esm/index.esm.js:
     if ($('#ezSet')) return;
     ezCss();
     var s = ezGet(), close = function(){ var d = $('#ezSet'); if (d) d.remove(); };
-    var inp = function(t, v, ph){ return h('input', { type: t, class: 'ltr', autocomplete: 'off', value: v || '', placeholder: ph || '' }); };
-    var dk = inp('password', s.demo.key, 'מפתח סביבת הבדיקה'), de = inp('email', s.demo.email, 'אימייל חשבון הבדיקה');
-    var rk = inp('password', s.real.key, 'מפתח הסביבה האמיתית'), re = inp('email', s.real.email, 'אימייל החשבון האמיתי');
-    var px = inp('url', s.proxy, 'https://script.google.com/macros/s/.../exec');
     var mode = h('select', {}, h('option', { value: 'demo', text: 'בדיקה: מסמכי ניסיון' }), h('option', { value: 'real', text: 'אמיתי: מסמכי מס אמיתיים' }));
     mode.value = s.mode;
-    var collect = function(clearKeys){ return { mode: mode.value, proxy: px.value.trim(), demo: { key: clearKeys ? '' : dk.value.trim(), email: de.value.trim() }, real: { key: clearKeys ? '' : rk.value.trim(), email: re.value.trim() } }; };
+    var st = h('div', { class: 'ezx-sum' });
+    var paint = function(){
+      st.textContent = '';
+      var x = SRV.st;
+      if (!x) { st.append(h('div', {}, h('span', { text: 'השרת המאובטח' }), h('b', { text: 'לא ענה (לחץ "בדוק חיבור")' }))); return; }
+      st.append(h('div', {}, h('span', { text: 'סביבה אמיתית' }), h('b', { text: x.ezReal ? 'מחוברת ✓' : 'חסר מפתח בשרת ✗' })), h('div', {}, h('span', { text: 'סביבת בדיקה' }), h('b', { text: x.ezDemo ? 'מחוברת ✓' : 'חסר מפתח בשרת ✗' })));
+    };
+    paint();
     var dlg = h('div', { id: 'ezSet', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'חיבור EasyCount' },
       h('div', { class: 'askbox invbox' },
         h('h3', { text: 'חיבור EasyCount' }),
-        h('p', { text: 'המפתחות נשמרים רק במכשיר הזה, לא בענן ולא בגיבוי. לכל סביבה יש מפתח משלה.' }),
-        h('label', { text: 'סביבה פעילה' }), mode,
-        h('h4', { class: 'invh', text: 'סביבת בדיקה (demo.ezcount.co.il)' }), dk, de,
-        h('h4', { class: 'invh', text: 'סביבה אמיתית (ezcount.co.il)' }), rk, re,
-        h('h4', { class: 'invh', text: 'גשר (Apps Script)' }), px,
-        h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק את קוד הגשר', on: { click: function(){ copy(EZ_BRIDGE); } } }),
+        h('p', { text: 'מפתחות EasyCount נשמרים רק בשרת המאובטח (Secret Manager), ולא במכשיר. כאן בוחרים רק באיזו סביבה עובדים.' }),
+        h('label', { text: 'סביבה פעילה' }), mode, st,
         h('div', { class: 'invbtns' },
-          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet(collect(false)); ezSettingsLabel(); close(); toast('החיבור נשמר (' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה') + ')'); } } }),
-          h('button', { class: 'btn ghost', type: 'button', text: 'מחק מפתחות', on: { click: function(){ ezSet(collect(true)); ezSettingsLabel(); close(); toast('המפתחות נמחקו'); } } }),
+          h('button', { class: 'btn primary', type: 'button', text: 'שמור', on: { click: function(){ ezSet({ mode: mode.value }); ezSettingsLabel(); close(); toast('הסביבה הפעילה: ' + (mode.value === 'real' ? 'אמיתי' : 'בדיקה')); } } }),
+          h('button', { class: 'btn ghost', type: 'button', text: 'בדוק חיבור', on: { click: function(){ SRV.check(true).then(paint); } } }),
           h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
     document.body.append(dlg);
@@ -5423,7 +5419,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   async function ezCall(env, ty, payV, data, mail){
     var s = ezGet(), cr = s[env], onSrv = !!(SRV.st && (env === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
-    if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח או אימייל לסביבת ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. אפשר להוסיף בהגדרות ← חיבור EasyCount.' };
+    if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח EasyCount בשרת עבור הסביבה ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. המפתחות נשמרים רק ב־Secret Manager של השרת' };
     var t = data.t, tot = Math.round(t.total * 100) / 100;
     var body = { api_key: onSrv ? '' : cr.key, developer_email: onSrv ? '' : cr.email, type: ty.v, lang: 'he', currency: 'ILS',
       customer_name: data.name, customer_email: data.email || '', customer_crn: data.taxId || '', customer_address: data.address || '', customer_phone: data.phone || '',
@@ -6574,7 +6570,7 @@ firebase/app/dist/esm/index.esm.js:
     if (Array.isArray(x)) { x.forEach(function(v){ bkStrip(v, parent); }); return x; }
     if (!x || typeof x !== 'object') return x;
     Object.keys(x).forEach(function(k){
-      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
+      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$|^cpCode/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
       else bkStrip(x[k], k);
     });
     return x;
@@ -7379,7 +7375,20 @@ firebase/app/dist/esm/index.esm.js:
     var b = biz();
     return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs, reqs: srMirror(c), flow: isSvc(c.status) ? [] : flStages(c).filter(function(x){ return x.k !== 'pay' && x.k !== 'meet'; }).map(function(x){ return { t: x.t, d: !!x.d }; }) };
   }
-  function cpSigOf(d){ return JSON.stringify(d); }
+  function cpSigOf(d){ var x = JSON.stringify(d), a = 2166136261, b = 5381; for (var i = 0; i < x.length; i++) { var ch = x.charCodeAt(i); a = Math.imul(a ^ ch, 16777619) >>> 0; b = (Math.imul(b, 33) + ch) >>> 0; } return 'h' + x.length + '.' + a.toString(36) + b.toString(36); }
+  var CP_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function cpCodeGen(){ var a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a).map(function(x){ return CP_CH.charAt(x % CP_CH.length); }).join(''); }
+  function cpSrvSplit(d){
+    var secrets = {}, n = 0;
+    (d.sections || []).forEach(function(sc, i){ (sc.rows || []).forEach(function(r, j){
+      var o = {};
+      if (r.s) { o.v = r.v; r.v = ''; r.e = 1; }
+      if (r.p) { o.p = r.p; r.p = ''; r.pe = 1; }
+      if (o.v != null || o.p != null) { secrets[i + '_' + j] = o; n++; }
+    }); });
+    if (n) d.enc = { kind: 'srv' };
+    return { pub: d, secrets: secrets };
+  }
   function cpSigGet(){ try { return JSON.parse(localStorage.getItem('cip-cpsig') || '{}'); } catch (e) { return {}; } }
   function cpSigSet(tok, sig){ var m = cpSigGet(); m[tok] = sig; try { localStorage.setItem('cip-cpsig', JSON.stringify(m)); } catch (e) {} }
   function cpB64(u8){ var b = ''; for (var i = 0; i < u8.length; i++) b += String.fromCharCode(u8[i]); return btoa(b); }
@@ -7399,6 +7408,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   async function cpPush(c, force){
     var cur = S.clients.get(c.id) || c;
+    if (cur.cpSrv || !cur.cpToken) return cpPushSrv(cur, force);
     if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
     var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
     var pin = cpPinOf(cur), pubD = await cpEncrypt(JSON.parse(JSON.stringify(d)), pin, cpIdOf(cur) ? 'id' : 'code');
@@ -7407,9 +7417,22 @@ firebase/app/dist/esm/index.esm.js:
     var c3 = S.clients.get(c.id) || cur; if (c3.cpPinUsed !== pin) save('clients', Object.assign({}, c3, { cpPinUsed: pin }));
     return tok;
   }
+  async function cpPushSrv(cur, force){
+    var isNew = !cur.cpToken, tok = isNew ? cpTok() : cur.cpToken, code = isNew ? cpCodeGen() : '';
+    var d = cpSnap(cur), sig = cpSigOf(d);
+    if (!isNew && !force && cpSigGet()[tok] === sig) return tok;
+    var sp = cpSrvSplit(JSON.parse(JSON.stringify(d)));
+    var arg = { token: tok, secrets: sp.secrets }; if (isNew) arg.code = code;
+    await FBX.fn('portalSave', arg);
+    if (isNew) {
+      await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, sp.pub), false);
+      var c2 = S.clients.get(cur.id) || cur; save('clients', Object.assign({}, c2, { cpToken: tok, cpSrv: true, cpCode: code, cpCodeAt: Date.now() }));
+    } else await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, sp.pub), true);
+    cpSigSet(tok, sig); return tok;
+  }
   function cpSync(){
     if (CP.busy || !cpOk()) return;
-    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c))); })[0];
+    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (c.cpSrv ? cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)) : (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)))); })[0];
     if (!todo) return;
     CP.busy = true;
     cpPush(todo, true).catch(function(e){ CP.lastErr = e; }).then(function(){ CP.busy = false; });
@@ -7474,6 +7497,14 @@ firebase/app/dist/esm/index.esm.js:
     document.body.append(dlg);
   }
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
+  async function cpRenew(c){
+    var tok = c.cpToken;
+    if (tok) { await FBX.pubc.del(tok); try { await FBX.fn('portalDelete', { token: tok }); } catch (e) {} }
+    var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2);
+    ['cpToken', 'cpSrv', 'cpCode', 'cpCodeAt', 'cpPin', 'cpPinUsed'].forEach(function(k){ delete n[k]; });
+    save('clients', n);
+    return cpPushSrv(n, true);
+  }
   function cpOpen(c){
     if (!c) return;
     var old = document.getElementById('cpDlg'); if (old) old.remove();
@@ -7488,6 +7519,32 @@ firebase/app/dist/esm/index.esm.js:
       var msg = 'שלום' + (cur.name ? ' ' + cur.name : '') + ', זה הקישור האישי שלך אצל ' + (biz().name || 'C.I.P') + ', עם פרטי המערכות והחשבוניות שלך:\n' + url;
       var inp = h('input', { type: 'text', readonly: 'readonly', value: url, 'aria-label': 'קישור' });
       box.textContent = '';
+      if (cur.cpSrv) {
+        var stEl = h('div', { class: 'warn', text: 'בודק מצב גישה…' }), codeBox = h('div', { style: 'font-size:1.6rem;font-weight:800;letter-spacing:.25em;direction:ltr;text-align:center;padding:6px 0', text: cur.cpCode || '' });
+        var codeActs = h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: 'שלח קוד בוואטסאפ (בנפרד)', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('קוד הכניסה הראשונה לפרטי המערכות שלך: ' + cur.cpCode + '\nבכניסה הראשונה תבחר סיסמה אישית. הקוד בתוקף 7 ימים.'), '_blank', 'noopener'); } } }));
+        function fdt(ms){ return new Date(ms).toLocaleDateString('he-IL') + ' ' + new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
+        FBX.fn('portalInfo', { token: tok }).then(function(i){
+          var t2 = '';
+          if (!i || !i.exists) t2 = 'לא נמצאו נתוני גישה בשרת. צור קישור חדש.';
+          else if (i.lockUntil > Date.now()) t2 = 'הקישור נעול עד ' + fdt(i.lockUntil) + ' בגלל ניסיונות שגויים.';
+          else if (i.pwSet) t2 = 'הלקוח הגדיר סיסמה אישית' + (i.lastOpen ? '. כניסה אחרונה: ' + fdt(i.lastOpen) : '') + '. אם שכח, לחץ "קישור וקוד חדשים".';
+          else if (i.codeActive) t2 = 'ממתין לכניסה ראשונה. הקוד בתוקף עד ' + new Date(i.codeExp).toLocaleDateString('he-IL') + '.';
+          else t2 = 'תוקף הקוד הראשוני פג. לחץ "קישור וקוד חדשים".';
+          stEl.textContent = t2;
+          if (i && i.exists && i.pwSet) { codeBox.hidden = true; codeActs.hidden = true; }
+        }, function(){ stEl.textContent = 'לא הצלחתי לבדוק את מצב הגישה (אין חיבור לשרת).'; });
+        box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),
+          h('div', { class: 'sub', text: 'הלקוח רואה את פרטי המערכות (' + nsys + ') והחשבוניות והקבלות (' + ndoc + '). לא מוצגים סכומי עסקה, רווח, עלויות, הערות פנימיות או קוד מתקין. הדף מתעדכן לבד כשאתה משנה את הלקוח.' }),
+          h('div', { class: 'sub', text: 'הסיסמאות לא נמצאות בדף עצמו. הלקוח נכנס עם הקוד הראשוני, בוחר סיסמה אישית (8 תווים לפחות, עם אות אחת לפחות), ומשם נכנס רק איתה. אחרי 5 ניסיונות שגויים הקישור ננעל לשעה.' }),
+          stEl, codeBox, codeActs, inp,
+          h('div', { class: 'acts' },
+            h('button', { class: 'btn primary', type: 'button', text: 'העתק קישור', on: { click: function(ev){ inp.select(); var b2 = ev.currentTarget, ok = function(){ b2.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
+            h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } } }),
+            h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
+            confirmBtn('קישור וקוד חדשים', function(){ cpRenew(cur).then(function(){ toast('נוצרו קישור וקוד חדשים. הקישור הישן בוטל'); close(); cpOpen(S.clients.get(c.id) || c); }, function(e){ toast('הפעולה נכשלה: ' + String((e && (e.message || e.code)) || '').slice(0, 80)); }); }),
+            confirmBtn('בטל את הקישור', function(){ Promise.all([FBX.pubc.del(tok), FBX.fn('portalDelete', { token: tok })]).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; delete n.cpSrv; delete n.cpCode; delete n.cpCodeAt; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
+        return;
+      }
       box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),
         h('div', { class: 'sub', text: 'הלקוח רואה את פרטי המערכות (' + nsys + ') והחשבוניות והקבלות (' + ndoc + '). לא מוצגים סכומי עסקה, רווח, עלויות, הערות פנימיות או קוד מתקין. הדף מתעדכן לבד כשאתה משנה את הלקוח.' }),
         h('div', { class: 'warn', text: cpIdOf(cur) ? 'סיסמאות המערכות בדף מוצפנות. הלקוח יפתח אותן בהקלדת מספר תעודת הזהות שלו (שמור בכרטיס). אין קוד לשלוח.' : 'סיסמאות המערכות בדף מוצפנות. אין מספר זהות בכרטיס הלקוח, ולכן נוצר קוד אקראי. שלח אותו בהודעה נפרדת, או הוסף ת״ז בכרטיס והקישור יתעדכן לבד.' }),
@@ -7500,6 +7557,7 @@ firebase/app/dist/esm/index.esm.js:
           h('button', { class: 'btn primary', type: 'button', text: 'העתק קישור', on: { click: function(ev){ inp.select(); var b2 = ev.currentTarget, ok = function(){ b2.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
           h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } } }),
           h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
+          confirmBtn('העבר לקישור מאובטח', function(){ cpRenew(cur).then(function(){ toast('נוצר קישור מאובטח חדש עם קוד ראשוני. הקישור הישן בוטל'); close(); cpOpen(S.clients.get(c.id) || c); }, function(e){ toast('הפעולה נכשלה: ' + String((e && (e.message || e.code)) || '').slice(0, 80)); }); }),
           confirmBtn('בטל את הקישור', function(){ FBX.pubc.del(tok).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
     }, function(e){
       box.textContent = '';
@@ -9317,4 +9375,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-1312";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-1938";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

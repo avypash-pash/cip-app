@@ -141,3 +141,117 @@ exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_D
   if (!j) throw new HttpsError('internal', raw.slice(0, 200) || ('HTTP ' + r.status));
   return j;
 });
+
+/* ---------- פורטל לקוח: הסיסמאות נשמרות רק בשרת, והבדיקה והנעילה כאן ---------- */
+const PORTAL_FAILS = 5, PORTAL_LOCK_MS = 60 * 60 * 1000, PORTAL_CODE_MS = 7 * 24 * 60 * 60 * 1000;
+function portalTok(t) { if (typeof t !== 'string' || !/^[0-9a-f]{32}$/.test(t)) throw new HttpsError('invalid-argument', 'קישור לא תקין'); return t; }
+function portalRef(t) { return admin.firestore().collection('portalSecrets').doc(t); }
+function scryptP(pw, salt) { return new Promise((res, rej) => crypto.scrypt(pw, salt, 32, { N: 16384, r: 8, p: 1 }, (e, k) => (e ? rej(e) : res(k)))); }
+async function portalMakeHash(pw) { const salt = crypto.randomBytes(16); const h = await scryptP(pw, salt); return { salt: salt.toString('base64'), hash: h.toString('base64') }; }
+async function portalCheck(pw, salt, hash) {
+  try {
+    const h = await scryptP(pw, Buffer.from(salt, 'base64')), want = Buffer.from(hash, 'base64');
+    return h.length === want.length && crypto.timingSafeEqual(h, want);
+  } catch (e) { return false; }
+}
+function portalPwOk(pw) {
+  return typeof pw === 'string' && pw.length >= 8 && pw.length <= 64 && /[A-Za-z\u05d0-\u05ea]/.test(pw);
+}
+function portalSecretsOf(d) {
+  const out = {}, s = d && d.secrets && typeof d.secrets === 'object' ? d.secrets : {};
+  let n = 0;
+  for (const k of Object.keys(s)) {
+    if (!/^\d{1,3}_\d{1,3}$/.test(k) || ++n > 400) continue;
+    const v = s[k] || {};
+    const o = {};
+    if (typeof v.v === 'string') o.v = v.v.slice(0, 200);
+    if (typeof v.p === 'string') o.p = v.p.slice(0, 200);
+    out[k] = o;
+  }
+  return out;
+}
+
+/* הבעלים: שמירת הסיסמאות של לקוח. אם נשלח code, נוצר קוד ראשוני חדש (תוקף 7 ימים) והסיסמה של הלקוח מתאפסת */
+exports.portalSave = onCall({ region: REGION, maxInstances: 3, cors: true }, async (req) => {
+  guard(req);
+  const d = req.data || {}, tok = portalTok(d.token), secrets = portalSecretsOf(d);
+  const upd = { secrets, savedAt: Date.now() };
+  const F = admin.firestore.FieldValue;
+  if (d.code != null) {
+    const code = String(d.code).trim().toUpperCase();
+    if (!/^[A-Z0-9]{8}$/.test(code)) throw new HttpsError('invalid-argument', 'קוד לא תקין');
+    const h = await portalMakeHash(code);
+    Object.assign(upd, { codeSalt: h.salt, codeHash: h.hash, codeExp: Date.now() + PORTAL_CODE_MS, pwSalt: F.delete(), pwHash: F.delete(), fails: 0, lockUntil: 0 });
+  }
+  await portalRef(tok).set(upd, { merge: true });
+  return { ok: true };
+});
+
+exports.portalDelete = onCall({ region: REGION, maxInstances: 2, cors: true }, async (req) => {
+  guard(req);
+  await portalRef(portalTok((req.data || {}).token)).delete();
+  return { ok: true };
+});
+
+/* הבעלים: מצב הגישה של הלקוח, בלי לחשוף שום סוד */
+exports.portalInfo = onCall({ region: REGION, maxInstances: 2, cors: true }, async (req) => {
+  guard(req);
+  const s = await portalRef(portalTok((req.data || {}).token)).get();
+  if (!s.exists) return { ok: true, exists: false };
+  const d = s.data();
+  return { ok: true, exists: true, pwSet: !!d.pwHash, codeActive: !!d.codeHash && (d.codeExp || 0) > Date.now(), codeExp: d.codeExp || 0, lockUntil: d.lockUntil || 0, lastOpen: d.lastOpen || 0 };
+});
+
+/* בדיקה אחת מול הסיסמה או הקוד, עם ספירת ניסיונות ונעילה. הכול בתוך טרנזקציה כדי שאי אפשר לנחש במקביל */
+async function portalAttempt(tok, secret, want, newPw) {
+  const ref = portalRef(tok), F = admin.firestore.FieldValue;
+  return admin.firestore().runTransaction(async (t) => {
+    const s = await t.get(ref);
+    if (!s.exists) throw new HttpsError('not-found', 'הקישור אינו פעיל. בקש מהעסק קישור חדש');
+    const d = s.data(), now = Date.now();
+    if ((d.lockUntil || 0) > now) throw new HttpsError('resource-exhausted', 'יותר מדי ניסיונות שגויים. נסה שוב בעוד ' + Math.max(1, Math.ceil((d.lockUntil - now) / 60000)) + ' דקות');
+    const mode = d.pwHash ? 'pw' : 'code';
+    if (mode === 'code') {
+      if (!d.codeHash) throw new HttpsError('failed-precondition', 'הגישה אינה פעילה. בקש מהעסק קישור חדש');
+      if ((d.codeExp || 0) < now) throw new HttpsError('deadline-exceeded', 'תוקף הקוד פג. בקש מהעסק קישור חדש');
+    }
+    if (want && want !== mode) throw new HttpsError('failed-precondition', want === 'code' ? 'כבר הוגדרה סיסמה. היכנס עם הסיסמה שלך' : 'עוד לא הוגדרה סיסמה');
+    const given = mode === 'code' ? String(secret || '').trim().toUpperCase() : String(secret || '');
+    const good = given.length > 0 && given.length <= 200 && await portalCheck(given, mode === 'code' ? d.codeSalt : d.pwSalt, mode === 'code' ? d.codeHash : d.pwHash);
+    if (!good) {
+      const f = (d.fails || 0) + 1;
+      if (f >= PORTAL_FAILS) { t.update(ref, { fails: 0, lockUntil: now + PORTAL_LOCK_MS }); return { fail: 'locked' }; }
+      t.update(ref, { fails: f });
+      return { fail: 'wrong', left: PORTAL_FAILS - f };
+    }
+    const upd = { fails: 0, lockUntil: 0, lastOpen: now };
+    if (newPw) {
+      const h = await portalMakeHash(newPw);
+      Object.assign(upd, { pwSalt: h.salt, pwHash: h.hash, codeSalt: F.delete(), codeHash: F.delete(), codeExp: F.delete(), pwSetAt: now });
+    }
+    t.update(ref, upd);
+    return { ok: true, mode, secrets: d.secrets || {} };
+  });
+}
+function portalFail(r) {
+  if (r.fail === 'locked') throw new HttpsError('resource-exhausted', 'יותר מדי ניסיונות שגויים. הקישור ננעל לשעה');
+  throw new HttpsError('permission-denied', 'הקוד שגוי. נשארו ' + r.left + ' ניסיונות');
+}
+
+/* הלקוח: כניסה. עם קוד ראשוני מקבלים needPw, עם סיסמה מקבלים את הסיסמאות */
+exports.portalOpen = onCall({ region: REGION, maxInstances: 5, cors: true }, async (req) => {
+  const d = req.data || {}, tok = portalTok(d.token);
+  const r = await portalAttempt(tok, d.secret, null, null);
+  if (!r.ok) portalFail(r);
+  return r.mode === 'code' ? { ok: true, needPw: true } : { ok: true, secrets: r.secrets };
+});
+
+/* הלקוח: הגדרת סיסמה אישית בכניסה הראשונה, עם הקוד הראשוני */
+exports.portalSetPw = onCall({ region: REGION, maxInstances: 5, cors: true }, async (req) => {
+  const d = req.data || {}, tok = portalTok(d.token);
+  if (!portalPwOk(d.pw)) throw new HttpsError('invalid-argument', 'הסיסמה צריכה להיות באורך 8 תווים לפחות ולכלול לפחות אות אחת');
+  if (String(d.pw).trim().toUpperCase() === String(d.secret || '').trim().toUpperCase()) throw new HttpsError('invalid-argument', 'בחר סיסמה שונה מהקוד שקיבלת');
+  const r = await portalAttempt(tok, d.secret, 'code', String(d.pw));
+  if (!r.ok) portalFail(r);
+  return { ok: true, secrets: r.secrets };
+});

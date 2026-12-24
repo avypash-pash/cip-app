@@ -34,7 +34,20 @@
     var b = biz();
     return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs, reqs: srMirror(c), flow: isSvc(c.status) ? [] : flStages(c).filter(function(x){ return x.k !== 'pay' && x.k !== 'meet'; }).map(function(x){ return { t: x.t, d: !!x.d }; }) };
   }
-  function cpSigOf(d){ return JSON.stringify(d); }
+  function cpSigOf(d){ var x = JSON.stringify(d), a = 2166136261, b = 5381; for (var i = 0; i < x.length; i++) { var ch = x.charCodeAt(i); a = Math.imul(a ^ ch, 16777619) >>> 0; b = (Math.imul(b, 33) + ch) >>> 0; } return 'h' + x.length + '.' + a.toString(36) + b.toString(36); }
+  var CP_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  function cpCodeGen(){ var a = new Uint8Array(8); crypto.getRandomValues(a); return Array.from(a).map(function(x){ return CP_CH.charAt(x % CP_CH.length); }).join(''); }
+  function cpSrvSplit(d){
+    var secrets = {}, n = 0;
+    (d.sections || []).forEach(function(sc, i){ (sc.rows || []).forEach(function(r, j){
+      var o = {};
+      if (r.s) { o.v = r.v; r.v = ''; r.e = 1; }
+      if (r.p) { o.p = r.p; r.p = ''; r.pe = 1; }
+      if (o.v != null || o.p != null) { secrets[i + '_' + j] = o; n++; }
+    }); });
+    if (n) d.enc = { kind: 'srv' };
+    return { pub: d, secrets: secrets };
+  }
   function cpSigGet(){ try { return JSON.parse(localStorage.getItem('cip-cpsig') || '{}'); } catch (e) { return {}; } }
   function cpSigSet(tok, sig){ var m = cpSigGet(); m[tok] = sig; try { localStorage.setItem('cip-cpsig', JSON.stringify(m)); } catch (e) {} }
   function cpB64(u8){ var b = ''; for (var i = 0; i < u8.length; i++) b += String.fromCharCode(u8[i]); return btoa(b); }
@@ -54,6 +67,7 @@
   }
   async function cpPush(c, force){
     var cur = S.clients.get(c.id) || c;
+    if (cur.cpSrv || !cur.cpToken) return cpPushSrv(cur, force);
     if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
     var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
     var pin = cpPinOf(cur), pubD = await cpEncrypt(JSON.parse(JSON.stringify(d)), pin, cpIdOf(cur) ? 'id' : 'code');
@@ -62,9 +76,22 @@
     var c3 = S.clients.get(c.id) || cur; if (c3.cpPinUsed !== pin) save('clients', Object.assign({}, c3, { cpPinUsed: pin }));
     return tok;
   }
+  async function cpPushSrv(cur, force){
+    var isNew = !cur.cpToken, tok = isNew ? cpTok() : cur.cpToken, code = isNew ? cpCodeGen() : '';
+    var d = cpSnap(cur), sig = cpSigOf(d);
+    if (!isNew && !force && cpSigGet()[tok] === sig) return tok;
+    var sp = cpSrvSplit(JSON.parse(JSON.stringify(d)));
+    var arg = { token: tok, secrets: sp.secrets }; if (isNew) arg.code = code;
+    await FBX.fn('portalSave', arg);
+    if (isNew) {
+      await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, sp.pub), false);
+      var c2 = S.clients.get(cur.id) || cur; save('clients', Object.assign({}, c2, { cpToken: tok, cpSrv: true, cpCode: code, cpCodeAt: Date.now() }));
+    } else await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, sp.pub), true);
+    cpSigSet(tok, sig); return tok;
+  }
   function cpSync(){
     if (CP.busy || !cpOk()) return;
-    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c))); })[0];
+    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (c.cpSrv ? cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)) : (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)))); })[0];
     if (!todo) return;
     CP.busy = true;
     cpPush(todo, true).catch(function(e){ CP.lastErr = e; }).then(function(){ CP.busy = false; });
@@ -129,6 +156,14 @@
     document.body.append(dlg);
   }
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
+  async function cpRenew(c){
+    var tok = c.cpToken;
+    if (tok) { await FBX.pubc.del(tok); try { await FBX.fn('portalDelete', { token: tok }); } catch (e) {} }
+    var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2);
+    ['cpToken', 'cpSrv', 'cpCode', 'cpCodeAt', 'cpPin', 'cpPinUsed'].forEach(function(k){ delete n[k]; });
+    save('clients', n);
+    return cpPushSrv(n, true);
+  }
   function cpOpen(c){
     if (!c) return;
     var old = document.getElementById('cpDlg'); if (old) old.remove();
@@ -143,6 +178,32 @@
       var msg = 'שלום' + (cur.name ? ' ' + cur.name : '') + ', זה הקישור האישי שלך אצל ' + (biz().name || 'C.I.P') + ', עם פרטי המערכות והחשבוניות שלך:\n' + url;
       var inp = h('input', { type: 'text', readonly: 'readonly', value: url, 'aria-label': 'קישור' });
       box.textContent = '';
+      if (cur.cpSrv) {
+        var stEl = h('div', { class: 'warn', text: 'בודק מצב גישה…' }), codeBox = h('div', { style: 'font-size:1.6rem;font-weight:800;letter-spacing:.25em;direction:ltr;text-align:center;padding:6px 0', text: cur.cpCode || '' });
+        var codeActs = h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: 'שלח קוד בוואטסאפ (בנפרד)', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('קוד הכניסה הראשונה לפרטי המערכות שלך: ' + cur.cpCode + '\nבכניסה הראשונה תבחר סיסמה אישית. הקוד בתוקף 7 ימים.'), '_blank', 'noopener'); } } }));
+        function fdt(ms){ return new Date(ms).toLocaleDateString('he-IL') + ' ' + new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
+        FBX.fn('portalInfo', { token: tok }).then(function(i){
+          var t2 = '';
+          if (!i || !i.exists) t2 = 'לא נמצאו נתוני גישה בשרת. צור קישור חדש.';
+          else if (i.lockUntil > Date.now()) t2 = 'הקישור נעול עד ' + fdt(i.lockUntil) + ' בגלל ניסיונות שגויים.';
+          else if (i.pwSet) t2 = 'הלקוח הגדיר סיסמה אישית' + (i.lastOpen ? '. כניסה אחרונה: ' + fdt(i.lastOpen) : '') + '. אם שכח, לחץ "קישור וקוד חדשים".';
+          else if (i.codeActive) t2 = 'ממתין לכניסה ראשונה. הקוד בתוקף עד ' + new Date(i.codeExp).toLocaleDateString('he-IL') + '.';
+          else t2 = 'תוקף הקוד הראשוני פג. לחץ "קישור וקוד חדשים".';
+          stEl.textContent = t2;
+          if (i && i.exists && i.pwSet) { codeBox.hidden = true; codeActs.hidden = true; }
+        }, function(){ stEl.textContent = 'לא הצלחתי לבדוק את מצב הגישה (אין חיבור לשרת).'; });
+        box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),
+          h('div', { class: 'sub', text: 'הלקוח רואה את פרטי המערכות (' + nsys + ') והחשבוניות והקבלות (' + ndoc + '). לא מוצגים סכומי עסקה, רווח, עלויות, הערות פנימיות או קוד מתקין. הדף מתעדכן לבד כשאתה משנה את הלקוח.' }),
+          h('div', { class: 'sub', text: 'הסיסמאות לא נמצאות בדף עצמו. הלקוח נכנס עם הקוד הראשוני, בוחר סיסמה אישית (8 תווים לפחות, עם אות אחת לפחות), ומשם נכנס רק איתה. אחרי 5 ניסיונות שגויים הקישור ננעל לשעה.' }),
+          stEl, codeBox, codeActs, inp,
+          h('div', { class: 'acts' },
+            h('button', { class: 'btn primary', type: 'button', text: 'העתק קישור', on: { click: function(ev){ inp.select(); var b2 = ev.currentTarget, ok = function(){ b2.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
+            h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } } }),
+            h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
+            confirmBtn('קישור וקוד חדשים', function(){ cpRenew(cur).then(function(){ toast('נוצרו קישור וקוד חדשים. הקישור הישן בוטל'); close(); cpOpen(S.clients.get(c.id) || c); }, function(e){ toast('הפעולה נכשלה: ' + String((e && (e.message || e.code)) || '').slice(0, 80)); }); }),
+            confirmBtn('בטל את הקישור', function(){ Promise.all([FBX.pubc.del(tok), FBX.fn('portalDelete', { token: tok })]).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; delete n.cpSrv; delete n.cpCode; delete n.cpCodeAt; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
+        return;
+      }
       box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),
         h('div', { class: 'sub', text: 'הלקוח רואה את פרטי המערכות (' + nsys + ') והחשבוניות והקבלות (' + ndoc + '). לא מוצגים סכומי עסקה, רווח, עלויות, הערות פנימיות או קוד מתקין. הדף מתעדכן לבד כשאתה משנה את הלקוח.' }),
         h('div', { class: 'warn', text: cpIdOf(cur) ? 'סיסמאות המערכות בדף מוצפנות. הלקוח יפתח אותן בהקלדת מספר תעודת הזהות שלו (שמור בכרטיס). אין קוד לשלוח.' : 'סיסמאות המערכות בדף מוצפנות. אין מספר זהות בכרטיס הלקוח, ולכן נוצר קוד אקראי. שלח אותו בהודעה נפרדת, או הוסף ת״ז בכרטיס והקישור יתעדכן לבד.' }),
@@ -155,6 +216,7 @@
           h('button', { class: 'btn primary', type: 'button', text: 'העתק קישור', on: { click: function(ev){ inp.select(); var b2 = ev.currentTarget, ok = function(){ b2.textContent = 'הועתק'; }; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(ok, function(){ try { document.execCommand('copy'); ok(); } catch (e) {} }); else { try { document.execCommand('copy'); ok(); } catch (e) {} } } } }),
           h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } } }),
           h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
+          confirmBtn('העבר לקישור מאובטח', function(){ cpRenew(cur).then(function(){ toast('נוצר קישור מאובטח חדש עם קוד ראשוני. הקישור הישן בוטל'); close(); cpOpen(S.clients.get(c.id) || c); }, function(e){ toast('הפעולה נכשלה: ' + String((e && (e.message || e.code)) || '').slice(0, 80)); }); }),
           confirmBtn('בטל את הקישור', function(){ FBX.pubc.del(tok).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
     }, function(e){
       box.textContent = '';

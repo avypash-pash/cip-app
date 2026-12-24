@@ -25,7 +25,7 @@
     if (Array.isArray(x)) { x.forEach(function(v){ bkStrip(v, parent); }); return x; }
     if (!x || typeof x !== 'object') return x;
     Object.keys(x).forEach(function(k){
-      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
+      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$|^cpCode/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
       else bkStrip(x[k], k);
     });
     return x;

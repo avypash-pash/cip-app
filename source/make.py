@@ -378,6 +378,7 @@ open('/home/claude/sa/dist/q.html','w',encoding='utf-8').write(_q)
 
 _c=open('/home/claude/sa/src/c.html',encoding='utf-8').read()
 if len(sys.argv)>=2:
+    _qp+=";"+open('/home/claude/sa/test/portalsim.js',encoding='utf-8').read()+";window.QPUBX.portal=function(n,d){return window.__portalSim(n,d,false)}"
     _qp+=";window.QPUBX.getc=function(t){var p=JSON.parse(localStorage.getItem('fake-pubc')||'{}');return Promise.resolve(p[t]||null)};window.QPUBX.req=function(o){var m=JSON.parse(localStorage.getItem('fake-reqs')||'{}');var id='r'+Date.now();m[id]=o;localStorage.setItem('fake-reqs',JSON.stringify(m));return Promise.resolve(id)};window.QPUBX.reqCancel=function(id){var m=JSON.parse(localStorage.getItem('fake-reqs')||'{}');if(m[id])m[id].status='withdrawn';localStorage.setItem('fake-reqs',JSON.stringify(m));return Promise.resolve()};"
 _c=_c.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp)
 open('/home/claude/sa/dist/c.html','w',encoding='utf-8').write(_c)
