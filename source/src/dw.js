@@ -88,3 +88,27 @@
     else box.append(h('div', { class: 'empty', text: week ? 'אין משימות, אחריות או ביקורי שירות לשבוע הקרוב.' : 'אין משימות, אחריות או ביקורי שירות להיום.' }));
     if (ahead.length > 5) box.append(h('div', { class: 'dwmore', text: 'ועוד ' + (ahead.length - 5) + ' משימות בלשונית משימות' }));
   }
+  /* ---------- כרטיסי הצעות: איקונים בשורה אחת, כפתורי מילה בשורה אחת ---------- */
+  function qTidy(){
+    var box = document.getElementById('qHistory'); if (!box) return;
+    box.querySelectorAll('li.payrow').forEach(function(li){
+      if (li.dataset.tidy === '1') return;
+      var kids = Array.from(li.children), head = kids.slice(0, 3), rest = kids.slice(3);
+      if (!rest.length) return;
+      var txt = [], ico = [], chips = [];
+      rest.forEach(function(k){
+        var isBtn = k.matches && k.matches('button.btn, a.btn');
+        if (isBtn) (k.classList.contains('iconly') ? ico : txt).push(k); else chips.push(k);
+      });
+      li.dataset.tidy = '1';
+      var grp = function(cls, items){ if (!items.length) return null; var d = document.createElement('div'); d.className = 'qg ' + cls; items.forEach(function(x){ d.append(x); }); return d; };
+      [grp('qgt', txt), grp('qgi', ico), grp('qgs', chips)].forEach(function(g){ if (g) li.append(g); });
+    });
+  }
+  try {
+    var qtT = null;
+    new MutationObserver(function(){ clearTimeout(qtT); qtT = setTimeout(qTidy, 120); }).observe(document.getElementById('app'), { childList: true, subtree: true });
+    var qst = document.createElement('style');
+    qst.textContent = '#v-quote #qHistory.list{grid-template-columns:minmax(0,1fr)}#qHistory .qg{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center;margin-top:8px}#qHistory .qg:empty{display:none}';
+    document.head.append(qst);
+  } catch (e) {}
