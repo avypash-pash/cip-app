@@ -3148,7 +3148,7 @@ firebase/app/dist/esm/index.esm.js:
     if (has(c, 'alarm')) secs.push({ title: 'אזעקה', rows: [['קוד משתמש ראשי', c.alMain], ['קוד מתקין', c.alInst]] });
     if (has(c, 'ic')) {
       secs.push({ title: 'אינטרקום', rows: [['סוג / חברה', c.icBrand], ['שם משתמש', c.icUser], ['סיסמה', c.icPass]] });
-      var icPdf = function(arr, kind){ (arr || []).forEach(function(d, i){ secs.push({ title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)), rows: [['דגם / מותג', d.m], ['מספר סידורי', d.s], ['כתובת IP', d.ip], ['משתמש', d.u], ['סיסמה', d.p], ['הערה', d.note]] }); }); };
+      var icPdf = function(arr, kind){ (arr || []).forEach(function(d, i){ secs.push({ title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : ''), rows: [['מיקום', d.loc], ['דגם / מותג', d.m], ['מספר סידורי', d.s], ['כתובת IP', d.ip], ['משתמש', d.u], ['סיסמה', d.p], ['הערה', d.note]] }); }); };
       icPdf(c.icPanels, 'פאנל חיצוני'); icPdf(c.icScreens, 'מסך');
     }
     return secs;
@@ -3735,7 +3735,8 @@ firebase/app/dist/esm/index.esm.js:
     if (has(c, 'ic')) {
       var icf = [fact('סוג / חברה', c.icBrand || '—'), userF('שם משתמש', c.icUser), secretF('icPass', 'סיסמה', c.icPass)];
       var icAdd = function(arr, kind, kp){ (arr || []).forEach(function(d, i){
-        var nm = kind + ' · ' + (d.n || (i + 1));
+        var nm = kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : '');
+        if (d.loc) icf.push(fact(nm + ' · מיקום', d.loc));
         if (d.m) icf.push(userF(nm + ' · דגם', d.m));
         if (d.s) icf.push(userF(nm + ' · מספר סידורי', d.s));
         if (d.ip) icf.push(userF(nm + ' · IP', d.ip));
@@ -3887,7 +3888,10 @@ firebase/app/dist/esm/index.esm.js:
   function icDevCard(box, kind, v){
     v = v || {};
     var grid = h('div', { class: 'grid' });
-    ICF.forEach(function(f){ grid.append(h('div', f[0] === 'note' ? { class: 'full' } : {}, h('label', { text: f[1] }), h('input', { class: 'icd-' + f[0] + ' ' + f[2], value: v[f[0]] || '', autocomplete: 'off', spellcheck: 'false' }))); });
+    ICF.forEach(function(f){ grid.append(h('div', f[0] === 'note' ? { class: 'full' } : {}, h('label', { text: (kind === 'מסך' && f[0] === 'n') ? 'שם' : f[1] }), h('input', { class: 'icd-' + f[0] + ' ' + f[2], value: v[f[0]] || '', autocomplete: 'off', spellcheck: 'false' })));
+      if (f[0] === 'n' && kind === 'מסך') grid.append(h('div', {}, h('label', { text: 'מיקום' }), h('input', { class: 'icd-loc', value: v.loc || '', autocomplete: 'off', spellcheck: 'false' }))); });
+    var mainCb = h('input', { type: 'checkbox', class: 'icd-main' }); mainCb.checked = !!v.main;
+    grid.append(h('label', { class: 'chk full' }, mainCb, h('span', { text: kind === 'מסך' ? 'מסך ראשי' : 'פאנל ראשי' })));
     var card = h('fieldset', { class: 'full sysf icd' }, h('legend', { text: kind }), grid,
       h('div', { class: 'row', style: 'margin-top:6px' }, h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר ' + kind, on: { click: function(){ card.remove(); } } })));
     box.append(card);
@@ -3896,7 +3900,9 @@ firebase/app/dist/esm/index.esm.js:
     var out = [];
     box.querySelectorAll('.icd').forEach(function(card){
       var o = {}; ICF.forEach(function(f){ o[f[0]] = $('.icd-' + f[0], card).value.trim(); });
-      if (ICF.some(function(f){ return o[f[0]]; })) out.push(o);
+      var lcEl = $('.icd-loc', card); if (lcEl && lcEl.value.trim()) o.loc = lcEl.value.trim();
+      var mnEl = $('.icd-main', card); if (mnEl && mnEl.checked) o.main = true;
+      if (o.loc || ICF.some(function(f){ return o[f[0]]; })) out.push(o);
     });
     return out;
   }
@@ -9269,4 +9275,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-0858";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-1228";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -272,6 +272,15 @@ mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c
 mrep("    save('quotes', q); bumpNext(num); autoCatalog(q.rows);","    save('quotes', q); bumpNext(num); autoCatalog(q.rows); try { qdDone(); } catch (e) {}")
 
 mrep("total = Number(c.dealTotal) || 0;\n    var totals = [];","total = dealIncl(c);\n    var totals = [];")
+# --- אינטרקום: "ראשי" לפאנל/מסך + שדה מיקום למסכים בלבד ---
+mrep("    ICF.forEach(function(f){ grid.append(h('div', f[0] === 'note' ? { class: 'full' } : {}, h('label', { text: f[1] }), h('input', { class: 'icd-' + f[0] + ' ' + f[2], value: v[f[0]] || '', autocomplete: 'off', spellcheck: 'false' }))); });",
+     "    ICF.forEach(function(f){ grid.append(h('div', f[0] === 'note' ? { class: 'full' } : {}, h('label', { text: (kind === 'מסך' && f[0] === 'n') ? 'שם' : f[1] }), h('input', { class: 'icd-' + f[0] + ' ' + f[2], value: v[f[0]] || '', autocomplete: 'off', spellcheck: 'false' })));\n      if (f[0] === 'n' && kind === 'מסך') grid.append(h('div', {}, h('label', { text: 'מיקום' }), h('input', { class: 'icd-loc', value: v.loc || '', autocomplete: 'off', spellcheck: 'false' }))); });\n    var mainCb = h('input', { type: 'checkbox', class: 'icd-main' }); mainCb.checked = !!v.main;\n    grid.append(h('label', { class: 'chk full' }, mainCb, h('span', { text: kind === 'מסך' ? 'מסך ראשי' : 'פאנל ראשי' })));")
+mrep("      var o = {}; ICF.forEach(function(f){ o[f[0]] = $('.icd-' + f[0], card).value.trim(); });\n      if (ICF.some(function(f){ return o[f[0]]; })) out.push(o);",
+     "      var o = {}; ICF.forEach(function(f){ o[f[0]] = $('.icd-' + f[0], card).value.trim(); });\n      var lcEl = $('.icd-loc', card); if (lcEl && lcEl.value.trim()) o.loc = lcEl.value.trim();\n      var mnEl = $('.icd-main', card); if (mnEl && mnEl.checked) o.main = true;\n      if (o.loc || ICF.some(function(f){ return o[f[0]]; })) out.push(o);")
+mrep("        var nm = kind + ' · ' + (d.n || (i + 1));\n        if (d.m) icf.push(userF(nm + ' · דגם', d.m));",
+     "        var nm = kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : '');\n        if (d.loc) icf.push(fact(nm + ' · מיקום', d.loc));\n        if (d.m) icf.push(userF(nm + ' · דגם', d.m));")
+mrep("title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)), rows: [['דגם / מותג', d.m],",
+     "title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : ''), rows: [['מיקום', d.loc], ['דגם / מותג', d.m],")
 mrep("    var total = Number(c.dealTotal) || 0, left = total - paid;","    var total = dealIncl(c), left = total - paid;")
 mrep("      var total = Number(c.dealTotal) || 0; if (!total) return;","      var total = dealIncl(c); if (!total) return;")
 mrep("return t + (Number(p.amount) || 0); }, 0), tot = Number(c.dealTotal) || 0;","return t + (Number(p.amount) || 0); }, 0), tot = dealIncl(c);")
