@@ -48,6 +48,10 @@ button{font:inherit;cursor:pointer;border-radius:14px;min-height:54px;width:100%
 button[disabled]{opacity:.45;cursor:default}
 button.sec{background:transparent;color:var(--mut);border-color:var(--line);font-weight:500;font-size:1rem;min-height:46px;margin-top:10px}
 .err{color:var(--red);margin-top:10px}
+.sigbox{border:1.5px dashed #b9c6d2;border-radius:14px;background:#fff;margin-top:6px;position:relative}
+.sigbox canvas{display:block;width:100%;height:150px;touch-action:none;border-radius:14px}
+.sigbox .hint{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#9aa8b6;pointer-events:none}
+.sigimg{display:block;max-width:240px;width:100%;margin:10px auto 0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px}
 .load{text-align:center;padding:60px 0;color:var(--mut)}
 .small{color:var(--mut);font-size:.85rem;text-align:center;margin-top:18px}
 </style>
@@ -96,15 +100,32 @@ button.sec{background:transparent;color:var(--mut);border-color:var(--line);font
     if (st === 'approved') app.append(el('div', { class: 'banner ok', text: 'ההצעה אושרה' + (d.answerName ? ' על ידי ' + d.answerName : '') + (d.answeredAt ? ' ב־' + day(d.answeredAt) : '') + '. תודה, ניצור איתך קשר בהמשך.' }));
     else if (st === 'declined') app.append(el('div', { class: 'banner no', text: 'סימנת שאינך מעוניין בהצעה. אם שינית את דעתך, צור קשר עם העסק.' }));
     else if (expired) app.append(el('div', { class: 'banner warn', text: 'תוקף ההצעה עבר. לאישור או לעדכון ההצעה צור קשר' + (d.bizPhone ? ' בטלפון ' + d.bizPhone : ' עם העסק') + '.' }));
+    if (st === 'approved' && typeof d.signature === 'string' && d.signature.indexOf('data:image/png;base64,') === 0) card.append(el('img', { class: 'sigimg', src: d.signature, alt: 'החתימה שלך' }));
     app.append(card);
     if (st === 'open' && !expired) {
       var nm = el('input', { type: 'text', id: 'nm', autocomplete: 'name', maxlength: '80' }), nt = el('textarea', { id: 'nt', rows: '2', maxlength: '400' });
+      var cv = el('canvas', { width: '480', height: '180', 'aria-label': 'אזור חתימה' }), sigHint = el('div', { class: 'hint', text: 'חתום כאן באצבע (לא חובה)' }), sigBox = el('div', { class: 'sigbox' }, cv, sigHint), signed = false, drawing = false, lastP = null;
+      var cx = cv.getContext('2d'); cx.lineWidth = 4; cx.lineCap = 'round'; cx.lineJoin = 'round'; cx.strokeStyle = '#12263f';
+      var pt = function(e){ var r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * cv.width / r.width, y: (e.clientY - r.top) * cv.height / r.height }; };
+      cv.addEventListener('pointerdown', function(e){ e.preventDefault(); drawing = true; lastP = pt(e); try { cv.setPointerCapture(e.pointerId); } catch (x) {} cx.beginPath(); cx.moveTo(lastP.x, lastP.y); cx.lineTo(lastP.x + 0.1, lastP.y + 0.1); cx.stroke(); signed = true; sigHint.hidden = true; });
+      cv.addEventListener('pointermove', function(e){ if (!drawing) return; e.preventDefault(); var p = pt(e); cx.beginPath(); cx.moveTo(lastP.x, lastP.y); cx.lineTo(p.x, p.y); cx.stroke(); lastP = p; });
+      var stopD = function(){ drawing = false; };
+      cv.addEventListener('pointerup', stopD); cv.addEventListener('pointercancel', stopD); cv.addEventListener('pointerleave', stopD);
+      var clr = el('button', { type: 'button', class: 'sec', text: 'נקה חתימה' });
+      clr.addEventListener('click', function(){ cx.clearRect(0, 0, cv.width, cv.height); signed = false; sigHint.hidden = false; });
+      var sigData = function(){
+        if (!signed) return '';
+        var u = cv.toDataURL('image/png');
+        if (u.length > 58000) { var c2 = document.createElement('canvas'); c2.width = cv.width / 2; c2.height = cv.height / 2; c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height); u = c2.toDataURL('image/png'); }
+        return u.length <= 58000 ? u : '';
+      };
       var ck = el('input', { type: 'checkbox', id: 'ck' }), ok = el('button', { type: 'button', text: 'אני מאשר/ת את ההצעה', disabled: 'disabled' }), msg = el('div', { class: 'err' });
       var check = function(){ if (nm.value.trim().length >= 2 && ck.checked) ok.removeAttribute('disabled'); else ok.setAttribute('disabled', 'disabled'); };
       nm.addEventListener('input', check); ck.addEventListener('change', check);
       var send = function(status){
         if (busy) return; busy = true; msg.textContent = '';
-        window.QPUBX.update(t, { status: status, answerName: nm.value.trim().slice(0, 80), answerNote: nt.value.trim().slice(0, 400), answeredAt: Date.now() })
+        var pl = { status: status, answerName: nm.value.trim().slice(0, 80), answerNote: nt.value.trim().slice(0, 400), answeredAt: Date.now() }, sg = status === 'approved' ? sigData() : '';
+        (sg ? window.QPUBX.update(t, Object.assign({ signature: sg }, pl)).catch(function(){ return window.QPUBX.update(t, pl); }) : window.QPUBX.update(t, pl))
           .then(function(){ busy = false; load(false); }, function(){ busy = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או צור קשר עם העסק.'; });
       };
       ok.addEventListener('click', function(){ if (!ok.hasAttribute('disabled')) send('approved'); });
@@ -113,6 +134,7 @@ button.sec{background:transparent;color:var(--mut);border-color:var(--line);font
       app.append(el('div', { class: 'card' }, el('b', { text: 'אישור ההצעה' }),
         el('label', { for: 'nm', text: 'שם מלא' }), nm,
         el('label', { for: 'nt', text: 'הערה (לא חובה)' }), nt,
+        el('label', { text: 'חתימה (לא חובה)' }), sigBox, clr,
         el('label', { class: 'chk', for: 'ck' }, ck, el('span', { text: 'אני מאשר/ת את ההצעה בסכום \u2066' + money(d.total) + '\u2069 כולל מע״מ ובתנאים המפורטים בה.' })),
         ok, no, msg));
       app.append(el('div', { class: 'small', text: 'אפשר לחזור לקישור הזה ולאשר מאוחר יותר' + (d.validText ? ', עד ' + d.validText : '') + '.' }));

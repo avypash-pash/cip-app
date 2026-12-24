@@ -54,6 +54,7 @@
     if (!d) return;
     var q = S.quotes.get(qid); if (!q) return;
     var st = d.status || 'open', ans = { status: st, name: d.answerName || '', note: d.answerNote || '', at: d.answeredAt || Date.now() };
+    if (typeof d.signature === 'string' && d.signature.indexOf('data:image/png;base64,') === 0 && d.signature.length <= 60000) ans.sig = d.signature;
     if (st === 'approved' && !QA.done[tok + st]) {
       QA.done[tok + st] = 1;
       if (q.status !== 'approved') approveQuote(q);
@@ -67,9 +68,21 @@
   function qaChips(q){
     var out = [], lv = q.qaToken ? QA.live[q.qaToken] : null;
     if (q.qaAnswer && q.qaAnswer.name) out.push(h('span', { class: 'chip ' + (q.qaAnswer.status === 'approved' ? 'ok' : ''), text: (q.qaAnswer.status === 'approved' ? 'אישר: ' : 'דחה: ') + q.qaAnswer.name }));
+    if (q.qaAnswer && q.qaAnswer.sig) out.push(h('button', { class: 'chip ok', type: 'button', text: 'חתום ✎', title: 'הצג חתימה', on: { click: function(ev){ ev.stopPropagation(); qaSigShow(q); } } }));
     else if (lv && lv.viewedAt && (lv.status || 'open') === 'open') out.push(h('span', { class: 'chip', text: 'הלקוח צפה בהצעה' }));
     else if (q.qaToken && lv) out.push(h('span', { class: 'chip', text: 'קישור לאישור נשלח' }));
     return out;
+  }
+  function qaSigShow(q){
+    var old = document.getElementById('qaDlg'); if (old) old.remove();
+    var a = q.qaAnswer || {}; if (!a.sig || a.sig.indexOf('data:image/png;base64,') !== 0) return;
+    var dlg = h('div', { id: 'qaDlg' }), box = h('div', { class: 'box' }); dlg.append(box); document.body.append(dlg);
+    var close = function(){ dlg.remove(); };
+    dlg.addEventListener('click', function(ev){ if (ev.target === dlg) close(); });
+    box.append(h('h3', { text: 'חתימת הלקוח · הצעה ' + q.number }),
+      h('div', { class: 'sub', text: (a.name || '') + (a.at ? ' · ' + new Date(a.at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '') }),
+      h('img', { src: a.sig, alt: 'חתימה', style: 'display:block;max-width:100%;background:#fff;border:1px solid #ccd;border-radius:10px;padding:6px;margin:10px 0' }),
+      h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } })));
   }
   function qaOpen(q){
     var old = document.getElementById('qaDlg'); if (old) old.remove();

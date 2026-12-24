@@ -205,7 +205,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
@@ -273,6 +273,14 @@ mrep("  function systemsPdf(c, sink){\n    var secs = systemsSecs(c);", "  funct
 if len(sys.argv)>=2:
     mrep("  function wbSets(){", "  window.__wbSets = function(){ return wbSets(); };\n  function wbSets(){")
 mrep("  setInterval(weeklyBackup, 3600000);", "  setInterval(weeklyBackup, 3600000);\n  window.addEventListener('cip-drive-ok', function(){ if (getDirty()) { clearTimeout(syncT); syncDrive(); } setTimeout(weeklyBackup, 1500); });")
+_hm='<div id="hmSum" class="sums"></div>'
+assert head.count(_hm)==1
+head=head.replace(_hm,'<div class="panel wide" style="margin-bottom:14px"><h3>סיכום</h3><div id="hmDW"></div></div>\n    '+_hm)
+mrep("    renderBring(); setTimeout(advisorAuto, 2500);","    renderBring(); try { dwRender(); } catch (e) {} setTimeout(advisorAuto, 2500);")
+mrep("  function save(kind, obj){\n    S[kind].set(obj.id, obj);","  function save(kind, obj){\n    if (kind === 'clients') obj = warAuto(obj);\n    S[kind].set(obj.id, obj);")
+mrep("save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now() }));","save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now(), approvedAt: cur.approvedAt || Date.now() }));")
+mrep("    $('#eWar').value = c && c.warMonths ? String(c.warMonths) : '';","    $('#eWar').value = c && c.warMonths ? String(c.warMonths) : (!c || c.warMonths == null ? '24' : '');")
+mrep("$('#hSvc').checked = !!c && (c.hasSvc != null ? !!c.hasSvc : !!(c.warMonths || c.serviceEvery || c.lastService));","$('#hSvc').checked = !c || (c.hasSvc != null ? !!c.hasSvc : (c.warMonths == null || !!(c.warMonths || c.serviceEvery || c.lastService)));")
 mrep("    var total = Number(c.dealTotal) || 0, left = total - paid;","    var total = dealIncl(c), left = total - paid;")
 mrep("      var total = Number(c.dealTotal) || 0; if (!total) return;","      var total = dealIncl(c); if (!total) return;")
 mrep("return t + (Number(p.amount) || 0); }, 0), tot = Number(c.dealTotal) || 0;","return t + (Number(p.amount) || 0); }, 0), tot = dealIncl(c);")

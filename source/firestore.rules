@@ -18,10 +18,14 @@ service cloud.firestore {
           && request.auth.uid == 'yCNMVCO9LpUBhpIspd65M7vdCRd2')
         || (resource.data.status == 'open'
           && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['status', 'answerName', 'answerNote', 'answeredAt', 'viewedAt'])
+              .hasOnly(['status', 'answerName', 'answerNote', 'answeredAt', 'viewedAt', 'signature'])
           && request.resource.data.status in ['open', 'approved', 'declined']
           && (!('answerName' in request.resource.data) || request.resource.data.answerName.size() <= 80)
-          && (!('answerNote' in request.resource.data) || request.resource.data.answerNote.size() <= 400));
+          && (!('answerNote' in request.resource.data) || request.resource.data.answerNote.size() <= 400)
+          && (!('signature' in request.resource.data)
+              || (request.resource.data.signature is string
+                  && request.resource.data.signature.size() <= 60000
+                  && request.resource.data.signature.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$'))));
     }
 
     // קישור אישי ללקוח: מערכות וחשבוניות בלבד. קריאה רק עם הקישור, כתיבה רק לבעלים.
