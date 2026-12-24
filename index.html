@@ -915,7 +915,6 @@ details.more[open]>summary{margin-bottom:12px}
   </section>
 
   <section id="v-home" hidden>
-    <div class="panel wide" style="margin-bottom:14px"><h3>סיכום</h3><div id="hmDW"></div></div>
     <div id="hmSum" class="sums"></div>
     <div id="hmMonth" style="margin-top:14px"><h3 style="margin:0 0 8px" id="hmMonthT"></h3><div class="sums" id="hmMonthS"></div></div>
     <div class="homegrid">
@@ -933,6 +932,7 @@ details.more[open]>summary{margin-bottom:12px}
       <div class="panel wide"><h3>דוח חודשי · כסף שנגבה</h3><div id="hmReport"></div></div>
       <div class="panel"><h3>לקוחות לפי סטטוס</h3><div id="hmStat" class="hmstat"></div></div>
     </div>
+    <div class="panel wide" style="margin-top:14px"><h3>סיכום</h3><div id="hmDW"></div></div>
   </section>
   <section id="v-debts" hidden>
     <div id="dbSum" class="sums"></div>
@@ -3783,7 +3783,7 @@ firebase/app/dist/esm/index.esm.js:
         h('span', { class: 'chip', text: 'מס׳ ' + q.number }),
         h('span', { class: 'nt', text: fmtDay(q.date) + ' · ' + (q.rows || []).length + ' פריטים' }),
         h('button', { class: 'btn sm', type: 'button', text: 'פתח', on: { click: function(){ setViewNow('quote'); loadQuote(q); } } }),
-        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ produceQuote(q); } } }),
+        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הופק ' + q.ez.num : 'הפק'), on: { click: function(){ produceQuote(q); } } }),
         h('button', { class: 'btn sm', type: 'button', text: 'ציוד', on: { click: function(){ gearOpen(q); } } }),
         qStatusBits(q)));
     });
@@ -5286,12 +5286,12 @@ firebase/app/dist/esm/index.esm.js:
         h('span', { class: 'nt', text: q.name + ' · ' + fmtDay(q.date) }),
         (!q.clientId || !S.clients.has(q.clientId)) ? h('button', { class: 'btn sm', type: 'button', text: 'שמור כלקוח', on: { click: function(){ saveQuoteClient(q); } } }) : null,
         h('button', { class: 'btn sm', type: 'button', text: 'פתח', on: { click: function(){ loadQuote(q); } } }),
-        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ produceQuote(q); } } }),
+        h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הופק ' + q.ez.num : 'הפק'), on: { click: function(){ produceQuote(q); } } }),
         h('button', { class: 'btn sm', type: 'button', text: 'שכפל', on: { click: function(){ dupQuote(q); } } }),
         h('button', { class: 'btn sm', type: 'button', text: 'לפרויקט', on: { click: function(){ quoteToProject(q); } } }),
         h('button', { class: 'btn sm', type: 'button', text: 'ציוד', on: { click: function(){ gearOpen(q); } } }),
         h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),
-        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),
+        h('button', { class: 'btn sm', type: 'button', text: 'קישור', title: 'קישור לאישור הלקוח', on: { click: function(){ qaOpen(q); } } }),
         mcp ? h('button', { class: 'btn sm', type: 'button', text: 'טיוטה בג׳ימייל', on: { click: function(){ quoteToMail(q); } } }) : null,
         qStatusBits(q),
         confirmBtn('מחק', function(){ remove('quotes', q.id); })));
@@ -9219,8 +9219,10 @@ firebase/app/dist/esm/index.esm.js:
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
     mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>'
   };
+  IC.link = "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>";
   try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}
   var ICMAP = [
+    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
     [/^(מחק|הסר)$/, 'trash', 1], [/^מחק/, 'trash'], [/^מצב (כהה|רגיל)/, 'moon'], [/טביעת אצבע/, 'finger'], [/^(צור כניסה|כניסה וסיסמה|חסום מערכת|שחרר חסימה)/, 'lock'], [/^הצעה חדשה/, 'plus'], [/^מלא את ההצעה/, 'spark'], [/^עצור/, 'x'], [/^העלה/, 'upload'], [/^רענן/, 'refresh'], [/^פתח תיקייה/, 'folder'], [/^שכפל/, 'copy'], [/^לפרויקט/, 'folder'], [/^רשום תשלום|^עדכן סכום/, 'coin'], [/^(בעוד |היום ב|מחר ב|בלי מועד|להיום בלבד)/, 'clock'], [/^(פתח)$/, 'open', 2], [/^הפקה$/, 'pdf'], [/^PDF$/, 'pdfb', 2], [/ייצוא PDF|הורד PDF|קובץ PDF/, 'pdf'], [/וואטסאפ|ווצאפ|WhatsApp/, 'wab', 2],
     [/טיוטה בג/, 'gmd', 2], [/^מייל/, 'gm', 2], [/^דרייב$/, 'drv', 2], [/שמור בדרייב/, 'cloud'], [/שחזר מדרייב|^שחזור/, 'restore'],
     [/^ערוך|^עריכה/, 'edit'], [/^חזרה/, 'back'], [/^חיפוש$/, 'search'], [/שמור כלקוח/, 'userplus'], [/^(לקוח חדש)/, 'userplus'], [/משימה חדשה|^הוסף|^\+|^＋|מוצר חדש|חוב חדש/, 'plus'],
@@ -9515,4 +9517,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-2221";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-2250";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

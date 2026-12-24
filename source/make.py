@@ -216,7 +216,7 @@ def mrep(old,new):
     global main
     assert main.count(old)==1,('main anchor',old[:70])
     main=main.replace(old,new)
-mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),")
+mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור', title: 'קישור לאישור הלקוח', on: { click: function(){ qaOpen(q); } } }),")
 mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
 main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק ב־EasyCount';")
 mrep("    saveFile('cip-backup-' + toDay(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'הגיבוי נשמר');",
@@ -236,7 +236,7 @@ mrep("      h('div', { class: 't-actions' },\n        h('button', { class: 'btn 
 mrep("      h('div', { class: 'qact' },\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר',",
      "      h('div', { class: 'qact' },\n        h('button', { class: 'btn sm ghost qpk', type: 'button', text: 'מהקטלוג', on: { click: function(){ qRowPick(row); } } }),\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר',")
 
-main=main.replace("h('button', { class: 'btn sm', type: 'button', text: 'הפקה', on: { click: function(){ produceQuote(q); } } }),","h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ produceQuote(q); } } }),")
+main=main.replace("h('button', { class: 'btn sm', type: 'button', text: 'הפקה', on: { click: function(){ produceQuote(q); } } }),","h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'הופק ' + q.ez.num : 'הפק'), on: { click: function(){ produceQuote(q); } } }),")
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")
 mrep("    var stEl = $('#dSteps'); stEl.textContent = '';","    try { flRender(c); } catch (e) {}\n    try { dsBal(c); } catch (e) {}\n    var stEl = $('#dSteps'); stEl.textContent = '';")
@@ -273,9 +273,9 @@ mrep("  function systemsPdf(c, sink){\n    var secs = systemsSecs(c);", "  funct
 if len(sys.argv)>=2:
     mrep("  function wbSets(){", "  window.__wbSets = function(){ return wbSets(); };\n  function wbSets(){")
 mrep("  setInterval(weeklyBackup, 3600000);", "  setInterval(weeklyBackup, 3600000);\n  window.addEventListener('cip-drive-ok', function(){ if (getDirty()) { clearTimeout(syncT); syncDrive(); } setTimeout(weeklyBackup, 1500); });")
-_hm='<div id="hmSum" class="sums"></div>'
+_hm='  </section>\n  <section id="v-debts" hidden>'
 assert head.count(_hm)==1
-head=head.replace(_hm,'<div class="panel wide" style="margin-bottom:14px"><h3>סיכום</h3><div id="hmDW"></div></div>\n    '+_hm)
+head=head.replace(_hm,'    <div class="panel wide" style="margin-top:14px"><h3>סיכום</h3><div id="hmDW"></div></div>\n'+_hm)
 mrep("    renderBring(); setTimeout(advisorAuto, 2500);","    renderBring(); try { dwRender(); } catch (e) {} setTimeout(advisorAuto, 2500);")
 mrep("  function save(kind, obj){\n    S[kind].set(obj.id, obj);","  function save(kind, obj){\n    if (kind === 'clients') obj = warAuto(obj);\n    S[kind].set(obj.id, obj);")
 mrep("save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now() }));","save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now(), approvedAt: cur.approvedAt || Date.now() }));")
@@ -313,7 +313,7 @@ mrep("    rows.forEach(function(r, i){ $('.lg-n', r).placeholder = 'מיקום �
 mrep("  $('#eCams').addEventListener('input', syncCamRows);","  $('#eCams').addEventListener('input', syncCamRows);\n  try { $('#eLogins').previousElementSibling.before(camAuto($('#eLogins'), $('#eCamPass'))); } catch (e) {}")
 mrep("    card._lbox = lbox;","    card._lbox = lbox;\n    try { $('.lhead', card).before(camAuto(lbox, $('.x-camPass', card))); } catch (e) {}")
 mrep("    $('#eCams').value = c && c.cams != null ? c.cams : '';","    document.querySelectorAll('#editor .camauto input').forEach(function(i){ i.value = ''; });\n    $('#eCams').value = c && c.cams != null ? c.cams : '';")
-mrep("  var ICMAP = [","  try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}\n  var ICMAP = [")
+mrep("  var ICMAP = [","  IC.link = \"<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>\";\n  try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}\n  var ICMAP = [\n    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \\d+$/, 'check'],")
 mrep("projects: new Map(), tithe: new Map() };","projects: new Map(), tithe: new Map(), workers: new Map(), shifts: new Map() };")
 mrep("      (o.tithe || []).forEach(function(c){ S.tithe.set(c.id, c); });","      (o.tithe || []).forEach(function(c){ S.tithe.set(c.id, c); });\n      (o.workers || []).forEach(function(c){ S.workers.set(c.id, c); });\n      (o.shifts || []).forEach(function(c){ S.shifts.set(c.id, c); });")
 mrep("tithe: Array.from(S.tithe.values()) })); } catch (e) {}","tithe: Array.from(S.tithe.values()), workers: Array.from(S.workers.values()), shifts: Array.from(S.shifts.values()) })); } catch (e) {}")
