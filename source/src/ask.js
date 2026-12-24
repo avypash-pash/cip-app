@@ -17,7 +17,7 @@
     var send = h('button', { class: 'btn primary', type: 'button', text: 'שלח' });
     var ctx = h('input', { type: 'checkbox', id: 'askCtx', checked: 'checked' }), deep = h('input', { type: 'checkbox', id: 'askDeep' });
     var newc = h('button', { class: 'btn sm ghost', type: 'button', text: 'שיחה חדשה' }), cls = h('button', { class: 'btn sm ghost', type: 'button', text: 'סגור' });
-    var ov = h('div', { id: 'askOv', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'שאל את Claude', style: 'position:fixed;inset:0;z-index:92;background:var(--bg,#fff);color:var(--ink,#12263f);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)' },
+    var ov = h('div', { id: 'askOv', role: 'dialog', 'aria-label': 'שאל את Claude', style: 'position:fixed;right:10px;bottom:calc(146px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100vw - 20px));height:min(64vh,560px);z-index:92;background:var(--bg,#fff);color:var(--ink,#12263f);display:flex;flex-direction:column;border:1px solid var(--line,#dde);border-radius:16px;box-shadow:0 8px 32px rgba(10,25,45,.35);overflow:hidden' },
       h('div', { style: 'display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line,#dde)' }, h('b', { text: 'שאל את Claude' }), h('div', { style: 'display:flex;gap:8px' }, newc, cls)),
       log,
       h('div', { style: 'padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;font-size:.9em;border-top:1px solid var(--line,#dde)' },
@@ -50,3 +50,12 @@
     document.body.append(ov); paint(); setTimeout(function(){ try { ta.focus(); } catch (e) {} }, 60);
   }
   (function(){ var b = document.getElementById('bAsk'); if (b) b.addEventListener('click', function(){ var m = document.getElementById('menu'); if (m && m.removeAttribute) try { m.open = false; } catch (e) {} askOpen(); }); })();
+  /* כפתור צף לשיחה עם Claude, מכל מסך */
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = '#askFab{position:fixed;right:12px;bottom:calc(82px + env(safe-area-inset-bottom,0px));z-index:91;width:56px;height:56px;border-radius:50%;border:0;background:var(--blue,#0b3555);color:#fff;font-size:26px;line-height:1;box-shadow:0 4px 14px rgba(10,25,45,.4);cursor:pointer;display:flex;align-items:center;justify-content:center}#askOv input[type=checkbox]{width:auto;min-width:0;flex:none;margin:0}#askOv label{width:auto;margin:0}#askFab:active{transform:scale(.94)}body:has(#lock:not([hidden])) #askFab,body:has(#fbGate:not([hidden])) #askFab{display:none}@media print{#askFab,#askOv{display:none!important}}';
+    document.head.appendChild(st);
+    var f = h('button', { id: 'askFab', type: 'button', 'aria-label': 'שאל את Claude', title: 'שאל את Claude', text: '💬' });
+    f.addEventListener('click', askOpen);
+    document.body.append(f);
+  })();
