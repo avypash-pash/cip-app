@@ -158,7 +158,8 @@
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   async function cpRenew(c){
     var tok = c.cpToken;
-    if (tok) { await FBX.pubc.del(tok); try { await FBX.fn('portalDelete', { token: tok }); } catch (e) {} }
+    /* קודם מבטלים את הגישה בשרת. אם זה נכשל, עוצרים ולא נוגעים בכלום, כדי שלא תישאר גישה ישנה פעילה */
+    if (tok) { await FBX.fn('portalDelete', { token: tok }); await FBX.pubc.del(tok); }
     var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2);
     ['cpToken', 'cpSrv', 'cpCode', 'cpCodeAt', 'cpPin', 'cpPinUsed'].forEach(function(k){ delete n[k]; });
     save('clients', n);
@@ -201,7 +202,7 @@
             h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank', 'noopener'); } } }),
             h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
             confirmBtn('קישור וקוד חדשים', function(){ cpRenew(cur).then(function(){ toast('נוצרו קישור וקוד חדשים. הקישור הישן בוטל'); close(); cpOpen(S.clients.get(c.id) || c); }, function(e){ toast('הפעולה נכשלה: ' + String((e && (e.message || e.code)) || '').slice(0, 80)); }); }),
-            confirmBtn('בטל את הקישור', function(){ Promise.all([FBX.pubc.del(tok), FBX.fn('portalDelete', { token: tok })]).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; delete n.cpSrv; delete n.cpCode; delete n.cpCodeAt; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
+            confirmBtn('בטל את הקישור', function(){ FBX.fn('portalDelete', { token: tok }).then(function(){ return FBX.pubc.del(tok); }).then(function(){ var c2 = S.clients.get(c.id) || c, n = Object.assign({}, c2); delete n.cpToken; delete n.cpSrv; delete n.cpCode; delete n.cpCodeAt; save('clients', n); toast('הקישור בוטל'); close(); }, function(){ toast('הביטול נכשל'); }); })));
         return;
       }
       box.append(h('h3', { text: 'קישור אישי ל' + (cur.name || 'לקוח') }),

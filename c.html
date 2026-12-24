@@ -1302,8 +1302,8 @@ firebase/app/dist/esm/index.esm.js:
   function srvCard(d){
     var secret = '', inp = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'קוד ראשוני או סיסמה', 'aria-label': 'קוד או סיסמה', style: 'direction:ltr;text-align:center;font-size:1.15rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box' });
     inp.type = 'password';
-    var rem = el('input', { type: 'checkbox', id: 'remPw', checked: 'checked' });
-    var remL = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, rem, el('span', { text: 'זכור אותי במכשיר הזה' }));
+    var rem = el('input', { type: 'checkbox', id: 'remPw' });
+    var remL = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, rem, el('span', { text: 'זכור אותי במכשיר הזה (רק במכשיר אישי)' }));
     var msg = el('div', { style: 'color:#b3261e;min-height:1.3em;margin-top:6px', text: '' });
     var btn = el('button', { type: 'button', class: 'sm', style: 'margin-top:8px;width:100%;min-height:46px', text: 'כניסה' });
     var intro = el('div', { style: 'margin-bottom:8px', text: 'הסיסמאות מוגנות. הקלד את הקוד שקיבלת מהעסק. בכניסה הראשונה תבחר סיסמה משלך, ואחר כך תיכנס רק איתה.' });
