@@ -220,8 +220,9 @@
       var api = window.GDRV.api, q = "name = 'CIP גיבויים' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
       var fj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + encodeURIComponent(q))).json(), fid = fj.files && fj.files[0] && fj.files[0].id;
       if (!fid) fid = (await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: 'CIP גיבויים', contentMimeType: 'application/vnd.google-apps.folder' })).payload.id;
-      var n = new Date(), nm = 'cip-backup-' + toDay(n) + '-' + ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2) + '.json';
-      await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup()) });
+      var n = new Date(), nm = 'cip-backup-' + toDay(n) + '-' + ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2) + '.enc.json';
+      var bkt; try { bkt = await BKX.pack(); } catch (e0) { if (e0 && e0.code === 'nopw') { if (manual) BKX.setPw(function(){ bkRun(true); }); return; } throw e0; }
+      await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: bkt });
       var lj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&orderBy=createdTime desc&pageSize=100&q=' + encodeURIComponent("'" + fid + "' in parents and trashed = false"))).json();
       var old = (lj.files || []).slice(8);
       for (var i = 0; i < old.length; i++) { try { await window.CIP_MCP.callTool('Google Drive', 'trash_file', { fileId: old[i].id }); } catch (e) {} }

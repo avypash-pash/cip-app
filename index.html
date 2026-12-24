@@ -771,12 +771,15 @@ details.more[open]>summary{margin-bottom:12px}
         <div class="menu-list">
           <button class="btn sm" id="bSettings" type="button">פרטי העסק</button>
           <button class="btn sm" id="bCatalog" type="button">מוצרים</button>
+          <button class="btn sm" id="bAsk" type="button">שאל את Claude</button>
           <button class="btn sm" id="bAdvisor" type="button">יועץ המערכת</button>
           <button class="btn sm" id="bLock" type="button">כניסה וסיסמה</button>
           <button class="btn sm" id="bBackup" type="button">גיבוי</button>
           <button class="btn sm" id="bRestore" type="button">שחזור</button>
           <button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>
           <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>
+          <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>
+          <button class="btn sm" id="bCpAu" type="button">בדיקת הצפנת קישורי לקוחות</button>
           <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>
           <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>
           <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>
@@ -2762,7 +2765,7 @@ firebase/app/dist/esm/index.esm.js:
     opts = opts || {};
     var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     if (window.CIP_SRV && CIP_SRV.st && CIP_SRV.st.ai && window.FBX && FBX.fn) {
-      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
+      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
     var key = AK.get();
@@ -2771,7 +2774,7 @@ firebase/app/dist/esm/index.esm.js:
     if (opts.model) model = opts.model;
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
     if (!/^sk-/.test(key)) {
-      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; });
+      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }); if (opts.system && gc.length) gc[0].parts[0].text = opts.system + '\n\n' + gc[0].parts[0].text;
       var GM = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
       function tryG(n){
         return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GM[n] + ':generateContent', { method: 'POST', signal: opts.signal || ctl.signal,
@@ -2790,7 +2793,7 @@ firebase/app/dist/esm/index.esm.js:
     }
     return fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal || ctl.signal,
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: model, max_tokens: 4096, messages: msgs }) }).then(function(r){
+      body: JSON.stringify(Object.assign({ model: model, max_tokens: 4096, messages: msgs }, opts.system ? { system: opts.system } : {})) }).then(function(r){
         return r.json().then(function(j){
           if (!r.ok) { if (r.status === 401) AK.set(''); throw { code: r.status === 401 ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) }; }
           var t = (j.content || []).map(function(c){ return c.text || ''; }).join('');
@@ -3444,6 +3447,7 @@ firebase/app/dist/esm/index.esm.js:
         t.note ? h('div', { class: 't-note', text: t.note }) : null,
         OPENT === t.id ? taskDetails(t) : null),
       h('div', { class: 't-actions' },
+        taskClientOf(t) ? h('button', { class: 'btn sm primary', type: 'button', text: 'כרטיס לקוח', on: { click: function(){ openClientFromTask(t); } } }) : null,
         h('button', { class: 'btn sm ghost', type: 'button', text: OPENT === t.id ? 'סגור פרטים' : 'פרטים', on: { click: function(){ OPENT = OPENT === t.id ? null : t.id; renderTasks(); } } }),
         (!t.done && t.due) ? h('button', { class: 'btn sm ghost', type: 'button', text: 'דחה שעה', on: { click: function(){ snooze(t, 'hour'); } } }) : null,
         (!t.done && t.due) ? h('button', { class: 'btn sm ghost', type: 'button', text: 'דחה למחר', on: { click: function(){ snooze(t, 'tomorrow'); } } }) : null,
@@ -4649,7 +4653,7 @@ firebase/app/dist/esm/index.esm.js:
       tasks: Array.from(S.tasks.values()), clients: Array.from(S.clients.values()), settings: Array.from(S.settings.values()), products: Array.from(S.products.values()), quotes: Array.from(S.quotes.values()), debts: Array.from(S.debts.values()), projects: Array.from(S.projects.values()), tithe: Array.from(S.tithe.values()), workers: Array.from(S.workers.values()), shifts: Array.from(S.shifts.values()) };
   }
   $('#bBackup').addEventListener('click', function(){
-    saveFile('cip-backup-' + toDay(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'הגיבוי נשמר');
+    BKX.pack().then(function(t){ saveFile('cip-backup-' + toDay(new Date()) + '.enc.json', t, 'הגיבוי המוצפן נשמר'); }, function(e){ if (e && e.code === 'nopw') BKX.setPw(function(){ $('#bBackup').click(); }); else toast('ההצפנה נכשלה'); });
   });
   $('#bRestore').addEventListener('click', function(){ $('#fRestore').click(); });
   $('#fRestore').addEventListener('change', function(e){
@@ -4660,7 +4664,8 @@ firebase/app/dist/esm/index.esm.js:
     r.readAsText(f);
   });
   function restoreFromText(txt){
-      var o;
+      var o, o0 = null; try { o0 = JSON.parse(txt); } catch (e0) {}
+      if (o0 && o0.app === 'cip-field-board-enc') { BKX.ask(o0).then(function(pt){ if (pt) restoreFromText(pt); }); return; }
       try { o = JSON.parse(txt); } catch (err) { toast('הקובץ אינו גיבוי תקין'); return; }
       if (!o || o.app !== 'cip-field-board' || !Array.isArray(o.clients) || !Array.isArray(o.tasks)) { toast('הקובץ אינו גיבוי של המערכת'); return; }
       var okDoc = function(d){ return d && typeof d === 'object' && !Array.isArray(d) && /^[A-Za-z0-9_.~:@+-]{1,100}$/.test(String(d.id)) && String(d.id) !== '.' && String(d.id) !== '..'; };
@@ -4895,7 +4900,7 @@ firebase/app/dist/esm/index.esm.js:
     driveBusy = true; var ok = false;
     try {
       var live = Object.assign({}, m0.xLiveFilesX || {});
-      var jobs = [{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) } }];
+      var jobs = [{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: BKX.live() } }];
       var XT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xlsxJobs = null;
       try {
         xlsxJobs = [];
@@ -4944,7 +4949,7 @@ firebase/app/dist/esm/index.esm.js:
     if (!S.clients.size && !S.tasks.size) return;
     driveBusy = true;
     try {
-      await driveUpload('CIP-backup-weekly-' + toDay(new Date()) + '.json', { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) }, 'גיבויים שבועיים');
+      var wbt = await BKX.pack(); await driveUpload('CIP-backup-weekly-' + toDay(new Date()) + '.enc.json', { contentMimeType: 'application/json', textContent: wbt }, 'גיבויים שבועיים');
       save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { lastWeekly: Date.now() }));
     } catch (e) {}
     driveBusy = false; showDriveInfo();
@@ -4972,7 +4977,8 @@ firebase/app/dist/esm/index.esm.js:
     driveBusy = true; toast('שומר בדרייב…');
     try {
       var name = 'CIP-backup-' + toDay(new Date()) + '-' + pad(new Date().getHours()) + pad(new Date().getMinutes()) + '.json';
-      await driveUpload(name, { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) });
+      var dbt; try { dbt = await BKX.pack(); } catch (e0) { driveBusy = false; if (e0 && e0.code === 'nopw') BKX.setPw(function(){ $('#bDrive').click(); }); else toast('ההצפנה נכשלה'); return; }
+      await driveUpload(name.replace(/\.json$/, '.enc.json'), { contentMimeType: 'application/json', textContent: dbt });
       save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { lastDrive: Date.now() }));
       toast('הגיבוי נשמר בדרייב, בתיקייה C.I.P');
     } catch (e) { toast(mcpMsg(e, 'Google Drive')); }
@@ -5155,6 +5161,7 @@ firebase/app/dist/esm/index.esm.js:
       h('input', { class: 'q-price ltr', type: 'number', min: '0', step: 'any', 'aria-label': 'מחיר ליחידה לפני מע״מ', placeholder: 'מחיר', value: v.price != null ? v.price : '' }),
       h('input', { class: 'q-cost ltr', type: 'number', min: '0', step: 'any', 'aria-label': 'עלות שלי, לא מודפס בהצעה', placeholder: 'עלות שלי', value: v.cost ? v.cost : '' }),
       h('div', { class: 'qact' },
+        h('button', { class: 'btn sm ghost qpk', type: 'button', text: 'מהקטלוג', on: { click: function(){ qRowPick(row); } } }),
         h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר', on: { click: function(){
           var d = $('.q-desc', row).value.trim(), pv = $('.q-price', row).value;
           if (!d || pv === '' || Number(pv) < 0) { toast('הזן תיאור ומחיר כדי לשמור בקטלוג'); return; }
@@ -6234,15 +6241,27 @@ firebase/app/dist/esm/index.esm.js:
     var id = 'qd-' + ((f && f.id) || newId());
     if (S.settings.has(id)) return 'dup';
     save('settings', { id: id, file: (f && f.id) || '', at: Date.now(), client: d.client, summary: d.summary, rows: d.rows, notes: d.notes, state: 'new' });
+    try { qdClient(d.client); } catch (e) {}
     return true;
+  }
+  /* הלקוח של הטיוטה: נמצא לפי שם (גם בכתיב מעט שונה), ואם אין, נוסף לרשימת הלקוחות */
+  function qdClient(cl){
+    var nm = String(cl && cl.name || '').trim(); if (!nm) return null;
+    var c = clientNamed(nm), nn = impNorm(nm);
+    if (!c && nn) S.clients.forEach(function(x){ if (!c && impNorm(x.name) === nn) c = x; });
+    if (c) return c;
+    c = newClientFrom({ name: nm, phone: cl.phone, email: cl.email, address: cl.address });
+    save('clients', c);
+    return c;
   }
   function qdProduct(desc){
     var n = impNorm(desc), best = null;
     S.products.forEach(function(p){ var pn = impNorm(p.name); if (!pn) return; if (pn === n) best = best && impNorm(best.name) === n ? best : p; else if (!best && (pn.indexOf(n) >= 0 || n.indexOf(pn) >= 0) && Math.min(pn.length, n.length) >= 5) best = p; });
     return best;
   }
+  window.QDX = { ingest: function(t, f){ return qdIngest(t, f); } };
   function qdOpen(it){
-    var c = clientNamed(it.client.name) || null;
+    var c = null; try { c = qdClient(it.client); } catch (e) {}
     openQuote(c);
     if (!c) { $('#qName').value = it.client.name; $('#qPhone').value = it.client.phone || ''; $('#qEmail').value = it.client.email || ''; $('#qAddr').value = it.client.address || ''; syncSaveClient(); }
     var miss = 0;
@@ -6531,8 +6550,9 @@ firebase/app/dist/esm/index.esm.js:
       var api = window.GDRV.api, q = "name = 'CIP גיבויים' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
       var fj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&q=' + encodeURIComponent(q))).json(), fid = fj.files && fj.files[0] && fj.files[0].id;
       if (!fid) fid = (await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: 'CIP גיבויים', contentMimeType: 'application/vnd.google-apps.folder' })).payload.id;
-      var n = new Date(), nm = 'cip-backup-' + toDay(n) + '-' + ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2) + '.json';
-      await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup()) });
+      var n = new Date(), nm = 'cip-backup-' + toDay(n) + '-' + ('0' + n.getHours()).slice(-2) + ('0' + n.getMinutes()).slice(-2) + '.enc.json';
+      var bkt; try { bkt = await BKX.pack(); } catch (e0) { if (e0 && e0.code === 'nopw') { if (manual) BKX.setPw(function(){ bkRun(true); }); return; } throw e0; }
+      await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: bkt });
       var lj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&orderBy=createdTime desc&pageSize=100&q=' + encodeURIComponent("'" + fid + "' in parents and trashed = false"))).json();
       var old = (lj.files || []).slice(8);
       for (var i = 0; i < old.length; i++) { try { await window.CIP_MCP.callTool('Google Drive', 'trash_file', { fileId: old[i].id }); } catch (e) {} }
@@ -6549,6 +6569,189 @@ firebase/app/dist/esm/index.esm.js:
     box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי שבועי' }), h('div', { class: 'v', text: d === null ? 'טרם' : d + ' ימים' }), h('div', { class: 'sub', text: 'לחץ לגיבוי לדרייב' })));
   }
   setTimeout(function(){ try { if (S.settings.size && bkDue() && window.GDRV && window.GDRV.has()) bkRun(false); } catch (e) {} }, 6000);
+
+  /* ---------- גיבוי מוצפן בסיסמה (AES-GCM, PBKDF2) ---------- */
+  var BKK = 'cip-bkpw';
+  function bkpwGet(){ try { return localStorage.getItem(BKK) || ''; } catch (e) { return ''; } }
+  function bkB64(buf){ var u = new Uint8Array(buf), o = '', i; for (i = 0; i < u.length; i += 0x8000) o += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(o); }
+  function bkUn(s){ var b = atob(s), u = new Uint8Array(b.length), i; for (i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  async function bkKey(pw, salt, it){
+    var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: it, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function bkEnc(text, pw){
+    var salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12)), it = 250000;
+    var key = await bkKey(pw, salt, it), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode(text));
+    return JSON.stringify({ app: 'cip-field-board-enc', v: 1, kdf: 'PBKDF2-SHA256', it: it, salt: bkB64(salt), iv: bkB64(iv), data: bkB64(ct) });
+  }
+  async function bkDec(o, pw){
+    try {
+      var key = await bkKey(pw, bkUn(o.salt), Number(o.it) || 250000);
+      var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bkUn(o.iv) }, key, bkUn(o.data));
+      return new TextDecoder().decode(pt);
+    } catch (e) { return null; }
+  }
+  /* בלי סיסמאות: לקובץ הנתונים החי שמסתנכרן לדרייב */
+  function bkStrip(x, parent){
+    if (Array.isArray(x)) { x.forEach(function(v){ bkStrip(v, parent); }); return x; }
+    if (!x || typeof x !== 'object') return x;
+    Object.keys(x).forEach(function(k){
+      if (/pass|pwd|^alMain$|^cpPin|^cpPinUsed$/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
+      else bkStrip(x[k], k);
+    });
+    return x;
+  }
+  function bkDlg(title, fields, okText, onOk){
+    var old = document.getElementById('bkDlg'); if (old) old.remove();
+    var err = h('div', { style: 'color:#b3261e;min-height:1.2em;font-weight:700', role: 'alert' });
+    var inputs = fields.map(function(f){ return h('input', { type: 'password', placeholder: f, autocomplete: 'off', style: 'width:100%;direction:ltr;text-align:center', 'aria-label': f }); });
+    var ok = h('button', { class: 'btn primary', type: 'button', text: okText });
+    var no = h('button', { class: 'btn ghost', type: 'button', text: 'ביטול' });
+    var dlg = h('div', { id: 'bkDlg', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'askbox' },
+      h('h3', { text: title }), h('div', { style: 'display:grid;gap:10px;margin:10px 0' }, inputs), err, h('div', { class: 'invbtns' }, ok, no)));
+    var close = function(v){ dlg.remove(); if (dlg._done) dlg._done(v); };
+    no.addEventListener('click', function(){ close(null); });
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) close(null); });
+    ok.addEventListener('click', function(){ Promise.resolve(onOk(inputs.map(function(i){ return i.value; }), err)).then(function(r){ if (r !== false) close(r === undefined ? true : r); }); });
+    inputs.forEach(function(i){ i.addEventListener('keydown', function(e){ if (e.key === 'Enter') ok.click(); }); });
+    document.body.append(dlg); setTimeout(function(){ inputs[0].focus(); }, 50);
+    return new Promise(function(res){ dlg._done = res; });
+  }
+  function bkSetPw(after){
+    var has = !!bkpwGet();
+    bkDlg(has ? 'החלפת סיסמת גיבוי' : 'הגדרת סיסמת גיבוי', ['סיסמה חדשה (לפחות 8 תווים)', 'הקלד שוב את הסיסמה'], 'שמור סיסמה', function(v, err){
+      if (v[0].length < 8) { err.textContent = 'הסיסמה צריכה להיות לפחות 8 תווים'; return false; }
+      if (v[0] !== v[1]) { err.textContent = 'שתי הסיסמאות לא זהות'; return false; }
+      try { localStorage.setItem(BKK, v[0]); } catch (e) { err.textContent = 'לא ניתן לשמור במכשיר'; return false; }
+      toast(has ? 'סיסמת הגיבוי הוחלפה. גיבויים ישנים נפתחים עם הסיסמה הישנה' : 'סיסמת הגיבוי נשמרה. מעכשיו הגיבויים מוצפנים');
+    }).then(function(r){ if (r && after) after(); });
+  }
+  /* גיבוי מוצפן כטקסט. זורק {code:'nopw'} אם לא הוגדרה סיסמה */
+  async function bkPack(){
+    var pw = bkpwGet(); if (!pw) throw { code: 'nopw' };
+    return bkEnc(JSON.stringify(buildBackup()), pw);
+  }
+  function bkLive(){ return JSON.stringify(bkStrip(JSON.parse(JSON.stringify(buildBackup()))), null, 2); }
+  /* שחזור: מבקש סיסמה, מחזיר את הטקסט המפוענח או null */
+  async function bkAsk(o){
+    var saved = bkpwGet();
+    if (saved) { var t0 = await bkDec(o, saved); if (t0) return t0; }
+    return bkDlg('גיבוי מוצפן', ['סיסמת הגיבוי'], 'פתח', async function(v, err){
+      var t = await bkDec(o, v[0]);
+      if (!t) { err.textContent = 'סיסמה שגויה'; return false; }
+      return t;
+    }).then(function(r){ return typeof r === 'string' ? r : null; });
+  }
+  window.BKX = { has: function(){ return !!bkpwGet(); }, pack: bkPack, live: bkLive, ask: bkAsk, setPw: bkSetPw };
+  (function(){ var b = document.getElementById('bBkPw'); if (b) { var lab = function(){ b.textContent = bkpwGet() ? 'סיסמת גיבוי ✓ (לחץ להחלפה)' : 'סיסמת גיבוי (הצפנה)'; }; lab(); b.addEventListener('click', function(){ bkSetPw(lab); }); } })();
+
+  /* ---------- כרטיס לקוח ישירות מהמשימה ---------- */
+  function taskClientOf(t){
+    return (t.clientId && S.clients.get(t.clientId)) || (t.clientName && clientNamed(t.clientName)) || (t.title && clientNamed(t.title)) || null;
+  }
+  function openClientFromTask(t){
+    var c = taskClientOf(t); if (!c) { toast('לא נמצא לקוח למשימה הזו'); return; }
+    if (t.clientId !== c.id) { try { save('tasks', Object.assign({}, t, { clientId: c.id, clientName: '' })); } catch (e) {} }
+    openClient(c.id);
+    var old = document.getElementById('fromTask'); if (old) old.remove();
+    var host = document.getElementById('v-clients'); if (!host) return;
+    var pill = h('button', { id: 'fromTask', class: 'btn sm primary', type: 'button', style: 'margin:0 0 10px;position:sticky;top:8px;z-index:20', text: '‹ חזרה למשימות', on: { click: function(){ pill.remove(); setView('tasks'); } } });
+    host.prepend(pill);
+  }
+  document.addEventListener('click', function(e){
+    var p = document.getElementById('fromTask'); if (!p || e.target === p) return;
+    if (e.target.closest && e.target.closest('[data-view]')) p.remove();
+  }, true);
+
+  /* ---------- בחירת מוצר מהקטלוג בחיפוש, לכל שורה בהצעה ---------- */
+  function prodPick(onPick){
+    var old = document.getElementById('cbOv'); if (old) old.remove();
+    var norm = function(x){ return String(x == null ? '' : x).toLowerCase().replace(/[\u0591-\u05C7"'׳״]/g, '').replace(/\s+/g, ' ').trim(); };
+    var items = Array.from(S.products.values()).filter(function(p){ return p && p.name; }).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), 'he'); });
+    var ov = h('div', { id: 'cbOv', role: 'dialog', 'aria-label': 'בחירת מוצר' }), box = h('div', { class: 'cbBox' });
+    var inp = h('input', { type: 'search', class: 'cbQ', placeholder: 'חפש מוצר בקטלוג…', autocomplete: 'off', 'aria-label': 'חיפוש מוצר' });
+    var list = h('div', { class: 'cbList', role: 'listbox' });
+    ov.append(box); box.append(inp, list); document.body.append(ov);
+    var close = function(){ ov.remove(); };
+    var render = function(){
+      var q = norm(inp.value), res;
+      if (!q) res = items.slice(); else {
+        var a = [], b = [], c = [];
+        items.forEach(function(p){ var n = norm(p.name); if (n.indexOf(q) === 0) a.push(p); else if (n.split(' ').some(function(w){ return w.indexOf(q) === 0; })) b.push(p); else if (n.indexOf(q) >= 0) c.push(p); });
+        res = a.concat(b, c);
+      }
+      list.textContent = '';
+      res.slice(0, 200).forEach(function(p){
+        list.append(h('button', { type: 'button', role: 'option', class: 'cbIt', text: p.name + (Number(p.price) > 0 ? ' · ₪' + p.price : ''), on: { click: function(){ close(); onPick(p); } } }));
+      });
+      if (!res.length) list.append(h('div', { class: 'cbNo', text: items.length ? 'לא נמצאו מוצרים' : 'הקטלוג ריק' }));
+    };
+    inp.addEventListener('input', render);
+    inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); var m = list.querySelector('.cbIt'); if (m) m.click(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });
+    ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
+    render(); setTimeout(function(){ try { inp.focus(); } catch (e) {} }, 30);
+  }
+  function qRowPick(row){
+    prodPick(function(p){
+      $('.q-desc', row).value = p.name;
+      if (Number(p.price) >= 0 && p.price !== '' && p.price != null) $('.q-price', row).value = p.price;
+      if (p.cost) $('.q-cost', row).value = p.cost;
+      $('.q-price', row).classList.remove('need'); qTotals();
+      try { $('.q-qty', row).focus(); $('.q-qty', row).select(); } catch (e) {}
+    });
+  }
+
+  /* ---------- שאל את Claude: שיחה חופשית מתוך המערכת ---------- */
+  var ASKK = 'cip-ask-hist';
+  var ASK = { msgs: [], busy: false };
+  try { ASK.msgs = (JSON.parse(localStorage.getItem(ASKK) || '[]') || []).filter(function(m){ return m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'); }).slice(-30); } catch (e) { ASK.msgs = []; }
+  function askSave(){ try { localStorage.setItem(ASKK, JSON.stringify(ASK.msgs.slice(-30))); } catch (e) {} }
+  function askStats(){
+    var st = JSON.parse(JSON.stringify(advisorStats()));
+    (function strip(o){ if (!o || typeof o !== 'object') return; Object.keys(o).forEach(function(k){ if (/title/i.test(k)) delete o[k]; else strip(o[k]); }); })(st);
+    return st;
+  }
+  var ASK_SYS = 'אתה עוזר אישי של בעל עסק קטן בישראל (C.I.P) שמתקין מצלמות אבטחה, אזעקות ואינטרקומים, ועובד לבד. ענה בעברית, בקצרה ובצורה מעשית. אפשר לשאול אותך על התקנות ותקלות, על מערכות (מצלמות, מקליטים, רשת, אזעקות), על ניהול העסק ועל המערכת שהוא משתמש בה לניהול לקוחות, משימות, הצעות מחיר וחשבוניות. אל תמציא עובדות: אם אינך בטוח, אמור זאת. אין לך גישה לשמות לקוחות או לסיסמאות ואין לבקש אותם.';
+  function askOpen(){
+    var old = document.getElementById('askOv'); if (old) { old.remove(); return; }
+    var log = h('div', { id: 'askLog', style: 'flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:10px', role: 'log', 'aria-live': 'polite' });
+    var ta = h('textarea', { id: 'askIn', rows: '2', placeholder: 'שאל כל שאלה…', 'aria-label': 'שאלה', style: 'flex:1;min-width:0;resize:none;font:inherit;padding:10px 12px;border:1px solid var(--line,#ccd);border-radius:12px' });
+    var send = h('button', { class: 'btn primary', type: 'button', text: 'שלח' });
+    var ctx = h('input', { type: 'checkbox', id: 'askCtx', checked: 'checked' }), deep = h('input', { type: 'checkbox', id: 'askDeep' });
+    var newc = h('button', { class: 'btn sm ghost', type: 'button', text: 'שיחה חדשה' }), cls = h('button', { class: 'btn sm ghost', type: 'button', text: 'סגור' });
+    var ov = h('div', { id: 'askOv', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'שאל את Claude', style: 'position:fixed;inset:0;z-index:92;background:var(--bg,#fff);color:var(--ink,#12263f);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)' },
+      h('div', { style: 'display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line,#dde)' }, h('b', { text: 'שאל את Claude' }), h('div', { style: 'display:flex;gap:8px' }, newc, cls)),
+      log,
+      h('div', { style: 'padding:8px 14px;display:flex;gap:14px;flex-wrap:wrap;font-size:.9em;border-top:1px solid var(--line,#dde)' },
+        h('label', { style: 'display:flex;gap:6px;align-items:center' }, ctx, h('span', { text: 'צרף סיכום מספרי של המערכת (בלי שמות וסיסמאות)' })),
+        h('label', { style: 'display:flex;gap:6px;align-items:center' }, deep, h('span', { text: 'תשובה מעמיקה (יקרה יותר)' }))),
+      h('div', { style: 'display:flex;gap:8px;padding:8px 14px calc(10px + env(safe-area-inset-bottom,0px))' }, ta, send));
+    var bubble = function(m){
+      var me = m.role === 'user';
+      return h('div', { style: 'align-self:' + (me ? 'flex-start' : 'flex-end') + ';max-width:92%;white-space:pre-wrap;word-break:break-word;padding:10px 12px;border-radius:14px;line-height:1.5;' + (me ? 'background:var(--blue,#0b3555);color:#fff' : 'background:var(--card,#f1f4f8);color:inherit;border:1px solid var(--line,#dde)'), text: m.content });
+    };
+    var paint = function(){ log.textContent = ''; if (!ASK.msgs.length) log.append(h('div', { class: 'muted', style: 'text-align:center;margin-top:20px', text: 'שאל על מערכות, תקלות, הצעות מחיר או על העסק. השיחה נשמרת רק בטאבלט הזה.' })); ASK.msgs.forEach(function(m){ log.append(bubble(m)); }); log.scrollTop = log.scrollHeight; };
+    var go = async function(){
+      var q = ta.value.trim(); if (!q || ASK.busy) return;
+      if (typeof sampleFn !== 'function') { toast('העוזר לא זמין כרגע'); return; }
+      ASK.busy = true; send.disabled = true; ta.value = '';
+      ASK.msgs.push({ role: 'user', content: q }); askSave(); paint();
+      var wait = h('div', { class: 'muted', text: 'חושב…', style: 'align-self:flex-end' }); log.append(wait); log.scrollTop = log.scrollHeight;
+      try {
+        var sys = ASK_SYS + (ctx.checked ? '\nסיכום מספרי של המערכת (ללא שמות וסיסמאות): ' + JSON.stringify(askStats()) : '');
+        var r = await sampleFn(ASK.msgs.slice(-20), { cache: false, system: sys, modelTier: deep.checked ? 'complex' : 'default' });
+        ASK.msgs.push({ role: 'assistant', content: (r && r.text) || '(אין תשובה)' + (r && r.truncated ? '' : '') }); if (r && r.truncated) ASK.msgs[ASK.msgs.length - 1].content += '\n\n[התשובה נקטעה. בקש "המשך"]';
+      } catch (e) { ASK.msgs.pop(); ta.value = q; }
+      ASK.busy = false; send.disabled = false; askSave(); paint(); try { ta.focus(); } catch (e2) {}
+    };
+    send.addEventListener('click', go);
+    ta.addEventListener('keydown', function(e){ if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); go(); } });
+    newc.addEventListener('click', function(){ ASK.msgs = []; askSave(); paint(); });
+    cls.addEventListener('click', function(){ ov.remove(); });
+    document.addEventListener('keydown', function esc(e){ if (e.key === 'Escape' && document.getElementById('askOv')) { ov.remove(); } if (!document.getElementById('askOv')) document.removeEventListener('keydown', esc); });
+    document.body.append(ov); paint(); setTimeout(function(){ try { ta.focus(); } catch (e) {} }, 60);
+  }
+  (function(){ var b = document.getElementById('bAsk'); if (b) b.addEventListener('click', function(){ var m = document.getElementById('menu'); if (m && m.removeAttribute) try { m.open = false; } catch (e) {} askOpen(); }); })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -7152,9 +7355,68 @@ firebase/app/dist/esm/index.esm.js:
     var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c))); })[0];
     if (!todo) return;
     CP.busy = true;
-    cpPush(todo, true).catch(function(){}).then(function(){ CP.busy = false; });
+    cpPush(todo, true).catch(function(e){ CP.lastErr = e; }).then(function(){ CP.busy = false; });
   }
   (function(){ var st = document.createElement('style'); st.textContent = '#cpDlg{position:fixed;inset:0;z-index:95;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#cpDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:22px;margin-top:6vh}#cpDlg h3{margin:0 0 8px;font-size:1.3rem}#cpDlg .sub{color:#5b6b7c;margin-bottom:12px;line-height:1.5}#cpDlg .warn{background:rgba(201,138,27,.14);color:#6e4700;border-radius:12px;padding:10px 12px;margin:10px 0;line-height:1.5}#cpDlg input{box-sizing:border-box;width:100%;border:0;border-bottom:1.5px solid #b9c6d2;background:transparent;padding:10px 2px;font:inherit;direction:ltr;min-height:46px}#cpDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}#cpDlg .acts .btn{min-height:50px;border-radius:14px;justify-content:center}#cpDlg .err{color:#a63d2a;margin:8px 0}'; document.head.appendChild(st); })();
+
+  /* ---------- בדיקת הצפנה של כל קישורי הלקוחות הקיימים ---------- */
+  function cpClass(d){
+    if (!d) return 'missing';
+    var sec = 0, plain = 0;
+    (d.sections || []).forEach(function(sc){ (sc.rows || []).forEach(function(r){
+      if (r.s) { sec++; if (!r.e) plain++; }
+      if (r.p) { sec++; if (!r.pe) plain++; }
+    }); });
+    if (!sec) return 'none';
+    return plain ? 'plain' : 'enc';
+  }
+  async function cpAudit(fix, box){
+    var list = Array.from(S.clients.values()).filter(function(c){ return c.cpToken; }), res = { enc: [], plain: [], none: [], missing: [], err: [] };
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i], d = null;
+      box.textContent = 'בודק ' + (i + 1) + ' מתוך ' + list.length + '…';
+      try { var sn = await FBX.pubc.get(c.cpToken); d = sn && sn.exists() ? sn.data() : null; } catch (e) { res.err.push({ c: c, m: String((e && (e.code || e.message)) || e) }); continue; }
+      var k = cpClass(d);
+      if (k === 'plain' && fix) {
+        try { await cpPush(c, true); var sn2 = await FBX.pubc.get(c.cpToken); k = cpClass(sn2 && sn2.exists() ? sn2.data() : null); if (k === 'plain') res.err.push({ c: c, m: 'נשאר לא מוצפן אחרי הניסיון' }); }
+        catch (e2) { res.err.push({ c: c, m: String((e2 && (e2.code || e2.message)) || e2) }); }
+      }
+      (res[k] || res.err).push(c);
+    }
+    return res;
+  }
+  function cpAuditOpen(){
+    var old = document.getElementById('cpAu'); if (old) old.remove();
+    var out = h('div', { class: 'sub', role: 'status', text: 'לחץ "בדוק" כדי לקרוא את מסמכי הקישור האמיתיים.' });
+    var go = h('button', { class: 'btn primary', type: 'button', text: 'בדוק' }), fx = h('button', { class: 'btn', type: 'button', text: 'בדוק והצפן את מה שלא מוצפן' }), cl = h('button', { class: 'btn ghost', type: 'button', text: 'סגור' });
+    var dlg = h('div', { id: 'cpAu', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'בדיקת הצפנת קישורים' }, h('div', { class: 'askbox' },
+      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, cl)));
+    cl.addEventListener('click', function(){ dlg.remove(); });
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.remove(); });
+    var run = async function(fix){
+      if (!cpOk()) { out.textContent = 'צריך להיות מחובר לחשבון.'; return; }
+      go.disabled = fx.disabled = true;
+      try {
+        var r = await cpAudit(fix, out);
+        out.textContent = '';
+        var line = function(t, bad){ out.append(h('div', { style: 'padding:3px 0' + (bad ? ';color:#b3261e;font-weight:700' : '') , text: t })); };
+        line('קישורים שנבדקו: ' + (r.enc.length + r.plain.length + r.none.length + r.missing.length + r.err.length));
+        line('מוצפנים (דורשים קוד): ' + r.enc.length);
+        line('בלי סיסמאות בכלל (אין מה להצפין): ' + r.none.length);
+        line('לא מוצפנים, עם סיסמאות גלויות: ' + r.plain.length, r.plain.length > 0);
+        if (r.missing.length) line('קישור שהמסמך שלו נמחק: ' + r.missing.length);
+        if (r.err.length) line('שגיאות: ' + r.err.length, true);
+        r.plain.slice(0, 8).concat(r.err.map(function(x){ return x.c; }).slice(0, 8)).forEach(function(c){ line('· ' + (c.name || c.id)); });
+        r.err.slice(0, 3).forEach(function(x){ line('שגיאה: ' + x.m, true); });
+        if (r.plain.length && !fix) line('לחץ "בדוק והצפן" כדי להצפין אותם עכשיו.');
+        if (!r.plain.length && !r.err.length) line('הכל תקין.');
+      } catch (e) { out.textContent = 'הבדיקה נכשלה: ' + String((e && (e.code || e.message)) || e); }
+      go.disabled = fx.disabled = false;
+    };
+    go.addEventListener('click', function(){ run(false); }); fx.addEventListener('click', function(){ run(true); });
+    document.body.append(dlg);
+  }
+  (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   function cpOpen(c){
     if (!c) return;
     var old = document.getElementById('cpDlg'); if (old) old.remove();
@@ -7376,7 +7638,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   var qlEl = document.getElementById('qLines');
   if (qlEl) qlEl.addEventListener('change', function(e){ setTimeout(function(){ qpAuto(e); }, 0); });
-  (function(){ var s = document.createElement('style'); s.textContent = '.qrow .qact button:first-child:not(:last-child){display:none}'; document.head.appendChild(s); })();
+  (function(){ var s = document.createElement('style'); s.textContent = '.qrow .qact button:not(.qpk):not(:last-child){display:none}'; document.head.appendChild(s); })();
 
   /* ---------- החלקה ימינה/שמאלה בין הלשוניות הראשיות ---------- */
   (function(){
@@ -8998,4 +9260,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261223-2336";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-0850";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -70,6 +70,8 @@ rep("    var c = e && e.code;\n    if (c === 'approval_required'", "    var c = 
 rep("if (mcp && driveOn() && (!m.liveFiles || getDirty())) scheduleDrive(3000);","if (mcp && driveOn() && window.GDRV.has() && (!m.liveFiles || getDirty())) scheduleDrive(3000);")
 rep("setDirty(true);\n    if (!mcp || !driveOn()) return;","setDirty(true);\n    if (!mcp || !driveOn() || !window.GDRV.has()) return;")
 rep('<button class="btn sm" id="bDrive" type="button" hidden>','<button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>\n          <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>\n          <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>\n          <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>\n          <button class="btn sm" id="bSrv" type="button">בדיקת חיבור לשרת מאובטח</button>\n          <button class="btn sm" id="bDrive" type="button" hidden>')
+rep('<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>','<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>\n          <button class="btn sm" id="bCpAu" type="button">בדיקת הצפנת קישורי לקוחות</button>')
+rep('<button class="btn sm" id="bAdvisor" type="button">יועץ המערכת</button>','<button class="btn sm" id="bAsk" type="button">שאל את Claude</button>\n          <button class="btn sm" id="bAdvisor" type="button">יועץ המערכת</button>')
 # 1c. separate Drive folder for the standalone site (and ignore Drive ids restored from the artifact)
 rep("if (m.driveFolderId) return m.driveFolderId;","if (m.driveFolderIdX) return m.driveFolderIdX;")
 rep("{ driveFolderId: id }","{ driveFolderIdX: id }")
@@ -118,7 +120,7 @@ shim = r"""
     opts = opts || {};
     var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     if (window.CIP_SRV && CIP_SRV.st && CIP_SRV.st.ai && window.FBX && FBX.fn) {
-      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
+      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
     var key = AK.get();
@@ -127,7 +129,7 @@ shim = r"""
     if (opts.model) model = opts.model;
     var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
     if (!/^sk-/.test(key)) {
-      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; });
+      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }); if (opts.system && gc.length) gc[0].parts[0].text = opts.system + '\n\n' + gc[0].parts[0].text;
       var GM = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
       function tryG(n){
         return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GM[n] + ':generateContent', { method: 'POST', signal: opts.signal || ctl.signal,
@@ -146,7 +148,7 @@ shim = r"""
     }
     return fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal || ctl.signal,
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: model, max_tokens: 4096, messages: msgs }) }).then(function(r){
+      body: JSON.stringify(Object.assign({ model: model, max_tokens: 4096, messages: msgs }, opts.system ? { system: opts.system } : {})) }).then(function(r){
         return r.json().then(function(j){
           if (!r.ok) { if (r.status === 401) AK.set(''); throw { code: r.status === 401 ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) }; }
           var t = (j.content || []).map(function(c){ return c.text || ''; }).join('');
@@ -234,7 +236,8 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()
+
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
 assert main.count(_eb)==1
@@ -247,6 +250,21 @@ def mrep(old,new):
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור לאישור', on: { click: function(){ qaOpen(q); } } }),")
 mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
 main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק ב־EasyCount';")
+mrep("    saveFile('cip-backup-' + toDay(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'הגיבוי נשמר');",
+     "    BKX.pack().then(function(t){ saveFile('cip-backup-' + toDay(new Date()) + '.enc.json', t, 'הגיבוי המוצפן נשמר'); }, function(e){ if (e && e.code === 'nopw') BKX.setPw(function(){ $('#bBackup').click(); }); else toast('ההצפנה נכשלה'); });")
+mrep("{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) } }",
+     "{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: BKX.live() } }")
+mrep("      await driveUpload('CIP-backup-weekly-' + toDay(new Date()) + '.json', { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) }, 'גיבויים שבועיים');",
+     "      var wbt = await BKX.pack(); await driveUpload('CIP-backup-weekly-' + toDay(new Date()) + '.enc.json', { contentMimeType: 'application/json', textContent: wbt }, 'גיבויים שבועיים');")
+mrep("      await driveUpload(name, { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) });\n      save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { lastDrive: Date.now() }));",
+     "      var dbt; try { dbt = await BKX.pack(); } catch (e0) { driveBusy = false; if (e0 && e0.code === 'nopw') BKX.setPw(function(){ $('#bDrive').click(); }); else toast('ההצפנה נכשלה'); return; }\n      await driveUpload(name.replace(/\\.json$/, '.enc.json'), { contentMimeType: 'application/json', textContent: dbt });\n      save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { lastDrive: Date.now() }));")
+mrep("  function restoreFromText(txt){\n      var o;\n      try { o = JSON.parse(txt); }",
+     "  function restoreFromText(txt){\n      var o, o0 = null; try { o0 = JSON.parse(txt); } catch (e0) {}\n      if (o0 && o0.app === 'cip-field-board-enc') { BKX.ask(o0).then(function(pt){ if (pt) restoreFromText(pt); }); return; }\n      try { o = JSON.parse(txt); }")
+mrep("      h('div', { class: 't-actions' },\n        h('button', { class: 'btn sm ghost', type: 'button', text: OPENT === t.id ? 'סגור פרטים' : 'פרטים',",
+     "      h('div', { class: 't-actions' },\n        taskClientOf(t) ? h('button', { class: 'btn sm primary', type: 'button', text: 'כרטיס לקוח', on: { click: function(){ openClientFromTask(t); } } }) : null,\n        h('button', { class: 'btn sm ghost', type: 'button', text: OPENT === t.id ? 'סגור פרטים' : 'פרטים',")
+mrep("      h('div', { class: 'qact' },\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר',",
+     "      h('div', { class: 'qact' },\n        h('button', { class: 'btn sm ghost qpk', type: 'button', text: 'מהקטלוג', on: { click: function(){ qRowPick(row); } } }),\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר',")
+
 main=main.replace("h('button', { class: 'btn sm', type: 'button', text: 'הפקה', on: { click: function(){ produceQuote(q); } } }),","h('button', { class: 'btn sm', type: 'button', text: (q.ez && q.ez.mode === 'real' ? 'EasyCount ' + q.ez.num + ' · הפק שוב' : 'הפק ב־EasyCount'), on: { click: function(){ produceQuote(q); } } }),")
 mrep("    var out = [];\n    if (q.status === 'approved') out.push(","    var out = qaChips(q);\n    if (q.status === 'approved') out.push(")
 mrep("    auMirror(); auDecide();","    try { qaSync(); } catch (e) {}\n    auMirror(); auDecide();")

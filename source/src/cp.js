@@ -67,9 +67,68 @@
     var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c))); })[0];
     if (!todo) return;
     CP.busy = true;
-    cpPush(todo, true).catch(function(){}).then(function(){ CP.busy = false; });
+    cpPush(todo, true).catch(function(e){ CP.lastErr = e; }).then(function(){ CP.busy = false; });
   }
   (function(){ var st = document.createElement('style'); st.textContent = '#cpDlg{position:fixed;inset:0;z-index:95;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:16px 14px 28px}#cpDlg .box{background:#fff;color:#12263f;width:min(560px,100%);border-radius:22px;padding:22px;margin-top:6vh}#cpDlg h3{margin:0 0 8px;font-size:1.3rem}#cpDlg .sub{color:#5b6b7c;margin-bottom:12px;line-height:1.5}#cpDlg .warn{background:rgba(201,138,27,.14);color:#6e4700;border-radius:12px;padding:10px 12px;margin:10px 0;line-height:1.5}#cpDlg input{box-sizing:border-box;width:100%;border:0;border-bottom:1.5px solid #b9c6d2;background:transparent;padding:10px 2px;font:inherit;direction:ltr;min-height:46px}#cpDlg .acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}#cpDlg .acts .btn{min-height:50px;border-radius:14px;justify-content:center}#cpDlg .err{color:#a63d2a;margin:8px 0}'; document.head.appendChild(st); })();
+
+  /* ---------- בדיקת הצפנה של כל קישורי הלקוחות הקיימים ---------- */
+  function cpClass(d){
+    if (!d) return 'missing';
+    var sec = 0, plain = 0;
+    (d.sections || []).forEach(function(sc){ (sc.rows || []).forEach(function(r){
+      if (r.s) { sec++; if (!r.e) plain++; }
+      if (r.p) { sec++; if (!r.pe) plain++; }
+    }); });
+    if (!sec) return 'none';
+    return plain ? 'plain' : 'enc';
+  }
+  async function cpAudit(fix, box){
+    var list = Array.from(S.clients.values()).filter(function(c){ return c.cpToken; }), res = { enc: [], plain: [], none: [], missing: [], err: [] };
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i], d = null;
+      box.textContent = 'בודק ' + (i + 1) + ' מתוך ' + list.length + '…';
+      try { var sn = await FBX.pubc.get(c.cpToken); d = sn && sn.exists() ? sn.data() : null; } catch (e) { res.err.push({ c: c, m: String((e && (e.code || e.message)) || e) }); continue; }
+      var k = cpClass(d);
+      if (k === 'plain' && fix) {
+        try { await cpPush(c, true); var sn2 = await FBX.pubc.get(c.cpToken); k = cpClass(sn2 && sn2.exists() ? sn2.data() : null); if (k === 'plain') res.err.push({ c: c, m: 'נשאר לא מוצפן אחרי הניסיון' }); }
+        catch (e2) { res.err.push({ c: c, m: String((e2 && (e2.code || e2.message)) || e2) }); }
+      }
+      (res[k] || res.err).push(c);
+    }
+    return res;
+  }
+  function cpAuditOpen(){
+    var old = document.getElementById('cpAu'); if (old) old.remove();
+    var out = h('div', { class: 'sub', role: 'status', text: 'לחץ "בדוק" כדי לקרוא את מסמכי הקישור האמיתיים.' });
+    var go = h('button', { class: 'btn primary', type: 'button', text: 'בדוק' }), fx = h('button', { class: 'btn', type: 'button', text: 'בדוק והצפן את מה שלא מוצפן' }), cl = h('button', { class: 'btn ghost', type: 'button', text: 'סגור' });
+    var dlg = h('div', { id: 'cpAu', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'בדיקת הצפנת קישורים' }, h('div', { class: 'askbox' },
+      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, cl)));
+    cl.addEventListener('click', function(){ dlg.remove(); });
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.remove(); });
+    var run = async function(fix){
+      if (!cpOk()) { out.textContent = 'צריך להיות מחובר לחשבון.'; return; }
+      go.disabled = fx.disabled = true;
+      try {
+        var r = await cpAudit(fix, out);
+        out.textContent = '';
+        var line = function(t, bad){ out.append(h('div', { style: 'padding:3px 0' + (bad ? ';color:#b3261e;font-weight:700' : '') , text: t })); };
+        line('קישורים שנבדקו: ' + (r.enc.length + r.plain.length + r.none.length + r.missing.length + r.err.length));
+        line('מוצפנים (דורשים קוד): ' + r.enc.length);
+        line('בלי סיסמאות בכלל (אין מה להצפין): ' + r.none.length);
+        line('לא מוצפנים, עם סיסמאות גלויות: ' + r.plain.length, r.plain.length > 0);
+        if (r.missing.length) line('קישור שהמסמך שלו נמחק: ' + r.missing.length);
+        if (r.err.length) line('שגיאות: ' + r.err.length, true);
+        r.plain.slice(0, 8).concat(r.err.map(function(x){ return x.c; }).slice(0, 8)).forEach(function(c){ line('· ' + (c.name || c.id)); });
+        r.err.slice(0, 3).forEach(function(x){ line('שגיאה: ' + x.m, true); });
+        if (r.plain.length && !fix) line('לחץ "בדוק והצפן" כדי להצפין אותם עכשיו.');
+        if (!r.plain.length && !r.err.length) line('הכל תקין.');
+      } catch (e) { out.textContent = 'הבדיקה נכשלה: ' + String((e && (e.code || e.message)) || e); }
+      go.disabled = fx.disabled = false;
+    };
+    go.addEventListener('click', function(){ run(false); }); fx.addEventListener('click', function(){ run(true); });
+    document.body.append(dlg);
+  }
+  (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   function cpOpen(c){
     if (!c) return;
     var old = document.getElementById('cpDlg'); if (old) old.remove();

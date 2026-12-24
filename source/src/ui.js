@@ -112,7 +112,7 @@
   }
   var qlEl = document.getElementById('qLines');
   if (qlEl) qlEl.addEventListener('change', function(e){ setTimeout(function(){ qpAuto(e); }, 0); });
-  (function(){ var s = document.createElement('style'); s.textContent = '.qrow .qact button:first-child:not(:last-child){display:none}'; document.head.appendChild(s); })();
+  (function(){ var s = document.createElement('style'); s.textContent = '.qrow .qact button:not(.qpk):not(:last-child){display:none}'; document.head.appendChild(s); })();
 
   /* ---------- החלקה ימינה/שמאלה בין הלשוניות הראשיות ---------- */
   (function(){

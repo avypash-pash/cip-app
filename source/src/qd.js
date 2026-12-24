@@ -28,15 +28,27 @@
     var id = 'qd-' + ((f && f.id) || newId());
     if (S.settings.has(id)) return 'dup';
     save('settings', { id: id, file: (f && f.id) || '', at: Date.now(), client: d.client, summary: d.summary, rows: d.rows, notes: d.notes, state: 'new' });
+    try { qdClient(d.client); } catch (e) {}
     return true;
+  }
+  /* הלקוח של הטיוטה: נמצא לפי שם (גם בכתיב מעט שונה), ואם אין, נוסף לרשימת הלקוחות */
+  function qdClient(cl){
+    var nm = String(cl && cl.name || '').trim(); if (!nm) return null;
+    var c = clientNamed(nm), nn = impNorm(nm);
+    if (!c && nn) S.clients.forEach(function(x){ if (!c && impNorm(x.name) === nn) c = x; });
+    if (c) return c;
+    c = newClientFrom({ name: nm, phone: cl.phone, email: cl.email, address: cl.address });
+    save('clients', c);
+    return c;
   }
   function qdProduct(desc){
     var n = impNorm(desc), best = null;
     S.products.forEach(function(p){ var pn = impNorm(p.name); if (!pn) return; if (pn === n) best = best && impNorm(best.name) === n ? best : p; else if (!best && (pn.indexOf(n) >= 0 || n.indexOf(pn) >= 0) && Math.min(pn.length, n.length) >= 5) best = p; });
     return best;
   }
+  window.QDX = { ingest: function(t, f){ return qdIngest(t, f); } };
   function qdOpen(it){
-    var c = clientNamed(it.client.name) || null;
+    var c = null; try { c = qdClient(it.client); } catch (e) {}
     openQuote(c);
     if (!c) { $('#qName').value = it.client.name; $('#qPhone').value = it.client.phone || ''; $('#qEmail').value = it.client.email || ''; $('#qAddr').value = it.client.address || ''; syncSaveClient(); }
     var miss = 0;
