@@ -2803,7 +2803,13 @@ firebase/app/dist/esm/index.esm.js:
     });
     return gisReady;
   }
+  var lastFail = 0, inflight = null;
   function connect(){
+    if (inflight) return inflight;
+    inflight = connect0().then(function(r){ inflight = null; return r; }, function(e){ inflight = null; lastFail = Date.now(); throw e; });
+    return inflight;
+  }
+  function connect0(){
     return loadGIS().then(function(){ return new Promise(function(res, rej){
       var done = false;
       var c = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SCOPE,
@@ -2823,11 +2829,23 @@ firebase/app/dist/esm/index.esm.js:
     }); });
   }
   function active(){ try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; } }
+  var wantAuth = false, trying = false, lastTry = 0;
   async function ensure(){
     if (has()) return;
-    if (!active()) throw { code: 'gauth' };
+    if (!active()) { wantAuth = true; throw { code: 'gauth' }; }
+    if (Date.now() - lastFail < 15000) throw { code: 'gauth' };
     await connect();
   }
+  /* הטוקן של גוגל תקף שעה בלבד וחידושו דורש לחיצה. לכן בלחיצה הראשונה אחרי שפג, אם יש סנכרון או גיבוי שממתין, מתחברים מחדש אוטומטית וממשיכים */
+  function seenBefore(){ try { return localStorage.getItem('cip-gd') === '1'; } catch (e) { return false; } }
+  function dirtyNow(){ try { return localStorage.getItem('cip-drive-dirty') === '1'; } catch (e) { return false; } }
+  function auto(){
+    if (trying || has() || !seenBefore() || !(wantAuth || dirtyNow())) return;
+    if (Date.now() - lastTry < 120000) return;
+    trying = true; lastTry = Date.now();
+    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; });
+  }
+  ['pointerup', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, auto, true); });
   async function api(url, opt){
     await ensure();
     opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + tok }, opt.headers || {});
@@ -2886,7 +2904,7 @@ firebase/app/dist/esm/index.esm.js:
       return { payload: { ok: true } };
     }
   };
-  window.GDRV = { has: has, connect: connect, api: api };
+  window.GDRV = { has: has, connect: connect, api: api, exp: function(){ return exp; }, seen: seenBefore };
   window.CIP_MCP = {
     listTools: async function(){ return { fileArgs: true }; },
     callTool: async function(server, tool, inp){
@@ -4923,17 +4941,18 @@ firebase/app/dist/esm/index.esm.js:
   async function weeklyBackup(){
     if (!mcp || !driveOn() || driveBusy || qBusy) return;
     var m = S.settings.get('main') || {};
-    if (m.lastWeekly && Date.now() - m.lastWeekly < 7 * 86400000) return;
+    if (!bkDue()) return;
     if (!S.clients.size && !S.tasks.size) return;
     driveBusy = true;
     try {
-      var wbt = await BKX.pack(); await driveUpload('CIP-backup-weekly-' + toDay(new Date()) + '.enc.json', { contentMimeType: 'application/json', textContent: wbt }, 'גיבויים שבועיים');
+      await bkRun(false);
       save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { lastWeekly: Date.now() }));
     } catch (e) {}
     driveBusy = false; showDriveInfo();
   }
   setTimeout(weeklyBackup, 30000);
   setInterval(weeklyBackup, 3600000);
+  window.addEventListener('cip-drive-ok', function(){ if (getDirty()) { clearTimeout(syncT); syncDrive(); } setTimeout(weeklyBackup, 1500); });
   $('#bSyncNow').addEventListener('click', async function(){
     if (!mcp) return;
     if (!driveOn()) save('settings', Object.assign({ id: 'main' }, S.settings.get('main') || {}, { autoDrive: true }));
@@ -4947,7 +4966,7 @@ firebase/app/dist/esm/index.esm.js:
   function showDriveInfo(){
     var m = S.settings.get('main') || {};
     $('#autoDrive').checked = m.autoDrive !== false;
-    $('#driveInfo').textContent = (m.lastDrive ? 'סונכרן לדרייב: ' + fmt(new Date(m.lastDrive)) : '') + (m.lastWeekly ? ' · גיבוי שבועי: ' + fmt(new Date(m.lastWeekly)) : '');
+    $('#driveInfo').textContent = (m.lastDrive ? 'סונכרן לדרייב: ' + fmt(new Date(m.lastDrive)) : '') + (bkMeta().at ? ' · גיבוי יומי: ' + fmt(new Date(bkMeta().at)) : ' · גיבוי יומי: טרם');
   }
   var driveBusy = false;
   $('#bDrive').addEventListener('click', async function(){
@@ -6513,10 +6532,11 @@ firebase/app/dist/esm/index.esm.js:
     box.append(h('div', { id: 'drTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ setView('debts'); } } }, h('div', { class: 'k', text: 'חובות לתזכורת' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'באיחור, בלי תזכורת בשבוע האחרון' })));
   }
 
-  /* ---------- weekly backup to Google Drive ---------- */
+  /* ---------- daily backup to Google Drive (encrypted, keeps the last 14) ---------- */
   function bkMeta(){ return S.settings.get('bkmeta') || { id: 'bkmeta' }; }
   function bkDays(){ var m = bkMeta(); return m.at ? Math.floor((Date.now() - m.at) / 864e5) : null; }
-  function bkDue(){ var d = bkDays(); return d === null || d >= 7; }
+  function bkDue(){ var m = bkMeta(); return !m.at || Date.now() - m.at >= 20 * 3600000; }
+  function bkAgo(){ var m = bkMeta(); if (!m.at) return 'טרם'; var hh = Math.floor((Date.now() - m.at) / 36e5); return hh < 48 ? hh + ' שעות' : Math.floor(hh / 24) + ' ימים'; }
   async function bkRun(manual){
     if (bkRun.busy) return; bkRun.busy = true;
     try {
@@ -6528,19 +6548,19 @@ firebase/app/dist/esm/index.esm.js:
       var bkt; try { bkt = await BKX.pack(); } catch (e0) { if (e0 && e0.code === 'nopw') { if (manual) BKX.setPw(function(){ bkRun(true); }); return; } throw e0; }
       await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: bkt });
       var lj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&orderBy=createdTime desc&pageSize=100&q=' + encodeURIComponent("'" + fid + "' in parents and trashed = false"))).json();
-      var old = (lj.files || []).slice(8);
+      var old = (lj.files || []).slice(14);
       for (var i = 0; i < old.length; i++) { try { await window.CIP_MCP.callTool('Google Drive', 'trash_file', { fileId: old[i].id }); } catch (e) {} }
       save('settings', { id: 'bkmeta', at: Date.now(), name: nm });
       toast('הגיבוי נשמר בדרייב (' + nm + ')');
-    } catch (e) { toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'הגיבוי לדרייב נכשל'); }
-    finally { bkRun.busy = false; }
+    } catch (e) { if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'הגיבוי לדרייב נכשל'); }
+    finally { bkRun.busy = false; try { bkHome(); } catch (e2) {} }
   }
   function bkHome(){
     var box = $('#hmSum'); if (!box) return;
     var old = document.getElementById('bkTile'); if (old) old.remove();
     if (!bkDue()) return;
     var d = bkDays();
-    box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי שבועי' }), h('div', { class: 'v', text: d === null ? 'טרם' : d + ' ימים' }), h('div', { class: 'sub', text: 'לחץ לגיבוי לדרייב' })));
+    box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי יומי' }), h('div', { class: 'v', text: bkAgo() }), h('div', { class: 'sub', text: 'לא בוצע גיבוי, לחץ לגיבוי לדרייב' })));
   }
   setTimeout(function(){ try { if (S.settings.size && bkDue() && window.GDRV && window.GDRV.has()) bkRun(false); } catch (e) {} }, 6000);
 
@@ -9359,7 +9379,7 @@ firebase/app/dist/esm/index.esm.js:
   var MAIN = document.getElementById('appjs').textContent;
   function boot(fresh){ var g = document.getElementById('fbGate'); if (g) g.hidden = true; if (fresh) { try { sessionStorage.setItem('cip-alive', '1'); localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} }
     var sc = document.createElement('script'); sc.textContent = MAIN; document.body.appendChild(sc); wireG(); }
-  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
+  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ var G = window.GDRV; b.textContent = G.has() ? 'Google Drive מחובר ✓ (עד ' + new Date(G.exp()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ')' : (G.seen() ? 'Google Drive: ייחבר מחדש בלחיצה הבאה (לחץ לחיבור עכשיו)' : 'חבר Google Drive'); } lab(); setInterval(lab, 5000); window.addEventListener('cip-drive-ok', lab);
     b.onclick = function(){ window.GDRV.connect().then(function(){ lab(); var s = document.getElementById('bSyncNow'); if (s) s.click(); }, function(){ var t = document.getElementById('toast'); if (t) { t.querySelector('span').textContent = 'החיבור ל־Google נכשל או בוטל'; t.classList.add('on'); setTimeout(function(){ t.classList.remove('on'); }, 2500); } }); }; }
   function gate(){
     var g = document.getElementById('fbGate'); g.hidden = false; g.textContent = '';
@@ -9376,4 +9396,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-2022";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-2055";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

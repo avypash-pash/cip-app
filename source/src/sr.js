@@ -209,10 +209,11 @@
     box.append(h('div', { id: 'drTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ setView('debts'); } } }, h('div', { class: 'k', text: 'חובות לתזכורת' }), h('div', { class: 'v', text: String(n) }), h('div', { class: 'sub', text: 'באיחור, בלי תזכורת בשבוע האחרון' })));
   }
 
-  /* ---------- weekly backup to Google Drive ---------- */
+  /* ---------- daily backup to Google Drive (encrypted, keeps the last 14) ---------- */
   function bkMeta(){ return S.settings.get('bkmeta') || { id: 'bkmeta' }; }
   function bkDays(){ var m = bkMeta(); return m.at ? Math.floor((Date.now() - m.at) / 864e5) : null; }
-  function bkDue(){ var d = bkDays(); return d === null || d >= 7; }
+  function bkDue(){ var m = bkMeta(); return !m.at || Date.now() - m.at >= 20 * 3600000; }
+  function bkAgo(){ var m = bkMeta(); if (!m.at) return 'טרם'; var hh = Math.floor((Date.now() - m.at) / 36e5); return hh < 48 ? hh + ' שעות' : Math.floor(hh / 24) + ' ימים'; }
   async function bkRun(manual){
     if (bkRun.busy) return; bkRun.busy = true;
     try {
@@ -224,18 +225,18 @@
       var bkt; try { bkt = await BKX.pack(); } catch (e0) { if (e0 && e0.code === 'nopw') { if (manual) BKX.setPw(function(){ bkRun(true); }); return; } throw e0; }
       await window.CIP_MCP.callTool('Google Drive', 'create_file', { title: nm, parentId: fid, contentMimeType: 'application/json', textContent: bkt });
       var lj = await (await api('https://www.googleapis.com/drive/v3/files?fields=files(id)&orderBy=createdTime desc&pageSize=100&q=' + encodeURIComponent("'" + fid + "' in parents and trashed = false"))).json();
-      var old = (lj.files || []).slice(8);
+      var old = (lj.files || []).slice(14);
       for (var i = 0; i < old.length; i++) { try { await window.CIP_MCP.callTool('Google Drive', 'trash_file', { fileId: old[i].id }); } catch (e) {} }
       save('settings', { id: 'bkmeta', at: Date.now(), name: nm });
       toast('הגיבוי נשמר בדרייב (' + nm + ')');
-    } catch (e) { toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'הגיבוי לדרייב נכשל'); }
-    finally { bkRun.busy = false; }
+    } catch (e) { if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'הגיבוי לדרייב נכשל'); }
+    finally { bkRun.busy = false; try { bkHome(); } catch (e2) {} }
   }
   function bkHome(){
     var box = $('#hmSum'); if (!box) return;
     var old = document.getElementById('bkTile'); if (old) old.remove();
     if (!bkDue()) return;
     var d = bkDays();
-    box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי שבועי' }), h('div', { class: 'v', text: d === null ? 'טרם' : d + ' ימים' }), h('div', { class: 'sub', text: 'לחץ לגיבוי לדרייב' })));
+    box.append(h('div', { id: 'bkTile', class: 'sum hmtile left', role: 'button', tabindex: '0', on: { click: function(){ bkRun(true); } } }, h('div', { class: 'k', text: 'גיבוי יומי' }), h('div', { class: 'v', text: bkAgo() }), h('div', { class: 'sub', text: 'לא בוצע גיבוי, לחץ לגיבוי לדרייב' })));
   }
   setTimeout(function(){ try { if (S.settings.size && bkDue() && window.GDRV && window.GDRV.has()) bkRun(false); } catch (e) {} }, 6000);

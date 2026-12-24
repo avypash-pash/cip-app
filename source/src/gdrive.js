@@ -13,7 +13,13 @@
     });
     return gisReady;
   }
+  var lastFail = 0, inflight = null;
   function connect(){
+    if (inflight) return inflight;
+    inflight = connect0().then(function(r){ inflight = null; return r; }, function(e){ inflight = null; lastFail = Date.now(); throw e; });
+    return inflight;
+  }
+  function connect0(){
     return loadGIS().then(function(){ return new Promise(function(res, rej){
       var done = false;
       var c = google.accounts.oauth2.initTokenClient({ client_id: CID, scope: SCOPE,
@@ -33,11 +39,23 @@
     }); });
   }
   function active(){ try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; } }
+  var wantAuth = false, trying = false, lastTry = 0;
   async function ensure(){
     if (has()) return;
-    if (!active()) throw { code: 'gauth' };
+    if (!active()) { wantAuth = true; throw { code: 'gauth' }; }
+    if (Date.now() - lastFail < 15000) throw { code: 'gauth' };
     await connect();
   }
+  /* הטוקן של גוגל תקף שעה בלבד וחידושו דורש לחיצה. לכן בלחיצה הראשונה אחרי שפג, אם יש סנכרון או גיבוי שממתין, מתחברים מחדש אוטומטית וממשיכים */
+  function seenBefore(){ try { return localStorage.getItem('cip-gd') === '1'; } catch (e) { return false; } }
+  function dirtyNow(){ try { return localStorage.getItem('cip-drive-dirty') === '1'; } catch (e) { return false; } }
+  function auto(){
+    if (trying || has() || !seenBefore() || !(wantAuth || dirtyNow())) return;
+    if (Date.now() - lastTry < 120000) return;
+    trying = true; lastTry = Date.now();
+    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; });
+  }
+  ['pointerup', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, auto, true); });
   async function api(url, opt){
     await ensure();
     opt = opt || {}; opt.headers = Object.assign({ Authorization: 'Bearer ' + tok }, opt.headers || {});
@@ -96,7 +114,7 @@
       return { payload: { ok: true } };
     }
   };
-  window.GDRV = { has: has, connect: connect, api: api };
+  window.GDRV = { has: has, connect: connect, api: api, exp: function(){ return exp; }, seen: seenBefore };
   window.CIP_MCP = {
     listTools: async function(){ return { fileArgs: true }; },
     callTool: async function(server, tool, inp){
