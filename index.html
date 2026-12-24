@@ -2757,9 +2757,8 @@ firebase/app/dist/esm/index.esm.js:
       onPartial: function(f){ pc = f; }, onFinal: function(f){ fc = f; }, onState: function(f){ sc = f; }
     };
   }
-  var AK = { get: function(){ try { return localStorage.getItem('cip-ak') || ''; } catch (e) { return ''; } },
-    set: function(v){ try { if (v) localStorage.setItem('cip-ak', v); else localStorage.removeItem('cip-ak'); } catch (e) {} },
-    ask: function(){ var v = window.prompt('הדבק כאן מפתח API: של Google Gemini (חינמי, מתחיל ב-AIza או AQ) או של Claude (נשמר רק בטאבלט הזה, לא באתר):', ''); if (v && v.trim()) { AK.set(v.trim()); return true; } return false; } };
+  var AK = { get: function(){ return ''; }, set: function(){ try { localStorage.removeItem('cip-ak'); } catch (e) {} }, ask: function(){ return false; } };
+  try { localStorage.removeItem('cip-ak'); } catch (e) {}
   window.CIP_AK = AK;
   function smpCall(input, opts){
     opts = opts || {};
@@ -2768,37 +2767,7 @@ firebase/app/dist/esm/index.esm.js:
       return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
-    var key = AK.get();
-    if (!key) { if (!AK.ask()) return Promise.reject({ code: 'not_granted', message: 'חסר מפתח Claude' }); key = AK.get(); }
-    var model = opts.modelTier === 'complex' ? 'claude-opus-5-5' : (opts.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
-    if (opts.model) model = opts.model;
-    var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
-    if (!/^sk-/.test(key)) {
-      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }); if (opts.system && gc.length) gc[0].parts[0].text = opts.system + '\n\n' + gc[0].parts[0].text;
-      var GM = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
-      function tryG(n){
-        return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GM[n] + ':generateContent', { method: 'POST', signal: opts.signal || ctl.signal,
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: gc, generationConfig: { maxOutputTokens: 8192 } }) }).then(function(r){
-          return r.json().then(function(j){
-            if (!r.ok) {
-              if ((r.status === 503 || r.status === 429 || r.status === 404 || r.status === 500 || (r.status === 400 && !/API key/i.test((j && j.error && j.error.message) || ''))) && n < GM.length - 1) return new Promise(function(ok){ setTimeout(ok, 1200); }).then(function(){ return tryG(n + 1); });
-              if (r.status === 400 && /API key/i.test((j && j.error && j.error.message) || '') || r.status === 403) AK.set('');
-              throw { code: (r.status === 403 || r.status === 400) ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) };
-            }
-            var c = j.candidates && j.candidates[0], t = c && c.content && c.content.parts ? c.content.parts.map(function(x){ return x.text || ''; }).join('') : '';
-            return { text: t, truncated: !!(c && c.finishReason === 'MAX_TOKENS') };
-          }); });
-      }
-      return tryG(0).then(function(x){ clearTimeout(tm); return x; }, function(e){ clearTimeout(tm); throw e; });
-    }
-    return fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal || ctl.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify(Object.assign({ model: model, max_tokens: 4096, messages: msgs }, opts.system ? { system: opts.system } : {})) }).then(function(r){
-        return r.json().then(function(j){
-          if (!r.ok) { if (r.status === 401) AK.set(''); throw { code: r.status === 401 ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) }; }
-          var t = (j.content || []).map(function(c){ return c.text || ''; }).join('');
-          return { text: t, truncated: j.stop_reason === 'max_tokens' };
-        }); }).then(function(x){ clearTimeout(tm); return x; }, function(e){ clearTimeout(tm); throw e; });
+    return Promise.reject({ code: 'not_granted', message: 'העוזר זמין רק דרך השרת המאובטח. בדוק את החיבור בהגדרות (בדיקת חיבור לשרת מאובטח)' });
   }
   function errBar(e){ if (window.__quiet) return; try { var d = document.getElementById('aiErr') || document.body.appendChild(document.createElement('div')); d.id = 'aiErr'; d.dir = 'rtl'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:100000;background:#7a1d1d;color:#fff;padding:12px 14px;border-radius:12px;font:14px sans-serif;direction:rtl'; d.textContent = 'שגיאת עוזר: ' + ((e && (e.message || e.code)) || 'לא ידוע') + ' (לחץ לסגירה)'; d.onclick = function(){ d.remove(); }; } catch (x) {} }
   var SMP = function(input, opts){ return smpCall(input, opts).catch(function(e){ errBar(e); throw e; }); };
@@ -3162,6 +3131,7 @@ firebase/app/dist/esm/index.esm.js:
     return window.__XS || loadXlsx();
   }
   async function systemsXlsx(c, sink){
+    if (!vaultOpen()) { vaultAuth().then(function(ok){ if (ok) systemsXlsx(c, sink); else if (sink) sink(null); }); return; }
     try {
       var X = await loadXlsxStyled(), styled = !!(X && X.version && window.__XS === X);
       var bd = { style: 'thin', color: { rgb: 'B8C4CC' } }, border = { top: bd, bottom: bd, left: bd, right: bd };
@@ -3195,6 +3165,7 @@ firebase/app/dist/esm/index.esm.js:
     } catch (e) { if (sink) sink(null); toast('לא ניתן ליצור את קובץ האקסל'); }
   }
   function systemsPdf(c, sink){
+    if (!vaultOpen()) { vaultAuth().then(function(ok){ if (ok) systemsPdf(c, sink); else if (sink) sink(null); }); return; }
     var secs = systemsSecs(c);
     makePdf({ title: 'פרטי מערכות', number: '', date: new Date().toLocaleDateString('he-IL'), client: c, sections: secs, rows: [], totals: [],
       foot: 'מסמך זה כולל פרטי גישה וסיסמאות. מומלץ לשמור אותו במקום בטוח ולא להעבירו לגורמים לא מורשים.' },
@@ -3701,8 +3672,8 @@ firebase/app/dist/esm/index.esm.js:
       if (!v) return fact(k, '—');
       var on = !!UI.reveal[key];
       return fact(k, [h('span', { class: 'ltr', text: on ? v : '••••••••' }),
-        h('button', { class: 'btn sm ghost', type: 'button', text: on ? 'הסתר' : 'הצג', on: { click: function(){ UI.reveal[key] = !on; renderDetail(); } } }),
-        copyBtn(v)]);
+        h('button', { class: 'btn sm ghost', type: 'button', text: on ? 'הסתר' : 'הצג', on: { click: function(){ if (on) { UI.reveal[key] = false; renderDetail(); return; } vaultAuth().then(function(ok){ if (ok) { UI.reveal[key] = true; renderDetail(); } }); } } }),
+        h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק', on: { click: function(){ vaultAuth().then(function(ok){ if (ok) copy(v); }); } } })]);
     };
     var group = function(title, facts, sk){ gr.append(h('div', { class: 'grp', 'data-sg': sk || '' }, h('h3', { text: title }), h('div', { class: 'facts' }, facts))); };
     var camFacts = function(src, kp){
@@ -4832,16 +4803,17 @@ firebase/app/dist/esm/index.esm.js:
     ];
   }
   function systemsTable(){
+    var PWM = function(v){ return v ? '••• (באפליקציה בלבד)' : ''; };
     var rows = [['לקוח', 'טלפון', 'מערכת', 'מקליט / מותג', 'כמות מצלמות', 'שם משתמש מערכת', 'סיסמת מערכת', 'סיסמת מצלמות', 'IP חיצוני', 'IP פנימי', 'פורט שרת', 'פורט דפדפן', 'משתמש אפליקציה', 'סיסמת אפליקציה', 'הערות', 'כניסות למצלמות']];
     var cam = function(c, src, label){
-      var logins = (src.camLogins || src.logins || []).map(function(l, i){ return (l.n || ('מצלמה ' + (i + 1))) + ': ' + (l.ip ? l.ip : '') + ((l.u || l.p) ? ' · ' + (l.u || '') + ' / ' + (l.p || '') : ''); }).join(' ; ');
-      rows.push([c.name, c.phone, label, src.recorder + (src.serial ? ' · S/N ' + src.serial : ''), src.cams, src.sysUser || src.camUser, src.sysPass, src.camPass, src.extIp, src.intIp, src.port, src.webPort, src.appUser, src.appPass, src.sysNote || src.note, logins]);
+      var logins = (src.camLogins || src.logins || []).map(function(l, i){ return (l.n || ('מצלמה ' + (i + 1))) + ': ' + (l.ip ? l.ip : '') + ((l.u || l.p) ? ' · ' + (l.u || '') + (l.p ? ' / •••' : '') : ''); }).join(' ; ');
+      rows.push([c.name, c.phone, label, src.recorder + (src.serial ? ' · S/N ' + src.serial : ''), src.cams, src.sysUser || src.camUser, PWM(src.sysPass), PWM(src.camPass), src.extIp, src.intIp, src.port, src.webPort, src.appUser, PWM(src.appPass), src.sysNote || src.note, logins]);
     };
     Array.from(S.clients.values()).sort(function(a, b){ return String(a.name).localeCompare(String(b.name), 'he'); }).forEach(function(c){
       if (has(c, 'cams')) { cam(c, c, 'מצלמות'); (c.xsys || []).forEach(function(x, i){ cam(c, x, 'מצלמות · ' + (x.label || ('נוספת ' + (i + 1)))); }); }
-      if (has(c, 'alarm')) rows.push([c.name, c.phone, 'אזעקה', '', '', '', 'ראשי: ' + (c.alMain || '') + ' | מתקין: ' + (c.alInst || ''), '', '', '', '', '', '', '']);
-      if (has(c, 'router')) rows.push([c.name, c.phone, 'ראוטר', '', '', c.rtUser, c.rtPass, '', c.rtIp, '', '', '', '', '']);
-      if (has(c, 'ic')) { rows.push([c.name, c.phone, 'אינטרקום', c.icBrand || '', '', c.icUser, c.icPass, '', '', '', '', '', '', '']); [['פאנל חיצוני', c.icPanels], ['מסך', c.icScreens]].forEach(function(g){ (g[1] || []).forEach(function(d, i){ rows.push([c.name, c.phone, 'אינטרקום · ' + g[0] + ' · ' + (d.n || (i + 1)), (d.m || '') + (d.s ? ' · S/N ' + d.s : ''), '', d.u, d.p, '', d.ip, '', '', '', '', '', d.note]); }); }); }
+      if (has(c, 'alarm')) rows.push([c.name, c.phone, 'אזעקה', '', '', '', PWM(c.alMain || c.alInst), '', '', '', '', '', '', '']);
+      if (has(c, 'router')) rows.push([c.name, c.phone, 'ראוטר', '', '', c.rtUser, PWM(c.rtPass), '', c.rtIp, '', '', '', '', '']);
+      if (has(c, 'ic')) { rows.push([c.name, c.phone, 'אינטרקום', c.icBrand || '', '', c.icUser, PWM(c.icPass), '', '', '', '', '', '', '']); [['פאנל חיצוני', c.icPanels], ['מסך', c.icScreens]].forEach(function(g){ (g[1] || []).forEach(function(d, i){ rows.push([c.name, c.phone, 'אינטרקום · ' + g[0] + ' · ' + (d.n || (i + 1)), (d.m || '') + (d.s ? ' · S/N ' + d.s : ''), '', d.u, PWM(d.p), '', d.ip, '', '', '', '', '', d.note]); }); }); }
     });
     return rows;
   }
@@ -4859,11 +4831,11 @@ firebase/app/dist/esm/index.esm.js:
     var thRows = [['תאריך', 'סכום שהופרש', 'הערה']];
     Array.from(S.tithe.values()).sort(function(a, b){ return (a.at || '').localeCompare(b.at || ''); }).forEach(function(t){ thRows.push([(t.at || '').slice(0, 10), Number(t.amount) || 0, t.note || '']); });
     thRows.push([]); thRows.push(['חייב להפריש (20%)', Math.round(titheOwed())]); thRows.push(['הופרש', Math.round(titheGiven())]); thRows.push(['נשאר', Math.round(titheLeft())]);
-    var camRows = [['לקוח', 'מערכת', 'מיקום / שם', 'כתובת IP', 'סיסמה']];
+    var camRows = [['לקוח', 'מערכת', 'מיקום / שם', 'כתובת IP', 'סיסמה (באפליקציה בלבד)']];
     clients.forEach(function(c){
-      (c.camLogins || []).forEach(function(l){ camRows.push([c.name, 'מצלמות', l.n || '', l.ip || '', l.p || '']); });
-      (c.xsys || []).forEach(function(x, i){ (x.logins || []).forEach(function(l){ camRows.push([c.name, 'מצלמות · ' + (x.label || ('נוספת ' + (i + 1))), l.n || '', l.ip || '', l.p || '']); }); });
-      [['פאנל חיצוני', c.icPanels], ['מסך', c.icScreens]].forEach(function(g){ (g[1] || []).forEach(function(d){ camRows.push([c.name, 'אינטרקום · ' + g[0], d.n || '', d.ip || '', d.p || '']); }); });
+      (c.camLogins || []).forEach(function(l){ camRows.push([c.name, 'מצלמות', l.n || '', l.ip || '', l.p ? '•••' : '']); });
+      (c.xsys || []).forEach(function(x, i){ (x.logins || []).forEach(function(l){ camRows.push([c.name, 'מצלמות · ' + (x.label || ('נוספת ' + (i + 1))), l.n || '', l.ip || '', l.p ? '•••' : '']); }); });
+      [['פאנל חיצוני', c.icPanels], ['מסך', c.icScreens]].forEach(function(g){ (g[1] || []).forEach(function(d){ camRows.push([c.name, 'אינטרקום · ' + g[0], d.n || '', d.ip || '', d.p ? '•••' : '']); }); });
     });
     var hrRows = [['לקוח', 'תאריך', 'שעות', 'מה בוצע']], hrTot = 0;
     clients.forEach(function(c){ (c.work || []).slice().sort(function(a, b){ return (a.at || '').localeCompare(b.at || ''); }).forEach(function(w){ var hh = Number(w.h) || 0; hrTot += hh; hrRows.push([c.name, w.day || (w.at || '').slice(0, 10), hh || '', w.text || '']); }); });
@@ -4872,7 +4844,7 @@ firebase/app/dist/esm/index.esm.js:
     clients.forEach(function(c){ (c.gear || []).forEach(function(g){ gearRows.push([c.name, g.t, g.d ? 'כן' : '']); }); });
     Array.from(S.quotes.values()).forEach(function(q){ (q.gear || []).forEach(function(g){ gearRows.push(['הצעה ' + q.number + ' · ' + q.name, g.t, g.d ? 'כן' : '']); }); });
     return [
-      { key: 'x_clients', title: 'CIP - לקוחות ומערכות', sheets: [['לקוחות', t[0].rows], ['מערכות וסיסמאות', systemsTable()], ['מצלמות וכתובות IP', camRows], ['יומן ביקורים ושעות', hrRows]] },
+      { key: 'x_clients', title: 'CIP - לקוחות ומערכות', sheets: [['לקוחות', t[0].rows], ['מערכות', systemsTable()], ['מצלמות וכתובות IP', camRows], ['יומן ביקורים ושעות', hrRows]] },
       { key: 'x_tasks', title: 'CIP - משימות וציוד', sheets: [['משימות', t[1].rows], ['ציוד לעבודה', gearRows]] },
       { key: 'x_money', title: 'CIP - כספים', sheets: [['גבייה', t[2].rows], ['מעשרות', thRows]] },
       { key: 'x_quotes', title: 'CIP - הצעות ופרויקטים', sheets: [['הצעות מחיר', t[3].rows], ['שורות הצעות מחיר', qlRows], ['פרויקטים', pjRows], ['שורות פרויקטים', plRows], ['מוצרים', prods]] }
@@ -6602,7 +6574,7 @@ firebase/app/dist/esm/index.esm.js:
     if (Array.isArray(x)) { x.forEach(function(v){ bkStrip(v, parent); }); return x; }
     if (!x || typeof x !== 'object') return x;
     Object.keys(x).forEach(function(k){
-      if (/pass|pwd|^alMain$|^cpPin|^cpPinUsed$/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
+      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
       else bkStrip(x[k], k);
     });
     return x;
@@ -6766,6 +6738,76 @@ firebase/app/dist/esm/index.esm.js:
     var f = h('button', { id: 'askFab', type: 'button', 'aria-label': 'שאל את Claude', title: 'שאל את Claude', text: '💬' });
     f.addEventListener('click', askOpen);
     document.body.append(f);
+  })();
+
+  /* ---------- כספת: סיסמאות לקוחות מוסתרות עד אימות (טביעת אצבע / נעילת מסך, או סיסמת הכניסה) ---------- */
+  var VAULT = { until: 0, t: 0, busy: null, ttl: 180000 };
+  var VSEC = '#eSysPass,#eCamPass,#eAppPass,#eAlMain,#eAlInst,#eIcPass,#eRtPass,.lg-p,.icd-p,.x-sysPass,.x-camPass,.x-appPass';
+  function vaultOpen(){ return Date.now() < VAULT.until; }
+  function vaultSet(){ VAULT.until = Date.now() + VAULT.ttl; document.body.classList.add('vlt'); clearTimeout(VAULT.t); VAULT.t = setTimeout(vaultLock, VAULT.ttl + 100); }
+  function vaultLock(){
+    VAULT.until = 0; clearTimeout(VAULT.t); document.body.classList.remove('vlt');
+    try { UI.reveal = {}; var cv = document.getElementById('v-clients'); if (cv && !cv.hidden) renderDetail(); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function(){ if (document.hidden) vaultLock(); });
+  function vaultAsk(mode){
+    return new Promise(function(res){
+      var old = document.getElementById('vltDlg'); if (old) old.remove();
+      var done = function(v){ ov.remove(); res(v); };
+      var msg = h('div', { class: 'vmsg', role: 'alert', 'aria-live': 'polite' });
+      var body = h('div', { class: 'vbox' }), ov = h('div', { id: 'vltDlg', role: 'dialog', 'aria-label': 'אימות לצפייה בסיסמאות' }, body);
+      var btn = function(txt, fn, cls){ return h('button', { class: 'btn ' + (cls || 'ghost'), type: 'button', text: txt, on: { click: fn } }); };
+      var showPw = function(){
+        body.textContent = '';
+        var pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'סיסמת הכניסה לאפליקציה', 'aria-label': 'סיסמת כניסה' });
+        var go = async function(){
+          var v = pw.value; if (!v) return;
+          var ok = false;
+          try { var em = (window.FBX && FBX.user && FBX.user() && FBX.user().email) || (auStored() || {}).e || ''; ok = window.FBX && FBX.verify ? await FBX.verify(em, v) : false; } catch (e) { ok = false; }
+          if (ok) done(true); else { msg.textContent = 'הסיסמה שגויה'; pw.value = ''; pw.focus(); }
+        };
+        pw.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
+        body.append(h('b', { text: 'אימות לצפייה בסיסמאות' }), pw, msg, btn('אשר', go, 'primary'), btn('ביטול', function(){ done(false); }));
+        setTimeout(function(){ try { pw.focus(); } catch (e) {} }, 60);
+      };
+      var showFp = function(){
+        body.textContent = '';
+        body.append(h('b', { text: 'אימות לצפייה בסיסמאות' }), h('div', { class: 'muted', text: 'אפשר להשתמש בטביעת אצבע או בנעילת המסך של הטאבלט. האימות נשמר לכמה דקות.' }), msg,
+          btn('אימות בטביעת אצבע / נעילת מסך', async function(){
+            try { await fpEnroll(); var r = await fpVerify(); if (r === true) { done(true); return; } msg.textContent = 'האימות נכשל. אפשר להשתמש בסיסמה.'; }
+            catch (e) { try { localStorage.removeItem(FPK); } catch (e2) {} msg.textContent = 'לא ניתן להפעיל אימות במכשיר. אפשר להשתמש בסיסמה.'; }
+          }, 'primary'),
+          btn('סיסמת כניסה', showPw), btn('ביטול', function(){ done(false); }));
+      };
+      ov.addEventListener('click', function(e){ if (e.target === ov) done(false); });
+      document.body.append(ov);
+      if (mode === 'enroll') showFp(); else showPw();
+    });
+  }
+  async function vaultAuth(){
+    if (vaultOpen()) { vaultSet(); return true; }
+    if (VAULT.busy) return VAULT.busy;
+    VAULT.busy = (async function(){
+      var ok = false;
+      if (fpGet()) { try { ok = (await fpVerify()) === true; } catch (e) { ok = false; } if (!ok) ok = await vaultAsk('pw'); }
+      else if (fpSupported()) ok = await vaultAsk('enroll');
+      else ok = await vaultAsk('pw');
+      if (ok) vaultSet();
+      return ok;
+    })();
+    try { return await VAULT.busy; } finally { VAULT.busy = null; }
+  }
+  window.VLT = { auth: vaultAuth, lock: vaultLock, open: vaultOpen };
+  document.addEventListener('focusin', function(e){
+    var t = e.target; if (!t || !t.matches || !t.matches(VSEC)) return;
+    if (vaultOpen()) { vaultSet(); return; }
+    try { t.blur(); } catch (e2) {}
+    vaultAuth().then(function(ok){ if (ok) try { t.focus(); } catch (e3) {} });
+  }, true);
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = 'body:not(.vlt) :is(' + VSEC + '){-webkit-text-security:disc}#vltDlg{position:fixed;inset:0;z-index:96;background:rgba(10,25,45,.55);display:flex;align-items:center;justify-content:center;padding:16px}#vltDlg .vbox{background:var(--bg,#fff);color:var(--ink,#12263f);border-radius:16px;padding:18px;width:min(380px,100%);display:grid;gap:12px;box-shadow:0 8px 32px rgba(10,25,45,.35)}#vltDlg .btn{width:100%;min-height:46px}#vltDlg input{width:100%;box-sizing:border-box;min-height:46px;font:inherit;padding:8px 12px;border:1px solid var(--line,#ccd);border-radius:12px}#vltDlg .vmsg{color:#b3261e;min-height:1.2em}';
+    document.head.appendChild(st);
   })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
@@ -9258,7 +9300,7 @@ firebase/app/dist/esm/index.esm.js:
   var MAIN = document.getElementById('appjs').textContent;
   function boot(fresh){ var g = document.getElementById('fbGate'); if (g) g.hidden = true; if (fresh) { try { sessionStorage.setItem('cip-alive', '1'); localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} }
     var sc = document.createElement('script'); sc.textContent = MAIN; document.body.appendChild(sc); wireG(); }
-  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : (window.CIP_AK.get() ? 'מפתח לעוזרים מחובר ✓ (לחץ להחלפה)' : 'מפתח לעוזרים (Gemini או Claude)'); }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV && window.CIP_SRV.st && window.CIP_SRV.st.ai) { window.CIP_SRV.check(true); return; } if (window.CIP_AK.get() && !window.confirm('להחליף או למחוק את המפתח?')) return; if (window.CIP_AK.get()) window.CIP_AK.set(''); window.CIP_AK.ask(); al(); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
+  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
     b.onclick = function(){ window.GDRV.connect().then(function(){ lab(); var s = document.getElementById('bSyncNow'); if (s) s.click(); }, function(){ var t = document.getElementById('toast'); if (t) { t.querySelector('span').textContent = 'החיבור ל־Google נכשל או בוטל'; t.classList.add('on'); setTimeout(function(){ t.classList.remove('on'); }, 2500); } }); }; }
   function gate(){
     var g = document.getElementById('fbGate'); g.hidden = false; g.textContent = '';
@@ -9275,4 +9317,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-1228";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-1312";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -112,9 +112,8 @@ shim = r"""
       onPartial: function(f){ pc = f; }, onFinal: function(f){ fc = f; }, onState: function(f){ sc = f; }
     };
   }
-  var AK = { get: function(){ try { return localStorage.getItem('cip-ak') || ''; } catch (e) { return ''; } },
-    set: function(v){ try { if (v) localStorage.setItem('cip-ak', v); else localStorage.removeItem('cip-ak'); } catch (e) {} },
-    ask: function(){ var v = window.prompt('הדבק כאן מפתח API: של Google Gemini (חינמי, מתחיל ב-AIza או AQ) או של Claude (נשמר רק בטאבלט הזה, לא באתר):', ''); if (v && v.trim()) { AK.set(v.trim()); return true; } return false; } };
+  var AK = { get: function(){ return ''; }, set: function(){ try { localStorage.removeItem('cip-ak'); } catch (e) {} }, ask: function(){ return false; } };
+  try { localStorage.removeItem('cip-ak'); } catch (e) {}
   window.CIP_AK = AK;
   function smpCall(input, opts){
     opts = opts || {};
@@ -123,37 +122,7 @@ shim = r"""
       return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
-    var key = AK.get();
-    if (!key) { if (!AK.ask()) return Promise.reject({ code: 'not_granted', message: 'חסר מפתח Claude' }); key = AK.get(); }
-    var model = opts.modelTier === 'complex' ? 'claude-opus-5-5' : (opts.modelTier === 'quick' ? 'claude-haiku-5-5' : 'claude-sonnet-5-5');
-    if (opts.model) model = opts.model;
-    var ctl = new AbortController(), tm = setTimeout(function(){ ctl.abort(); }, 90000);
-    if (!/^sk-/.test(key)) {
-      var gc = msgs.map(function(m){ return { role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }; }); if (opts.system && gc.length) gc[0].parts[0].text = opts.system + '\n\n' + gc[0].parts[0].text;
-      var GM = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
-      function tryG(n){
-        return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GM[n] + ':generateContent', { method: 'POST', signal: opts.signal || ctl.signal,
-          headers: { 'content-type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify({ contents: gc, generationConfig: { maxOutputTokens: 8192 } }) }).then(function(r){
-          return r.json().then(function(j){
-            if (!r.ok) {
-              if ((r.status === 503 || r.status === 429 || r.status === 404 || r.status === 500 || (r.status === 400 && !/API key/i.test((j && j.error && j.error.message) || ''))) && n < GM.length - 1) return new Promise(function(ok){ setTimeout(ok, 1200); }).then(function(){ return tryG(n + 1); });
-              if (r.status === 400 && /API key/i.test((j && j.error && j.error.message) || '') || r.status === 403) AK.set('');
-              throw { code: (r.status === 403 || r.status === 400) ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) };
-            }
-            var c = j.candidates && j.candidates[0], t = c && c.content && c.content.parts ? c.content.parts.map(function(x){ return x.text || ''; }).join('') : '';
-            return { text: t, truncated: !!(c && c.finishReason === 'MAX_TOKENS') };
-          }); });
-      }
-      return tryG(0).then(function(x){ clearTimeout(tm); return x; }, function(e){ clearTimeout(tm); throw e; });
-    }
-    return fetch('https://api.anthropic.com/v1/messages', { method: 'POST', signal: opts.signal || ctl.signal,
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify(Object.assign({ model: model, max_tokens: 4096, messages: msgs }, opts.system ? { system: opts.system } : {})) }).then(function(r){
-        return r.json().then(function(j){
-          if (!r.ok) { if (r.status === 401) AK.set(''); throw { code: r.status === 401 ? 'not_granted' : (r.status === 429 ? 'rate_limited' : 'error'), message: (j && j.error && j.error.message) || ('HTTP ' + r.status) }; }
-          var t = (j.content || []).map(function(c){ return c.text || ''; }).join('');
-          return { text: t, truncated: j.stop_reason === 'max_tokens' };
-        }); }).then(function(x){ clearTimeout(tm); return x; }, function(e){ clearTimeout(tm); throw e; });
+    return Promise.reject({ code: 'not_granted', message: 'העוזר זמין רק דרך השרת המאובטח. בדוק את החיבור בהגדרות (בדיקת חיבור לשרת מאובטח)' });
   }
   function errBar(e){ if (window.__quiet) return; try { var d = document.getElementById('aiErr') || document.body.appendChild(document.createElement('div')); d.id = 'aiErr'; d.dir = 'rtl'; d.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:100000;background:#7a1d1d;color:#fff;padding:12px 14px;border-radius:12px;font:14px sans-serif;direction:rtl'; d.textContent = 'שגיאת עוזר: ' + ((e && (e.message || e.code)) || 'לא ידוע') + ' (לחץ לסגירה)'; d.onclick = function(){ d.remove(); }; } catch (x) {} }
   var SMP = function(input, opts){ return smpCall(input, opts).catch(function(e){ errBar(e); throw e; }); };
@@ -192,7 +161,7 @@ loader = r"""
   var MAIN = document.getElementById('appjs').textContent;
   function boot(fresh){ var g = document.getElementById('fbGate'); if (g) g.hidden = true; if (fresh) { try { sessionStorage.setItem('cip-alive', '1'); localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} }
     var sc = document.createElement('script'); sc.textContent = MAIN; document.body.appendChild(sc); wireG(); }
-  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : (window.CIP_AK.get() ? 'מפתח לעוזרים מחובר ✓ (לחץ להחלפה)' : 'מפתח לעוזרים (Gemini או Claude)'); }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV && window.CIP_SRV.st && window.CIP_SRV.st.ai) { window.CIP_SRV.check(true); return; } if (window.CIP_AK.get() && !window.confirm('להחליף או למחוק את המפתח?')) return; if (window.CIP_AK.get()) window.CIP_AK.set(''); window.CIP_AK.ask(); al(); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
+  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ b.textContent = window.GDRV.has() ? 'Google Drive מחובר ✓' : 'חבר Google Drive'; } lab();
     b.onclick = function(){ window.GDRV.connect().then(function(){ lab(); var s = document.getElementById('bSyncNow'); if (s) s.click(); }, function(){ var t = document.getElementById('toast'); if (t) { t.querySelector('span').textContent = 'החיבור ל־Google נכשל או בוטל'; t.classList.add('on'); setTimeout(function(){ t.classList.remove('on'); }, 2500); } }); }; }
   function gate(){
     var g = document.getElementById('fbGate'); g.hidden = false; g.textContent = '';
@@ -236,7 +205,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
@@ -281,6 +250,26 @@ mrep("        var nm = kind + ' · ' + (d.n || (i + 1));\n        if (d.m) icf.p
      "        var nm = kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : '');\n        if (d.loc) icf.push(fact(nm + ' · מיקום', d.loc));\n        if (d.m) icf.push(userF(nm + ' · דגם', d.m));")
 mrep("title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)), rows: [['דגם / מותג', d.m],",
      "title: 'אינטרקום · ' + kind + ' · ' + (d.n || (i + 1)) + (d.main ? ' (ראשי)' : ''), rows: [['מיקום', d.loc], ['דגם / מותג', d.m],")
+# --- גיליונות Drive בלי סיסמאות (הסיסמאות נשארות באפליקציה ובגיבוי המוצפן בלבד) ---
+mrep("  function systemsTable(){\n    var rows = [['לקוח'", "  function systemsTable(){\n    var PWM = function(v){ return v ? '••• (באפליקציה בלבד)' : ''; };\n    var rows = [['לקוח'")
+mrep("' · ' + (l.u || '') + ' / ' + (l.p || '') : ''); }).join(' ; ');", "' · ' + (l.u || '') + (l.p ? ' / •••' : '') : ''); }).join(' ; ');")
+mrep("src.sysUser || src.camUser, src.sysPass, src.camPass, src.extIp, src.intIp, src.port, src.webPort, src.appUser, src.appPass,", "src.sysUser || src.camUser, PWM(src.sysPass), PWM(src.camPass), src.extIp, src.intIp, src.port, src.webPort, src.appUser, PWM(src.appPass),")
+mrep("'ראשי: ' + (c.alMain || '') + ' | מתקין: ' + (c.alInst || '')", "PWM(c.alMain || c.alInst)")
+mrep("'ראוטר', '', '', c.rtUser, c.rtPass,", "'ראוטר', '', '', c.rtUser, PWM(c.rtPass),")
+mrep("c.icBrand || '', '', c.icUser, c.icPass,", "c.icBrand || '', '', c.icUser, PWM(c.icPass),")
+mrep("'', d.u, d.p, '', d.ip, '', '', '', '', '', d.note]", "'', d.u, PWM(d.p), '', d.ip, '', '', '', '', '', d.note]")
+mrep("camRows.push([c.name, 'מצלמות', l.n || '', l.ip || '', l.p || '']);", "camRows.push([c.name, 'מצלמות', l.n || '', l.ip || '', l.p ? '•••' : '']);")
+mrep("l.n || '', l.ip || '', l.p || '']); }); });\n      [['פאנל חיצוני'", "l.n || '', l.ip || '', l.p ? '•••' : '']); }); });\n      [['פאנל חיצוני'")
+mrep("camRows.push([c.name, 'אינטרקום · ' + g[0], d.n || '', d.ip || '', d.p || '']);", "camRows.push([c.name, 'אינטרקום · ' + g[0], d.n || '', d.ip || '', d.p ? '•••' : '']);")
+mrep("['מערכות וסיסמאות', systemsTable()]", "['מערכות', systemsTable()]")
+mrep("var camRows = [['לקוח', 'מערכת', 'מיקום / שם', 'כתובת IP', 'סיסמה']];", "var camRows = [['לקוח', 'מערכת', 'מיקום / שם', 'כתובת IP', 'סיסמה (באפליקציה בלבד)']];")
+# --- כספת: צפייה/העתקה/ייצוא של סיסמאות רק אחרי אימות ---
+mrep("        h('button', { class: 'btn sm ghost', type: 'button', text: on ? 'הסתר' : 'הצג', on: { click: function(){ UI.reveal[key] = !on; renderDetail(); } } }),\n        copyBtn(v)]);",
+     "        h('button', { class: 'btn sm ghost', type: 'button', text: on ? 'הסתר' : 'הצג', on: { click: function(){ if (on) { UI.reveal[key] = false; renderDetail(); return; } vaultAuth().then(function(ok){ if (ok) { UI.reveal[key] = true; renderDetail(); } }); } } }),\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק', on: { click: function(){ vaultAuth().then(function(ok){ if (ok) copy(v); }); } } })]);")
+mrep("  async function systemsXlsx(c, sink){\n    try {", "  async function systemsXlsx(c, sink){\n    if (!vaultOpen()) { vaultAuth().then(function(ok){ if (ok) systemsXlsx(c, sink); else if (sink) sink(null); }); return; }\n    try {")
+mrep("  function systemsPdf(c, sink){\n    var secs = systemsSecs(c);", "  function systemsPdf(c, sink){\n    if (!vaultOpen()) { vaultAuth().then(function(ok){ if (ok) systemsPdf(c, sink); else if (sink) sink(null); }); return; }\n    var secs = systemsSecs(c);")
+if len(sys.argv)>=2:
+    mrep("  function wbSets(){", "  window.__wbSets = function(){ return wbSets(); };\n  function wbSets(){")
 mrep("    var total = Number(c.dealTotal) || 0, left = total - paid;","    var total = dealIncl(c), left = total - paid;")
 mrep("      var total = Number(c.dealTotal) || 0; if (!total) return;","      var total = dealIncl(c); if (!total) return;")
 mrep("return t + (Number(p.amount) || 0); }, 0), tot = Number(c.dealTotal) || 0;","return t + (Number(p.amount) || 0); }, 0), tot = dealIncl(c);")
