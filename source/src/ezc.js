@@ -122,7 +122,8 @@
     if (payV === 3) { if (!/^\d{4}$/.test(String(pd.c4 || '').trim())) return 'חסרות 4 הספרות האחרונות של האשראי'; if (Number(pd.cd) === 2 && (Number(pd.cnp) || 0) < 2) return 'בעסקת תשלומים צריך מספר תשלומים (2 ומעלה)'; }
     return '';
   }
-  async function ezCall(env, ty, payV, data, mail){
+  function ezRid(){ var a = new Uint8Array(18); crypto.getRandomValues(a); return 'r' + Array.from(a).map(function(x){ return ('0' + x.toString(16)).slice(-2); }).join(''); }
+  async function ezCall(env, ty, payV, data, mail, reqId){
     var s = ezGet(), cr = s[env], onSrv = !!(SRV.st && (env === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
     if (!onSrv && (!cr.key || !cr.email)) throw { api: true, message: 'חסר מפתח EasyCount בשרת עבור הסביבה ' + (env === 'real' ? 'האמיתית' : 'הבדיקה') + '. המפתחות נשמרים רק ב־Secret Manager של השרת' };
     var t = data.t, tot = Math.round(t.total * 100) / 100;
@@ -133,7 +134,7 @@
     if (data.parent && ty.v === 330) body.parent = data.parent;
     if (ty.pay) body.payment = [ezPayObj(payV, data.pd, tot)];
     var j = null, raw = '', r = null;
-    if (onSrv) { try { j = await FBX.fn('ez', { mode: env, body: body }); } catch (e) { throw srvErr(e); } }
+    if (onSrv) { try { j = await FBX.fn('ez', { mode: env, body: body, reqId: reqId || '' }); } catch (e) { throw srvErr(e); } }
     else {
       r = s.proxy
         ? await fetch(s.proxy, { method: 'POST', headers: { 'content-type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ mode: env, body: body }) })
@@ -154,6 +155,7 @@
     var onSrvNow = !!(SRV.st && (s.mode === 'real' ? SRV.st.ezReal : SRV.st.ezDemo));
     if (!onSrvNow && (!s[s.mode].key || !s[s.mode].email)) { toast('קודם חבר את EasyCount בהגדרות'); ezSettings(); return; }
     if ($('#ezAsk')) return;
+    var reqId = ezRid(); /* מזהה הפקה אחד לכל חלון אישור: לחיצה כפולה או ניסיון חוזר לא יפיקו מסמך שני */
     var t = data.t, rows = t.rows, b = biz();
     if (!rows.length || !(t.sub > 0)) { toast('אין פריטים עם מחיר'); return; }
     if (!data.name) { toast('חסר שם לקוח'); return; }
@@ -225,7 +227,7 @@
         if (go.disabled) return;
         go.disabled = true; ok.disabled = true; back.disabled = true; var lab = go.textContent; go.textContent = 'מפיק…'; out.hidden = true;
         try {
-          var r = await ezCall(s.mode, ty, payV, data, mail);
+          var r = await ezCall(s.mode, ty, payV, data, mail, reqId);
           var cur = c && S.clients.get(c.id);
           if (cur) { var docs = (cur.docs || []).concat([Object.assign({ id: newId(), at: Date.now(), type: ty.v, typeName: ty.t, number: r.num, url: r.url, total: r.total, mode: s.mode, quoteId: quoteId || '', sub: t.sub, uuid: r.uuid || '' }, pre && pre.extra || {})]); save('clients', Object.assign({}, cur, { docs: docs })); } try { if (typeof acBook === 'function') acBook(cur.id, ty.v, r.total, r.num, s.mode, t.sub); } catch (eb) {}
           box.textContent = '';

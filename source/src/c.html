@@ -208,7 +208,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     if (d.enc.kind === 'srv') {
       var spw = ''; try { spw = localStorage.getItem('cip-pw-' + t) || ''; } catch (e) {}
       if (!spw) return;
-      window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ try { localStorage.removeItem('cip-pw-' + t); } catch (e) {} });
+      window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.content) openFull(r.content); else if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ try { localStorage.removeItem('cip-pw-' + t); } catch (e) {} });
       return;
     }
     var pin = ''; try { pin = localStorage.getItem('cip-pin-' + t) || ''; } catch (e) {}
@@ -234,10 +234,10 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var remL = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, rem, el('span', { text: 'זכור אותי במכשיר הזה (רק במכשיר אישי)' }));
     var msg = el('div', { style: 'color:#b3261e;min-height:1.3em;margin-top:6px', text: '' });
     var btn = el('button', { type: 'button', class: 'sm', style: 'margin-top:8px;width:100%;min-height:46px', text: 'כניסה' });
-    var intro = el('div', { style: 'margin-bottom:8px', text: 'הסיסמאות מוגנות. הקלד את הקוד שקיבלת מהעסק. בכניסה הראשונה תבחר סיסמה משלך, ואחר כך תיכנס רק איתה.' });
+    var intro = el('div', { style: 'margin-bottom:8px', text: 'הפרטים האישיים שלך מוגנים. הקלד את הקוד שקיבלת מהעסק. בכניסה הראשונה תבחר סיסמה משלך, ואחר כך תיכנס רק איתה.' });
     var card = el('div', { class: 'card' }, el('h2', { text: 'פרטי גישה מוגנים' }), intro, inp, remL, btn, msg);
     function busy(on, txt){ btn.disabled = on; btn.textContent = on ? 'בודק…' : txt; }
-    function done(r, pw){ if (rem.checked && pw) { try { localStorage.setItem('cip-pw-' + t, pw); } catch (e) {} } srvApply(r.secrets || {}); render(d0); }
+    function done(r, pw){ if (rem.checked && pw) { try { localStorage.setItem('cip-pw-' + t, pw); } catch (e) {} } if (r.content) { openFull(r.content); return; } srvApply(r.secrets || {}); render(d0); }
     function stepSet(){
       intro.textContent = 'הקוד התקבל. בחר סיסמה אישית: לפחות 8 תווים, ולפחות אות אחת. אם תשכח, העסק ישלח לך קישור חדש.';
       var p1 = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'סיסמה חדשה', 'aria-label': 'סיסמה חדשה', style: 'direction:ltr;text-align:center;font-size:1.15rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box' });
@@ -256,7 +256,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     function go(){
       var v = inp.value; if (!v) { msg.textContent = 'הקלד את הקוד או את הסיסמה'; return; }
       busy(true); window.QPUBX.portal('portalOpen', { token: t, secret: v }).then(function(r){
-        if (r && r.needPw) { secret = v; stepSet(); } else if (r && r.secrets) done(r, v); else { msg.textContent = 'שגיאה לא צפויה'; busy(false, 'כניסה'); }
+        if (r && r.needPw) { secret = v; stepSet(); } else if (r && (r.secrets || r.content)) done(r, v); else { msg.textContent = 'שגיאה לא צפויה'; busy(false, 'כניסה'); }
       }, function(e){ msg.textContent = srvErr(e); busy(false, 'כניסה'); });
     }
     btn.addEventListener('click', go); inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
@@ -281,9 +281,16 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     btn.addEventListener('click', go); inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
     return el('div', { class: 'card' }, el('h2', { text: 'פרטי גישה מוגנים' }), el('div', { style: 'margin-bottom:8px', text: d.enc.kind === 'id' ? 'הסיסמאות מוצפנות. הקלד את מספר תעודת הזהות שלך כדי לראות אותן.' : 'הסיסמאות מוצפנות. הקלד את קוד הגישה שקיבלת מהעסק בהודעה נפרדת.' }), inp, remL, btn, msg);
   }
+  function openFull(c){ render(Object.assign({}, d0, c, { __open: true })); }
   function render(d){
     d0 = d;
     app.textContent = '';
+    if (d.enc && d.enc.full && !d.__open) {
+      app.append(el('div', { class: 'card' },
+        el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
+        el('h1', { text: 'האזור האישי שלך' })));
+      app.append(srvCard(d)); autoUnlock(d); return;
+    }
     app.append(el('div', { class: 'card' },
       el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
       el('h1', { text: 'שלום ' + (d.clientName || '') })));

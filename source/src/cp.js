@@ -76,22 +76,34 @@
     var c3 = S.clients.get(c.id) || cur; if (c3.cpPinUsed !== pin) save('clients', Object.assign({}, c3, { cpPinUsed: pin }));
     return tok;
   }
+  /* מצב שרת: כל התוכן האישי נשמר רק בשרת ונמסר אחרי כניסה. במסמך הציבורי נשארים רק פרטי העסק */
+  function cpSigS(d){ return cpSigOf(d) + 'v2'; }
+  function cpPubOnly(d){
+    var pub = { enc: { kind: 'srv', full: 1 } };
+    Object.keys(d).forEach(function(k){
+      if (k === 'bizName' || k === 'bizPhone' || k === 'bizEmail') pub[k] = d[k];
+      else if (Array.isArray(d[k])) pub[k] = [];
+      else if (typeof d[k] === 'string') pub[k] = '';
+      else pub[k] = null;
+    });
+    return pub;
+  }
   async function cpPushSrv(cur, force){
     var isNew = !cur.cpToken, tok = isNew ? cpTok() : cur.cpToken, code = isNew ? cpCodeGen() : '';
-    var d = cpSnap(cur), sig = cpSigOf(d);
+    var d = cpSnap(cur), sig = cpSigS(d);
     if (!isNew && !force && cpSigGet()[tok] === sig) return tok;
-    var sp = cpSrvSplit(JSON.parse(JSON.stringify(d)));
-    var arg = { token: tok, secrets: sp.secrets }; if (isNew) arg.code = code;
+    var arg = { token: tok, content: JSON.parse(JSON.stringify(d)) }; if (isNew) arg.code = code;
     await FBX.fn('portalSave', arg);
+    var pub = cpPubOnly(d);
     if (isNew) {
-      await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, sp.pub), false);
+      await FBX.pubc.set(tok, Object.assign({ createdAt: Date.now(), updatedAt: Date.now() }, pub), false);
       var c2 = S.clients.get(cur.id) || cur; save('clients', Object.assign({}, c2, { cpToken: tok, cpSrv: true, cpCode: code, cpCodeAt: Date.now() }));
-    } else await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, sp.pub), true);
+    } else await FBX.pubc.set(tok, Object.assign({ updatedAt: Date.now() }, pub), true);
     cpSigSet(tok, sig); return tok;
   }
   function cpSync(){
     if (CP.busy || !cpOk()) return;
-    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (c.cpSrv ? cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)) : (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)))); })[0];
+    var todo = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && (c.cpSrv ? cpSigGet()[c.cpToken] !== cpSigS(cpSnap(c)) : (!c.cpPin || c.cpPinUsed !== cpPinOf(c) || cpSigGet()[c.cpToken] !== cpSigOf(cpSnap(c)))); })[0];
     if (!todo) return;
     CP.busy = true;
     cpPush(todo, true).catch(function(e){ CP.lastErr = e; }).then(function(){ CP.busy = false; });

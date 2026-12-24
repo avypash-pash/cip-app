@@ -93,7 +93,7 @@ exports.ai = onCall({ region: REGION, secrets: [GEMINI_KEY, CLAUDE_KEY], timeout
 
 /* מניעת הפקה כפולה: מסמך זהה (סוג, לקוח, פריטים, סכום) לא יופק פעמיים בתוך 10 דקות.
    הנעילה נרשמת לפני הפנייה ל-EasyCount, כך שגם שתי לחיצות במקביל לא ייצרו שני מסמכים. */
-const LOCK_MS = 10 * 60 * 1000;
+const LOCK_MS = 10 * 60 * 1000, PENDING_MS = 6 * 60 * 60 * 1000;
 function lockId(mode, b) {
   const items = (b.item || []).map((r) => [String(r.details || ''), Number(r.amount) || 0, Number(r.price) || 0]);
   return crypto.createHash('sha256').update(JSON.stringify([mode, b.type, String(b.customer_name || ''), String(b.customer_crn || ''), Number(b.price_total) || 0, items, b.parent || ''])).digest('hex');
@@ -102,7 +102,7 @@ async function takeLock(id) {
   const db = admin.firestore(), ref = db.collection('ezLocks').doc(id);
   return db.runTransaction(async (t) => {
     const snap = await t.get(ref);
-    if (snap.exists) { const d = snap.data(); if (d.at && Date.now() - d.at < LOCK_MS) return { ok: false, d }; }
+    if (snap.exists) { const d = snap.data(); if (d.at && Date.now() - d.at < (d.state === 'pending' ? PENDING_MS : LOCK_MS)) return { ok: false, d }; }
     t.set(ref, { at: Date.now(), state: 'pending' });
     return { ok: true, ref };
   });
@@ -119,8 +119,25 @@ exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_D
   if (!body || !Array.isArray(body.item) || body.item.length > 80) throw new HttpsError('invalid-argument', 'מסמך לא תקין');
   body.api_key = key; body.developer_email = email;
   const base = real ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';
+  /* מזהה הפקה ייחודי: אישור אחד יוצר מסמך אחד בלבד, גם בלחיצה כפולה או בחיבור שנקטע */
+  let rq = null;
+  if (typeof d.reqId === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(d.reqId)) {
+    const rref = admin.firestore().collection('ezReqs').doc(crypto.createHash('sha256').update((real ? 'r:' : 'd:') + d.reqId).digest('hex'));
+    const got = await admin.firestore().runTransaction(async (t) => {
+      const sn = await t.get(rref);
+      if (sn.exists) return { exists: true, d: sn.data() };
+      t.set(rref, { at: Date.now(), state: 'pending' });
+      return { exists: false };
+    });
+    if (got.exists) {
+      if (got.d.state === 'done' && got.d.res) return Object.assign({}, got.d.res, { replay: true });
+      throw new HttpsError('already-exists', 'ההפקה הזו כבר נשלחה ל-EasyCount ולא התקבלה תשובה סופית. בדוק ב-EasyCount אם המסמך הופק לפני שתנסה שוב');
+    }
+    rq = rref;
+  }
   const lk = await takeLock(lockId(d.mode, body));
   if (!lk.ok) {
+    if (rq) { try { await rq.delete(); } catch (e) { /* ignore */ } }
     const mins = Math.max(1, Math.round((Date.now() - lk.d.at) / 60000));
     throw new HttpsError('already-exists', lk.d.state === 'done'
       ? 'מסמך זהה כבר הופק לפני ' + mins + ' דקות' + (lk.d.num ? ' (מספר ' + lk.d.num + ')' : '') + '. כדי למנוע כפילות לא הופק מסמך נוסף. אם זו הפקה מכוונת, נסה שוב בעוד כמה דקות'
@@ -136,8 +153,13 @@ exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_D
   }
   let j = null; try { j = JSON.parse(raw); } catch (e) { /* not json */ }
   const success = j && (j.success === true || j.success === 'true' || j.success === 1);
-  if (success) { try { await lk.ref.set({ at: Date.now(), state: 'done', num: String(j.doc_number || '') }); } catch (e) { /* הנעילה נשארת pending */ } }
-  else { try { await lk.ref.delete(); } catch (e) { /* ignore */ } }
+  if (success) {
+    try { await lk.ref.set({ at: Date.now(), state: 'done', num: String(j.doc_number || '') }); } catch (e) { /* הנעילה נשארת pending */ }
+    if (rq) { try { await rq.set({ at: Date.now(), state: 'done', res: { success: true, doc_number: j.doc_number || '', pdf_link: j.pdf_link || '', doc_url: j.doc_url || '', doc_uuid: j.doc_uuid || j.uuid || '' } }); } catch (e) { /* נשאר pending */ } }
+  } else {
+    try { await lk.ref.delete(); } catch (e) { /* ignore */ }
+    if (rq) { try { await rq.delete(); } catch (e) { /* ignore */ } }
+  }
   if (!j) throw new HttpsError('internal', raw.slice(0, 200) || ('HTTP ' + r.status));
   return j;
 });
@@ -171,11 +193,19 @@ function portalSecretsOf(d) {
   return out;
 }
 
+function portalContent(js) { try { return js ? JSON.parse(js) : null; } catch (e) { return null; } }
+
 /* הבעלים: שמירת הסיסמאות של לקוח. אם נשלח code, נוצר קוד ראשוני חדש (תוקף 7 ימים) והסיסמה של הלקוח מתאפסת */
 exports.portalSave = onCall({ region: REGION, maxInstances: 3, cors: true }, async (req) => {
   guard(req);
   const d = req.data || {}, tok = portalTok(d.token), secrets = portalSecretsOf(d);
   const upd = { secrets, savedAt: Date.now() };
+  if (d.content != null) {
+    if (typeof d.content !== 'object' || Array.isArray(d.content)) throw new HttpsError('invalid-argument', 'תוכן לא תקין');
+    const js = JSON.stringify(d.content);
+    if (js.length > 700000) throw new HttpsError('invalid-argument', 'התוכן גדול מדי');
+    upd.content = js;
+  }
   const F = admin.firestore.FieldValue;
   if (d.code != null) {
     const code = String(d.code).trim().toUpperCase();
@@ -230,7 +260,7 @@ async function portalAttempt(tok, secret, want, newPw) {
       Object.assign(upd, { pwSalt: h.salt, pwHash: h.hash, codeSalt: F.delete(), codeHash: F.delete(), codeExp: F.delete(), pwSetAt: now });
     }
     t.update(ref, upd);
-    return { ok: true, mode, secrets: d.secrets || {} };
+    return { ok: true, mode, secrets: d.secrets || {}, content: d.content || '' };
   });
 }
 function portalFail(r) {
@@ -243,7 +273,7 @@ exports.portalOpen = onCall({ region: REGION, maxInstances: 5, cors: true }, asy
   const d = req.data || {}, tok = portalTok(d.token);
   const r = await portalAttempt(tok, d.secret, null, null);
   if (!r.ok) portalFail(r);
-  return r.mode === 'code' ? { ok: true, needPw: true } : { ok: true, secrets: r.secrets };
+  return r.mode === 'code' ? { ok: true, needPw: true } : { ok: true, secrets: r.secrets, content: portalContent(r.content) };
 });
 
 /* הלקוח: הגדרת סיסמה אישית בכניסה הראשונה, עם הקוד הראשוני */
@@ -253,5 +283,5 @@ exports.portalSetPw = onCall({ region: REGION, maxInstances: 5, cors: true }, as
   if (String(d.pw).trim().toUpperCase() === String(d.secret || '').trim().toUpperCase()) throw new HttpsError('invalid-argument', 'בחר סיסמה שונה מהקוד שקיבלת');
   const r = await portalAttempt(tok, d.secret, 'code', String(d.pw));
   if (!r.ok) portalFail(r);
-  return { ok: true, secrets: r.secrets };
+  return { ok: true, secrets: r.secrets, content: portalContent(r.content) };
 });
