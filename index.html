@@ -6940,7 +6940,7 @@ firebase/app/dist/esm/index.esm.js:
     var qtT = null;
     new MutationObserver(function(){ clearTimeout(qtT); qtT = setTimeout(qTidy, 120); }).observe(document.getElementById('app'), { childList: true, subtree: true });
     var qst = document.createElement('style');
-    qst.textContent = '#v-quote #qHistory.list{grid-template-columns:minmax(0,1fr)}#qHistory .qg{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center;margin-top:8px}#qHistory .qg:empty{display:none}';
+    qst.textContent = '#dSysGo{display:inline-flex;align-items:center;justify-content:center;gap:8px}#v-quote #qHistory.list{grid-template-columns:minmax(0,1fr)}#qHistory .qg{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center;margin-top:8px}#qHistory .qg:empty{display:none}';
     document.head.append(qst);
   } catch (e) {}
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
@@ -9246,7 +9246,7 @@ firebase/app/dist/esm/index.esm.js:
   IC.link = "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>";
   try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}
   var ICMAP = [
-    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
+    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
     [/^(מחק|הסר)$/, 'trash', 1], [/^מחק/, 'trash'], [/^מצב (כהה|רגיל)/, 'moon'], [/טביעת אצבע/, 'finger'], [/^(צור כניסה|כניסה וסיסמה|חסום מערכת|שחרר חסימה)/, 'lock'], [/^הצעה חדשה/, 'plus'], [/^מלא את ההצעה/, 'spark'], [/^עצור/, 'x'], [/^העלה/, 'upload'], [/^רענן/, 'refresh'], [/^פתח תיקייה/, 'folder'], [/^שכפל/, 'copy'], [/^לפרויקט/, 'folder'], [/^רשום תשלום|^עדכן סכום/, 'coin'], [/^(בעוד |היום ב|מחר ב|בלי מועד|להיום בלבד)/, 'clock'], [/^(פתח)$/, 'open', 2], [/^הפקה$/, 'pdf'], [/^PDF$/, 'pdfb', 2], [/ייצוא PDF|הורד PDF|קובץ PDF/, 'pdf'], [/וואטסאפ|ווצאפ|WhatsApp/, 'wab', 2],
     [/טיוטה בג/, 'gmd', 2], [/^מייל/, 'gm', 2], [/^דרייב$/, 'drv', 2], [/שמור בדרייב/, 'cloud'], [/שחזר מדרייב|^שחזור/, 'restore'],
     [/^ערוך|^עריכה/, 'edit'], [/^חזרה/, 'back'], [/^חיפוש$/, 'search'], [/שמור כלקוח/, 'userplus'], [/^(לקוח חדש)/, 'userplus'], [/משימה חדשה|^הוסף|^\+|^＋|מוצר חדש|חוב חדש/, 'plus'],
@@ -9541,4 +9541,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-2318";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261224-2350";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

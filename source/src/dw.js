@@ -109,6 +109,6 @@
     var qtT = null;
     new MutationObserver(function(){ clearTimeout(qtT); qtT = setTimeout(qTidy, 120); }).observe(document.getElementById('app'), { childList: true, subtree: true });
     var qst = document.createElement('style');
-    qst.textContent = '#v-quote #qHistory.list{grid-template-columns:minmax(0,1fr)}#qHistory .qg{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center;margin-top:8px}#qHistory .qg:empty{display:none}';
+    qst.textContent = '#dSysGo{display:inline-flex;align-items:center;justify-content:center;gap:8px}#v-quote #qHistory.list{grid-template-columns:minmax(0,1fr)}#qHistory .qg{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 100%;align-items:center;margin-top:8px}#qHistory .qg:empty{display:none}';
     document.head.append(qst);
   } catch (e) {}
