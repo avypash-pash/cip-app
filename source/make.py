@@ -381,7 +381,8 @@ upd=('<script>(function(){window.CIP_BUILD="%s";var B=window.CIP_BUILD;'
  'setInterval(tag,2000);setTimeout(tag,800);'
  'try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}'
  '})()</script>')%BUILD
-open('/home/claude/sa/dist/index.html','w',encoding='utf-8').write(sk+out+upd+'<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>')
+from integrate_smart import integrate_smart
+open('/home/claude/sa/dist/index.html','w',encoding='utf-8').write(integrate_smart(sk+out+upd+'<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>'))
 print('ok',len(sk+out))
 # public quote-approval page (q.html)
 _q=open('/home/claude/sa/src/q.html',encoding='utf-8').read()
