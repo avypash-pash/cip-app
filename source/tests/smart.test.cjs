@@ -6,3 +6,6 @@ const data={clients:[{id:'c',name:'A',status:'ההתקנה הסתיימה',dealT
 const before=JSON.stringify(data);const out=ctx.smartAssess(data,now);
 assert.equal(out.stats.balance,1000);assert.equal(out.stats.lateDebt,800);assert.equal(out.stats.invoice,600);assert.equal(out.stats.quotes,1);assert.equal(out.stats.unscheduled,1);assert.equal(out.urgent,2);assert.equal(out.items.find(x=>x.id==='t2').priority,2);assert.equal(out.items.find(x=>x.kind==='quote').amount,944);assert.equal(out.items.filter(x=>x.kind==='stock').length,1);assert(out.items.some(x=>x.kind==='project'));assert(!out.items.some(x=>['t3','t5','q2','q3','demo'].includes(x.id)));assert.equal(JSON.stringify(data),before);assert.equal(ctx.smartAssess({},now).items.length,0);
 console.log('PASS: balances, credits, demo invoices, due dates, quote follow-up, profit, stock, immutability, empty datasets');
+const grouped=ctx.smartAssess({tasks:[{id:'1',title:'One'},{id:'2',title:'Two'}]},now);
+assert.equal(grouped.stats.unscheduled,2);assert.equal(grouped.items.length,1);assert.equal(grouped.items[0].kind,'tasks');
+console.log('PASS: undated tasks grouped rather than listed individually');

@@ -12,6 +12,7 @@
 #v-smart .smart-metric span{font-size:.85rem}
 #v-smart .smart-filters{display:flex;gap:6px;flex-wrap:wrap}
 #v-smart .smart-filters button{min-height:42px}
+#v-smart .smart-filters button[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:2px;font-weight:750}
 #v-smart .smart-listtitle{font-size:1.18rem}
 #v-smart .smart-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 #v-smart .smart-card{border:1px solid var(--line);border-block-start:3px solid #94a3b8;border-radius:16px;background:var(--surface);padding:15px;display:flex;flex-direction:column;gap:9px;min-width:0}

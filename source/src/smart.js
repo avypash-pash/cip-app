@@ -9,7 +9,7 @@
     var today=day(clock), days=function(a,b){return Math.round((Date.parse(a+'T12:00:00Z')-Date.parse(b+'T12:00:00Z'))/86400000);};
     var cash=function(n){return new Intl.NumberFormat('he-IL',{style:'currency',currency:'ILS',maximumFractionDigits:2}).format(n);};
     var date=function(v){return v?v.split('-').slice(1).reverse().join('.'):'ללא מועד';};
-    var items=[], stats={lateDebt:0,balance:0,invoice:0,quotes:0,unscheduled:0};
+    var items=[], unscheduledTasks=[], stats={lateDebt:0,balance:0,invoice:0,quotes:0,unscheduled:0};
     var name=function(x){return String(x||'לקוח ללא שם');};
     var add=function(a){items.push(a);};
     var clients=new Map(arr(data.clients).map(function(c){return [c.id,c];}));
@@ -46,11 +46,12 @@
     });
     arr(data.tasks).forEach(function(t){
       if(t.done||closed(t.status))return;var due=day(t.due),c=clients.get(t.clientId), n=c?name(c.name):String(t.clientName||''), svc=/קריאת שירות|קריאת שרות|תקל[הת]/.test(String(t.title||'')+' '+String(t.status||''));
-      if(!due){stats.unscheduled++;add({group:svc?'service':'tasks',priority:2,score:66,kind:'task',id:t.id,clientId:t.clientId,title:'לקבוע מועד: '+(t.title||'משימה פתוחה'),why:(n?n+' · ':'')+'אין למשימה תאריך יעד תקין.',next:'קבע מועד במערכת הקיימת.',source:'משימות ללא מועד'});return;}
+      if(!due){stats.unscheduled++;if(svc){add({group:'service',priority:2,score:70,kind:'task',id:t.id,clientId:t.clientId,title:'לקבוע מועד לקריאת שירות: '+(t.title||'משימה פתוחה'),why:(n?n+' · ':'')+'אין לקריאת השירות תאריך יעד תקין.',next:'תאם טיפול עם הלקוח.',source:'משימות ללא מועד'});}else{unscheduledTasks.push(t);}return;}
       if(days(due,today)>3)return;
       var timed=typeof t.due==='string' && /^\d{4}-\d{2}-\d{2}T\d\d:\d\d/.test(t.due), local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(clock).replace(' ','T'), late=due<today||(due===today&&timed&&(/[Zz]$|[+-]\d\d:\d\d$/.test(t.due)?new Date(t.due)<clock:t.due.slice(0,16)<local));
       var p=late?1:due===today?2:3;add({group:svc?'service':'tasks',priority:p,score:late?110:due===today?90:43,kind:'task',id:t.id,clientId:t.clientId,title:t.title||'משימה פתוחה',why:(n?n+' · ':'')+(late?'מועד המשימה חלף':due===today?'מתוכננת להיום':'מתוכננת לימים הקרובים')+' · '+date(due),next:svc?'צור קשר וקבע את המשך הטיפול.':'בצע את המשימה או תאם מחדש.',source:'משימות'});
     });
+    if(unscheduledTasks.length)add({group:'tasks',priority:2,score:64,kind:'tasks',title:'לסדר '+unscheduledTasks.length+' משימות ללא מועד',why:'משימות פתוחות ללא תאריך לא מופיעות בלוח היום.',next:'קבע מועד למשימות המתאימות בימים הקרובים; אין צורך לסיים את כולן היום.',source:'משימות ללא מועד'});
     arr(data.quotes).forEach(function(q){
       if(q.status||q.approvedAt||(q.qaAnswer&&q.qaAnswer.status))return;
       var n=name(q.name), sent=day(q.sentAt), age=sent?days(today,sent):0, total=round(sum(q.rows,function(x){return num(x.qty)*num(x.price);})*(1+num(q.vat)/100));
@@ -73,6 +74,7 @@
   function smartInput(){var out={};['clients','tasks','debts','quotes','projects','products'].forEach(function(k){out[k]=Array.from(S[k].values());});return out;}
   function smartOpen(a){
     if(!AU.unlocked)return;
+    if(a.kind==='tasks'){setView('tasks',false,function(){window.scrollTo(0,0);});return;}
     if(a.kind==='task'&&S.tasks.has(a.id)){jumpToTask(a.id);return;}
     if(a.kind==='quote'&&S.quotes.has(a.id)){setView('quote',false,function(){var q=S.quotes.get(a.id);if(q){acSet('quote');loadQuote(q);}window.scrollTo(0,0);});return;}
     if(a.kind==='invoice'&&S.clients.has(a.clientId)){acOpenHub(S.clients.get(a.clientId));return;}
@@ -95,7 +97,7 @@
     var filters=[['all','הכל'],['today','דחוף והיום'],['finance','גבייה'],['quotes','הצעות'],['tasks','משימות'],['service','שירות'],['profit','רווחיות ומלאי']];
     root.append(h('div',{class:'smart-filters','aria-label':'סינון המלצות'},filters.map(function(f){return h('button',{class:'btn sm'+(SMART.filter===f[0]?' primary':''),type:'button','aria-pressed':String(SMART.filter===f[0]),text:f[1],on:{click:function(){SMART.filter=f[0];SMART.limit=30;smartRender();}}});})));
     var list=a.items.filter(function(x){return SMART.filter==='all'||(SMART.filter==='today'?x.priority<=2:x.group===SMART.filter);});
-    root.append(h('h3',{class:'smart-listtitle',text:SMART.filter==='all'?'במה להתחיל':(list.length+' המלצות')}));
+    root.append(h('h3',{class:'smart-listtitle',text:SMART.filter==='all'?'במה להתחיל':(list.length===1?'המלצה אחת':list.length+' המלצות')}));
     if(!list.length)root.append(h('div',{class:'panel smart-empty',text:'אין המלצות בקטגוריה זו לפי הנתונים המסונכרנים.'}));
     function card(x){
       var b=[h('button',{class:'btn sm primary',type:'button',text:'פתח במערכת',on:{click:function(){smartOpen(x);}}})];if(x.draft)b.push(h('button',{class:'btn sm',type:'button',text:'העתק נוסח',on:{click:function(){smartCopy(x.draft);}}}));
