@@ -1,0 +1,33 @@
+#v-smart{direction:rtl;display:grid;gap:14px;min-width:0}
+#v-smart .smart-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#v-smart h2,#v-smart h3,#v-smart p{margin:0;overflow-wrap:anywhere}
+#v-smart .smart-top h2{font-size:1.45rem;color:var(--accent)}
+#v-smart .smart-over{font-size:.8rem;font-weight:700;opacity:.82}
+#v-smart .smart-hero{border-radius:18px;background:#10354c;color:#fff;padding:20px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+#v-smart .smart-hero h3{font-size:1.25rem;margin:5px 0}
+#v-smart .smart-hero .btn{color:#10354c;background:#fff;flex:none}
+#v-smart .smart-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#v-smart .smart-metric{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:13px;display:grid;gap:6px;min-width:0}
+#v-smart .smart-metric strong{font-size:1.25rem;color:var(--accent);overflow-wrap:anywhere}
+#v-smart .smart-metric span{font-size:.85rem}
+#v-smart .smart-filters{display:flex;gap:6px;flex-wrap:wrap}
+#v-smart .smart-filters button{min-height:42px}
+#v-smart .smart-listtitle{font-size:1.18rem}
+#v-smart .smart-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#v-smart .smart-card{border:1px solid var(--line);border-block-start:3px solid #94a3b8;border-radius:16px;background:var(--surface);padding:15px;display:flex;flex-direction:column;gap:9px;min-width:0}
+#v-smart .smart-p1{border-block-start-color:#ad3d2d}
+#v-smart .smart-p2{border-block-start-color:#c79237}
+#v-smart .smart-cardtop{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#v-smart .smart-pill{font-size:.82rem;font-weight:700;border-radius:999px;padding:3px 10px;background:#e2e8f0;color:#26374a}
+#v-smart .smart-p1 .smart-pill{background:#fae6e3;color:#8b2c20}
+#v-smart .smart-p2 .smart-pill{background:#fff0ce;color:#79510a}
+#v-smart .smart-card h3{font-size:1.07rem;color:var(--accent)}
+#v-smart .smart-card p{font-size:.92rem;line-height:1.5}
+#v-smart .smart-next{padding:10px;border-radius:10px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));line-height:1.45;flex:1}
+#v-smart .smart-next b{font-size:.82rem}
+#v-smart .smart-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto}
+#v-smart .smart-actions button{min-height:42px}
+#v-smart .smart-disclaimer{font-size:.82rem;line-height:1.6;color:inherit;opacity:.75;padding:10px 2px}
+#hmSmart{width:100%;margin:0 0 12px;justify-content:center;min-height:46px}
+@media(max-width:900px){#v-smart .smart-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){#v-smart .smart-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#v-smart .smart-cards{grid-template-columns:1fr}#v-smart .smart-hero{flex-wrap:wrap;padding:16px}}
