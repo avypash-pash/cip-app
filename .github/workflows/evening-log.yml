@@ -1,0 +1,27 @@
+name: תזכורת סיכום יום
+on:
+  schedule:
+    # 17:00 ו־18:00 UTC = 20:00 בישראל בקיץ ובחורף. הסקריפט שולח פעם אחת ביום בלבד, ורק בשעה 20 בישראל.
+    - cron: '0 17 * * *'
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'שלח עכשיו גם מחוץ לשעה 20 (לבדיקה)'
+        type: boolean
+        default: false
+concurrency: evening
+jobs:
+  evening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix notify --no-audit --no-fund
+      - run: node notify/evening.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: yCNMVCO9LpUBhpIspd65M7vdCRd2
+          FORCE: ${{ inputs.force && '1' || '0' }}
