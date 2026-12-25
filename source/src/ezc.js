@@ -46,7 +46,8 @@
     st.textContent = [
       '.ezx-ribbon{border-radius:12px;padding:8px 12px;font-weight:600;text-align:center;border:1px solid}',
       '.ezx-ribbon.demo{background:#eaf3ff;color:#0b3550;border-color:#9ec3ee}',
-      '.ezx-ribbon.real{background:#ffe9e4;color:#7a1d0c;border-color:#e08a78}',
+      '.ezx-ribbon.real{background:transparent;color:#1f6b3a;border-color:transparent;padding:2px 0;font-size:.88rem}',
+      '.ezx-ribbon.real::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#1f9d55;margin-inline-end:7px}',
       '.ezx-paper{background:#fff;color:#14202b;border:1px solid #cfd8e3;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 10px rgba(11,53,80,.1);font-size:.92rem;text-align:start}',
       '.ezx-ph{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}',
       '.ezx-ph>div{display:flex;flex-direction:column;gap:2px;min-width:0}',
@@ -166,7 +167,7 @@
     var put = function(){ Array.prototype.slice.call(arguments).filter(Boolean).forEach(function(x){ box.append(x); }); };
     var dlg = h('div', { id: 'ezAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'הפקת מסמך' }, box);
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
-    var ribbon = function(){ return h('div', { class: 'ezx-ribbon ' + (real ? 'real' : 'demo'), text: real ? 'סביבה אמיתית: המסמך נרשם ואי אפשר למחוק אותו' : 'סביבת בדיקה: מסמך ניסיון, לא נרשם כמסמך מס' }); };
+    var ribbon = function(){ return h('div', { class: 'ezx-ribbon ' + (real ? 'real' : 'demo'), text: real ? 'מחובר' : 'סביבת בדיקה: מסמך ניסיון, לא נרשם כמסמך מס' }); };
     var line = function(k, v){ return h('div', {}, h('span', { text: k }), h('b', { text: v })); };
 
     function stepPreview(){
@@ -242,7 +243,7 @@
         } catch (e) { go.disabled = !ok.checked; ok.disabled = false; back.disabled = false; go.textContent = lab; out.hidden = false; out.textContent = ezErr(e) + ' לא הופק מסמך.'; }
       });
       put(h('h3', { text: 'אישור הפקה' }), ribbon(), sum,
-        h('label', { class: 'ezx-chk' }, ok, h('span', { text: 'בדקתי את הפרטים ואני מאשר את ההפקה' })), out,
+        h('label', { class: 'ezx-chk' }, ok, h('span', { text: 'בדקתי את הפרטים ואני מאשר את ההפקה' + (real ? ' (המסמך יירשם ולא ניתן למחוק אותו)' : '') })), out,
         h('div', { class: 'invbtns' }, go, back, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     }
     document.body.append(dlg); stepPreview();

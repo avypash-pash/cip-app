@@ -10,7 +10,7 @@ def rep(a,b):
     s=s.replace(a,b)
 
 
-rep('<button class="btn primary" type="submit" id="qSubmit">הפקה</button>','<button class="btn primary" type="submit" id="qSubmit">הפק ב־EasyCount</button>')
+rep('<button class="btn primary" type="submit" id="qSubmit">הפקה</button>','<button class="btn primary" type="submit" id="qSubmit">הפק</button>')
 rep('<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>','<button class="btn sm primary" type="button" id="dQuote">הצעת מחיר</button>\n            <button class="btn sm" type="button" id="dPortal">קישור ללקוח</button>')
 rep('<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="dealTotal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="dealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
 rep('<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>','<input id="eDeal" type="number" min="0" step="any" inputmode="decimal" class="ltr"><label class="chk dvchk" style="margin-top:8px"><input type="checkbox" id="eDealVat" checked><span>הסכום כולל מע״מ</span></label></div>')
@@ -210,7 +210,11 @@ _qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
 assert main.count(_eb)==1
-main=main.replace(_eb,"h('button', { class: 'btn rust', type: 'button', text: 'הפק ב־EasyCount', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),\n          "+_eb)
+main=main.replace(_eb,"h('button', { class: 'btn rust', type: 'button', text: 'הפק', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),\n          ")
+main=main.replace("h('h3', { text: 'חשבונית ל־EZcount' }),","h('h3', { text: 'חשבונית' }),")
+_pp="h('p', { text: 'השדות מסודרים כמו ב־EZcount. פתח שם חשבונית מס חדשה, ולכל שדה לחץ כאן \"העתק\" והדבק אותו שם. ב־EZcount השאר את \"כולל מע״מ\" לא מסומן, כי המחירים כאן לפני מע״מ.' }),"
+assert main.count(_pp)==1
+main=main.replace(_pp,"h('p', { text: 'בדוק את הפרטים ולחץ הפק. לפני ההפקה תוצג תצוגה מקדימה לאישור. המחירים כאן לפני מע״מ.' }),")
 # accounting (הנהלת חשבונות): replaces the quotes tab, new document screen, client-card invoice button opens it
 def mrep(old,new):
     global main
@@ -218,7 +222,7 @@ def mrep(old,new):
     main=main.replace(old,new)
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור', title: 'קישור לאישור הלקוח', on: { click: function(){ qaOpen(q); } } }),")
 mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
-main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק ב־EasyCount';")
+main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק';")
 mrep("    saveFile('cip-backup-' + toDay(new Date()) + '.json', JSON.stringify(buildBackup(), null, 2), 'הגיבוי נשמר');",
      "    BKX.pack().then(function(t){ saveFile('cip-backup-' + toDay(new Date()) + '.enc.json', t, 'הגיבוי המוצפן נשמר'); }, function(e){ if (e && e.code === 'nopw') BKX.setPw(function(){ $('#bBackup').click(); }); else toast('ההצפנה נכשלה'); });")
 mrep("{ key: 'json', title: 'CIP-data.json', args: { contentMimeType: 'application/json', textContent: JSON.stringify(buildBackup(), null, 2) } }",

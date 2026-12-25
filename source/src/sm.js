@@ -9,7 +9,7 @@
         bAsk: { ic: 'spark' }, bAdvisor: { ic: 'list' },
         bAKey: { ic: 'gear', lab: function(t){ return ['עוזרים בשרת', ok(t)]; } },
         bGConnect: { ic: 'cloud', lab: function(t){ return ['Google Drive', /^חבר/.test(t) ? 'off' : 'on']; } },
-        bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m ? ' · ' + m[1] : ''), ok(t)]; } },
+        bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m && m[1] === 'בדיקה' ? ' · בדיקה' : ''), ok(t)]; } },
         bSrv: { ic: 'refresh', lab: function(){ return ['בדיקת שרת מאובטח']; } },
         bPush: { ic: 'bell', lab: function(){ return ['התראות יומיות']; } },
         bBackup: { ic: 'download' }, bRestore: { ic: 'restore' },

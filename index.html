@@ -907,7 +907,7 @@ details.more[open]>summary{margin-bottom:12px}
         <div class="full"><label for="qNotes">הערה מצורפת</label><textarea id="qNotes"></textarea></div>
       </div>
       <div class="row">
-        <button class="btn primary" type="submit" id="qSubmit">הפק ב־EasyCount</button>
+        <button class="btn primary" type="submit" id="qSubmit">הפק</button>
         <button class="btn" type="button" id="qNew">הצעה חדשה</button>
       </div>
     </form>
@@ -5227,7 +5227,7 @@ firebase/app/dist/esm/index.esm.js:
     try { if (UI.view === 'quote' && AC.mode !== 'quote') { AC.mode = 'quote'; acRender(); } } catch (e) {}
     QS = { id: null, createdAt: null, dirty: false };
     fillQClient();
-    $('#qTitle').textContent = 'הצעת מחיר חדשה'; $('#qSubmit').textContent = 'הפק ב־EasyCount';
+    $('#qTitle').textContent = 'הצעת מחיר חדשה'; $('#qSubmit').textContent = 'הפק';
     $('#qClient').value = c ? c.id : '';
     $('#qName').value = c ? c.name : ''; $('#qPhone').value = c ? (c.phone || '') : ''; $('#qAddr').value = c ? (c.address || '') : ''; $('#qEmail').value = c ? (c.email || '') : ''; $('#qTax').value = c ? (c.taxId || '') : '';
     $('#qNum').value = nextNum(); $('#qDate').value = toDay(new Date());
@@ -5245,7 +5245,7 @@ firebase/app/dist/esm/index.esm.js:
     try { if (UI.view === 'quote' && AC.mode !== 'quote') { AC.mode = 'quote'; acRender(); } } catch (e) {}
     QS = { id: q.id, createdAt: q.createdAt, dirty: true };
     fillQClient();
-    $('#qTitle').textContent = 'עריכת הצעה מספר ' + q.number; $('#qSubmit').textContent = 'הפק ב־EasyCount';
+    $('#qTitle').textContent = 'עריכת הצעה מספר ' + q.number; $('#qSubmit').textContent = 'הפק';
     $('#qClient').value = q.clientId && S.clients.has(q.clientId) ? q.clientId : '';
     $('#qName').value = q.name; $('#qPhone').value = q.phone || ''; $('#qAddr').value = q.address || ''; $('#qEmail').value = q.email || ''; $('#qTax').value = q.taxId || '';
     $('#qNum').value = q.number; $('#qDate').value = q.date;
@@ -5362,7 +5362,8 @@ firebase/app/dist/esm/index.esm.js:
     st.textContent = [
       '.ezx-ribbon{border-radius:12px;padding:8px 12px;font-weight:600;text-align:center;border:1px solid}',
       '.ezx-ribbon.demo{background:#eaf3ff;color:#0b3550;border-color:#9ec3ee}',
-      '.ezx-ribbon.real{background:#ffe9e4;color:#7a1d0c;border-color:#e08a78}',
+      '.ezx-ribbon.real{background:transparent;color:#1f6b3a;border-color:transparent;padding:2px 0;font-size:.88rem}',
+      '.ezx-ribbon.real::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#1f9d55;margin-inline-end:7px}',
       '.ezx-paper{background:#fff;color:#14202b;border:1px solid #cfd8e3;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 10px rgba(11,53,80,.1);font-size:.92rem;text-align:start}',
       '.ezx-ph{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}',
       '.ezx-ph>div{display:flex;flex-direction:column;gap:2px;min-width:0}',
@@ -5482,7 +5483,7 @@ firebase/app/dist/esm/index.esm.js:
     var put = function(){ Array.prototype.slice.call(arguments).filter(Boolean).forEach(function(x){ box.append(x); }); };
     var dlg = h('div', { id: 'ezAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'הפקת מסמך' }, box);
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
-    var ribbon = function(){ return h('div', { class: 'ezx-ribbon ' + (real ? 'real' : 'demo'), text: real ? 'סביבה אמיתית: המסמך נרשם ואי אפשר למחוק אותו' : 'סביבת בדיקה: מסמך ניסיון, לא נרשם כמסמך מס' }); };
+    var ribbon = function(){ return h('div', { class: 'ezx-ribbon ' + (real ? 'real' : 'demo'), text: real ? 'מחובר' : 'סביבת בדיקה: מסמך ניסיון, לא נרשם כמסמך מס' }); };
     var line = function(k, v){ return h('div', {}, h('span', { text: k }), h('b', { text: v })); };
 
     function stepPreview(){
@@ -5558,7 +5559,7 @@ firebase/app/dist/esm/index.esm.js:
         } catch (e) { go.disabled = !ok.checked; ok.disabled = false; back.disabled = false; go.textContent = lab; out.hidden = false; out.textContent = ezErr(e) + ' לא הופק מסמך.'; }
       });
       put(h('h3', { text: 'אישור הפקה' }), ribbon(), sum,
-        h('label', { class: 'ezx-chk' }, ok, h('span', { text: 'בדקתי את הפרטים ואני מאשר את ההפקה' })), out,
+        h('label', { class: 'ezx-chk' }, ok, h('span', { text: 'בדקתי את הפרטים ואני מאשר את ההפקה' + (real ? ' (המסמך יירשם ולא ניתן למחוק אותו)' : '') })), out,
         h('div', { class: 'invbtns' }, go, back, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     }
     document.body.append(dlg); stepPreview();
@@ -5753,7 +5754,8 @@ firebase/app/dist/esm/index.esm.js:
       '#acct .ac-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
       '#acct .ac-top h2{margin:0;font-size:1.35rem}',
       '.ac-env{font-size:.82rem;border-radius:999px;padding:2px 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted)}',
-      '.ac-env.real{background:#7a1d0c;color:#fff;border-color:#e08a78}',
+      '.ac-env.real{width:12px;height:12px;padding:0;border:0;border-radius:50%;background:#1f9d55;box-shadow:0 0 0 4px rgba(31,157,85,.18)}',
+      '.ac-env.off::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#aab4be;margin-inline-end:6px}',
       '.ac-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
       '@media(min-width:900px){.ac-types{grid-template-columns:repeat(4,minmax(0,1fr))}}',
       '.ac-type{font:inherit;color:var(--ink);text-align:start;cursor:pointer;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);padding:14px 14px 14px;display:flex;flex-direction:column;gap:6px;min-height:112px;position:relative;overflow:hidden}',
@@ -5831,7 +5833,9 @@ firebase/app/dist/esm/index.esm.js:
   }
   function acEnvChip(){
     var s = ezGet(), cr = s[s.mode], S0 = window.CIP_SRV && CIP_SRV.st, on = !!(S0 && (s.mode === 'real' ? S0.ezReal : S0.ezDemo)) || !!cr.key;
-    return h('span', { class: 'ac-env' + (s.mode === 'real' && on ? ' real' : ''), text: on ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
+    if (!on) return h('span', { class: 'ac-env off', title: 'EasyCount לא מחובר', text: 'לא מחובר' });
+    if (s.mode === 'real') return h('span', { class: 'ac-env real', title: 'EasyCount מחובר', 'aria-label': 'EasyCount מחובר' });
+    return h('span', { class: 'ac-env', title: 'סביבת בדיקה', text: 'בדיקה' });
   }
   function acDocs(){
     var L = [];
@@ -6954,7 +6958,7 @@ firebase/app/dist/esm/index.esm.js:
         bAsk: { ic: 'spark' }, bAdvisor: { ic: 'list' },
         bAKey: { ic: 'gear', lab: function(t){ return ['עוזרים בשרת', ok(t)]; } },
         bGConnect: { ic: 'cloud', lab: function(t){ return ['Google Drive', /^חבר/.test(t) ? 'off' : 'on']; } },
-        bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m ? ' · ' + m[1] : ''), ok(t)]; } },
+        bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m && m[1] === 'בדיקה' ? ' · בדיקה' : ''), ok(t)]; } },
         bSrv: { ic: 'refresh', lab: function(){ return ['בדיקת שרת מאובטח']; } },
         bPush: { ic: 'bell', lab: function(){ return ['התראות יומיות']; } },
         bBackup: { ic: 'download' }, bRestore: { ic: 'restore' },
@@ -8127,8 +8131,8 @@ firebase/app/dist/esm/index.esm.js:
     qs.forEach(function(q){ src.append(h('option', { value: q.id, text: 'הצעת מחיר ' + q.number + ' · ' + money(quoteTotals(q).total) })); });
     var dlg = h('div', { id: 'invAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'חשבונית ל־EZcount' },
       h('div', { class: 'askbox invbox' },
-        h('h3', { text: 'חשבונית ל־EZcount' }),
-        h('p', { text: 'השדות מסודרים כמו ב־EZcount. פתח שם חשבונית מס חדשה, ולכל שדה לחץ כאן "העתק" והדבק אותו שם. ב־EZcount השאר את "כולל מע״מ" לא מסומן, כי המחירים כאן לפני מע״מ.' }),
+        h('h3', { text: 'חשבונית' }),
+        h('p', { text: 'בדוק את הפרטים ולחץ הפק. לפני ההפקה תוצג תצוגה מקדימה לאישור. המחירים כאן לפני מע״מ.' }),
         h('h4', { class: 'invh', text: 'פרטי לקוח' }),
         h('div', { class: 'invcl' }, fld('name', 'שם לקוח', c.name), fld('email', 'אימייל לקוח', c.email, true), fld('taxId', 'מספר ת.ז. / ח.פ', c.taxId, true), fld('address', 'כתובת', c.address), fld('phone', 'טלפון', c.phone, true)),
         h('h4', { class: 'invh', text: 'פריטים' }),
@@ -8139,8 +8143,8 @@ firebase/app/dist/esm/index.esm.js:
         tot, note,
         h('div', { class: 'invbtns' },
           h('button', { class: 'btn primary', type: 'button', text: 'העתק הכול כטקסט', on: { click: function(){ copy(text()); } } }),
-          h('button', { class: 'btn rust', type: 'button', text: 'הפק ב־EasyCount', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),
-          h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),
+          h('button', { class: 'btn rust', type: 'button', text: 'הפק', on: { click: function(){ ezStart(c, { name: F.name.value.trim(), email: F.email.value.trim(), taxId: F.taxId.value.trim(), address: F.address.value.trim(), phone: F.phone.value.trim(), t: calc() }, src.value); } } }),
+          
           h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }))));
     if (qs.length) { src.value = qs[0].id; (qs[0].rows || []).forEach(row); if (qs[0].vat != null) vatIn.value = String(qs[0].vat); } else row();
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
@@ -8165,7 +8169,7 @@ firebase/app/dist/esm/index.esm.js:
       rows: rows, vat: Number($('#qVat').value) || 0, days: Number($('#qDays').value) || 0, notes: $('#qNotes').value.trim()
     };
     QS.id = q.id; QS.createdAt = q.createdAt;
-    $('#qTitle').textContent = 'עריכת הצעה מספר ' + q.number; $('#qSubmit').textContent = 'הפק ב־EasyCount';
+    $('#qTitle').textContent = 'עריכת הצעה מספר ' + q.number; $('#qSubmit').textContent = 'הפק';
     save('quotes', q); bumpNext(num); autoCatalog(q.rows); try { qdDone(); } catch (e) {}
     produceQuote(q);
   });
@@ -9594,4 +9598,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261224-2356";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261225-0006";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

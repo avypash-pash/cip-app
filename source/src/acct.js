@@ -31,7 +31,8 @@
       '#acct .ac-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
       '#acct .ac-top h2{margin:0;font-size:1.35rem}',
       '.ac-env{font-size:.82rem;border-radius:999px;padding:2px 12px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted)}',
-      '.ac-env.real{background:#7a1d0c;color:#fff;border-color:#e08a78}',
+      '.ac-env.real{width:12px;height:12px;padding:0;border:0;border-radius:50%;background:#1f9d55;box-shadow:0 0 0 4px rgba(31,157,85,.18)}',
+      '.ac-env.off::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#aab4be;margin-inline-end:6px}',
       '.ac-types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}',
       '@media(min-width:900px){.ac-types{grid-template-columns:repeat(4,minmax(0,1fr))}}',
       '.ac-type{font:inherit;color:var(--ink);text-align:start;cursor:pointer;border:1px solid var(--line);border-radius:18px;background:var(--surface-2);padding:14px 14px 14px;display:flex;flex-direction:column;gap:6px;min-height:112px;position:relative;overflow:hidden}',
@@ -109,7 +110,9 @@
   }
   function acEnvChip(){
     var s = ezGet(), cr = s[s.mode], S0 = window.CIP_SRV && CIP_SRV.st, on = !!(S0 && (s.mode === 'real' ? S0.ezReal : S0.ezDemo)) || !!cr.key;
-    return h('span', { class: 'ac-env' + (s.mode === 'real' && on ? ' real' : ''), text: on ? 'EasyCount: ' + (s.mode === 'real' ? 'אמיתי' : 'בדיקה') : 'EasyCount לא מחובר' });
+    if (!on) return h('span', { class: 'ac-env off', title: 'EasyCount לא מחובר', text: 'לא מחובר' });
+    if (s.mode === 'real') return h('span', { class: 'ac-env real', title: 'EasyCount מחובר', 'aria-label': 'EasyCount מחובר' });
+    return h('span', { class: 'ac-env', title: 'סביבת בדיקה', text: 'בדיקה' });
   }
   function acDocs(){
     var L = [];
