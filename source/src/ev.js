@@ -73,9 +73,10 @@
       document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tab-home')) setTimeout(function(){ try { evRender(); dwRender(); } catch (e2) {} }, 60); });
     }
     var due = evDue(), home = document.getElementById('v-home');
+    /* יומן השטח תמיד בראש מסך הבית, מיד מתחת לכפתור C.I.P Smart */
     if (home && panel.parentNode === home) {
-      if (due && home.firstElementChild !== panel) home.insertBefore(panel, home.firstElementChild);
-      if (!due && home.firstElementChild === panel) { var sm = document.getElementById('hmDW'); sm = sm && sm.closest('.panel'); if (sm && sm.parentNode === home) home.insertBefore(panel, sm); }
+      var sb = document.getElementById('hmSmart'), want = sb && sb.parentNode === home ? sb.nextElementSibling : home.firstElementChild;
+      if (want !== panel) { if (sb && sb.parentNode === home) sb.after(panel); else home.insertBefore(panel, home.firstElementChild); }
     }
     var open = evVisits().filter(function(x){ return x.v.st === 'inv' || x.v.st === 'unpaid' || x.v.st === 'quote'; }).sort(function(a, b){ return b.v.at - a.v.at; });
     box.textContent = '';
