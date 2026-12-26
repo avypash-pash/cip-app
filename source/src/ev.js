@@ -79,6 +79,7 @@
     }
     var open = evVisits().filter(function(x){ return x.v.st === 'inv' || x.v.st === 'unpaid' || x.v.st === 'quote'; }).sort(function(a, b){ return b.v.at - a.v.at; });
     box.textContent = '';
+    try { if (typeof fieldRender === 'function') fieldRender(box); } catch (e) { box.append(h('div', { class: 'evmeta', text: 'יומן השטח המתוזמן אינו זמין כרגע' })); }
     var ban = h('div', { class: 'evban' });
     ban.append(h('div', { class: 'evmeta', text: due ? 'הגיעה שעת הסיכום. לאן הגעת היום?' : 'לאן הגעת, ומה מצב התשלום?' }),
       h('button', { class: 'btn' + (due ? ' primary' : ''), type: 'button', text: due ? 'סכם את היום' : 'הוסף ביקור', on: { click: evOpen } }));
@@ -185,7 +186,8 @@
       }).catch(function(){}).then(function(){ dRun.disabled = false; dRun.textContent = 'מלא לפי ההכתבה'; });
     });
     var dict = h('div', { class: 'evdict' }, dTxt, h('div', { class: 'evrow' }, dBtn, dRun));
-    box.append(h('h3', { text: 'לאן הגעת?' }), dict, q, pick, chosen,
+    var timed = typeof fieldEveningInfo === 'function' ? fieldEveningInfo() : null;
+    box.append(h('h3', { text: 'לאן הגעת?' }), timed, dict, q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
   }
