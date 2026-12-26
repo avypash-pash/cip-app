@@ -29,8 +29,12 @@ jobs:
         with:
           gradle-version: '8.9'
           cache-disabled: true
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Verify Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+        run: test -f "$ANDROID_HOME/platforms/android-35/android.jar" && test -x "$ANDROID_HOME/build-tools/35.0.0/apksigner"
       - name: Unit tests
         run: |
           mkdir -p "$RUNNER_TEMP/cip-connect-tests"
