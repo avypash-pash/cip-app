@@ -123,6 +123,17 @@ async function takeLock(id) {
 exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_DEMO_KEY, EZ_DEMO_EMAIL], timeoutSeconds: 60, memory: '256MiB', maxInstances: 3, cors: true }, async (req) => {
   guard(req);
   const d = req.data || {};
+  /* הורדת קובץ ה-PDF של מסמך שהופק: רק מכתובות EasyCount, ורק PDF עד 8MB */
+  if (d.action === 'pdf') {
+    let u; try { u = new URL(String(d.url || '')); } catch (e) { throw new HttpsError('invalid-argument', 'קישור לא תקין'); }
+    const okHost = (h) => h === 'ezcount.co.il' || h.endsWith('.ezcount.co.il');
+    if (u.protocol !== 'https:' || !okHost(u.hostname)) throw new HttpsError('invalid-argument', 'קישור לא מורשה');
+    const pr = await fetch(u.href, { redirect: 'follow' });
+    if (!pr.ok || !pr.url || !okHost(new URL(pr.url).hostname)) throw new HttpsError('unavailable', 'הקובץ לא זמין כרגע');
+    const buf = Buffer.from(await pr.arrayBuffer());
+    if (buf.length > 8 * 1024 * 1024 || buf.slice(0, 4).toString() !== '%PDF') throw new HttpsError('failed-precondition', 'הקובץ אינו PDF תקין');
+    return { b64: buf.toString('base64'), size: buf.length };
+  }
   const real = d.mode === 'real';
   const key = real ? val(EZ_REAL_KEY) : val(EZ_DEMO_KEY), email = real ? val(EZ_REAL_EMAIL) : val(EZ_DEMO_EMAIL);
   if (!ok(key) || !ok(email)) throw new HttpsError('failed-precondition', 'חסר מפתח או אימייל EasyCount בשרת (' + (real ? 'אמיתי' : 'בדיקה') + ')');

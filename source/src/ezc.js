@@ -38,6 +38,29 @@
   var EZ_QUOTE = { v: 9999, t: 'הצעת מחיר', pay: false };
   var EZ_PAY = [{ v: 1, t: 'מזומן' }, { v: 2, t: 'המחאה' }, { v: 3, t: 'כרטיס אשראי' }, { v: 4, t: 'העברה בנקאית' }];
   var EZ_BRIDGE = "function doPost(e) {\n  var r = JSON.parse(e.postData.contents);\n  var base = r.mode === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il';\n  var res = UrlFetchApp.fetch(base + '/api/createDoc', {\n    method: 'post', contentType: 'application/json',\n    payload: JSON.stringify(r.body), muteHttpExceptions: true\n  });\n  return ContentService.createTextOutput(res.getContentText())\n    .setMimeType(ContentService.MimeType.JSON);\n}\n";
+  /* הורדה / שיתוף של קובץ ה-PDF שהופק. השרת מביא את הקובץ מ-EasyCount ורק מכתובות שלהם */
+  async function ezPdfBlob(url){
+    var r = await FBX.fn('ez', { action: 'pdf', url: url }), bin = atob(r.b64), u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new Blob([u], { type: 'application/pdf' });
+  }
+  function ezPdfBtn(txt, url, name, share, sm){
+    var b = h('button', { class: 'btn ' + (sm ? 'sm' : (share ? 'ghost' : 'primary')), type: 'button', text: txt });
+    b.addEventListener('click', async function(){
+      if (b.disabled) return; b.disabled = true; var t0 = b.textContent; b.textContent = 'מכין קובץ...';
+      var fn = safeName(name || 'מסמך') + '.pdf';
+      try {
+        var blob = await ezPdfBlob(url), file = new File([blob], fn, { type: 'application/pdf' });
+        if (share && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: fn }); }
+        else if (share) { toast('השיתוף לא נתמך בדפדפן הזה, השתמש ב"הורד PDF"'); }
+        else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = fn; document.body.append(a); a.click(); setTimeout(function(){ a.remove(); URL.revokeObjectURL(a.href); }, 5000); toast('הקובץ ירד: ' + fn); }
+      } catch (e) {
+        if (!(e && e.name === 'AbortError')) { toast('ההורדה נכשלה, נפתח לצפייה'); try { window.open(url, '_blank', 'noopener'); } catch (e2) {} }
+      }
+      b.disabled = false; b.textContent = t0;
+    });
+    return b;
+  }
   function ezBase(env){ return env === 'real' ? 'https://api.ezcount.co.il' : 'https://demo.ezcount.co.il'; }
   function ezDate(d){ d = d || new Date(); return ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + d.getFullYear(); }
   function ezCss(){
@@ -237,7 +260,7 @@
           var nw = []; try { var have = {}; Array.from(S.products.values()).forEach(function(pp){ have[String(pp.name || '').trim().toLowerCase()] = 1; }); (t.rows || []).forEach(function(rw){ var dn = (rw.desc || '').trim(); if (dn && !have[dn.toLowerCase()] && !/^(קבלה|זיכוי) עבור/.test(dn) && nw.map(function(z){ return z.desc; }).indexOf(dn) < 0) nw.push({ desc: dn, price: rw.price }); }); } catch (e5) {}
           if (nw.length) { var sv = h('button', { class: 'btn', type: 'button', text: 'שמור במוצרים' }); sv.addEventListener('click', function(){ nw.forEach(function(z){ try { addProduct(z.desc, z.price); } catch (e6) {} }); sv.disabled = true; sv.textContent = 'נשמר בקטלוג'; toast('נשמרו ' + nw.length + ' מוצרים'); }); box.append(h('div', { class: 'invnote' }, h('div', { text: 'פריטים שלא קיימים בקטלוג: ' + nw.map(function(z){ return z.desc; }).join(', ') }), sv)); }
           var bt = h('div', { class: 'invbtns' });
-          if (r.url) bt.append(h('a', { class: 'btn primary', href: r.url, target: '_blank', rel: 'noopener', text: 'פתח את המסמך' }), h('button', { class: 'btn ghost', type: 'button', text: 'העתק קישור', on: { click: function(){ copy(r.url); } } }));
+          if (r.url) bt.append(ezPdfBtn('הורד PDF', r.url, ty.t + ' ' + (r.num || ''), false), ezPdfBtn('שתף ללקוח', r.url, ty.t + ' ' + (r.num || ''), true), h('a', { class: 'btn ghost', href: r.url, target: '_blank', rel: 'noopener', text: 'פתח את המסמך' }), h('button', { class: 'btn ghost', type: 'button', text: 'העתק קישור', on: { click: function(){ copy(r.url); } } }));
           bt.append(h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: close } }));
           box.append(bt); toast('המסמך הופק');
         } catch (e) { go.disabled = !ok.checked; ok.disabled = false; back.disabled = false; go.textContent = lab; out.hidden = false; out.textContent = ezErr(e) + ' לא הופק מסמך.'; }
@@ -272,6 +295,7 @@
         h('span', { class: 'chip', text: x.t }),
         x.demo ? h('span', { class: 'chip', text: 'בדיקה' }) : null,
         h('span', { class: 'nt', text: fmtDay(toDay(new Date(x.at))) }),
+        x.url ? ezPdfBtn('הורד', x.url, x.t, false, true) : null,
         x.url ? h('button', { class: 'btn sm', type: 'button', text: 'פתח', on: { click: function(){ window.open(x.url, '_blank', 'noopener'); } } }) : null));
     });
   }

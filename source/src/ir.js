@@ -29,10 +29,21 @@
       return window.claude.use('sample').then(function(sm){ return sm.json(prompt, { modelTier: 'default', images: [img], cache: false }); });
     });
   }
+  /* בחירה: צילום במצלמה, או תמונה מהגלריה / קבצים */
   function irPick(onFile){
-    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-    inp.addEventListener('change', function(){ var f = inp.files && inp.files[0]; if (f) onFile(f); });
-    inp.click();
+    function go(cam){
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; if (cam) inp.setAttribute('capture', 'environment');
+      inp.addEventListener('change', function(){ var f = inp.files && inp.files[0]; if (f) onFile(f); });
+      inp.click();
+    }
+    var close = function(){ var d = document.getElementById('irSrc'); if (d) d.remove(); };
+    var box = h('div', { class: 'askbox invbox' });
+    var dlg = h('div', { id: 'irSrc', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'מקור התמונה' }, box);
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
+    box.append(h('h3', { text: 'מאיפה התמונה?' }), h('div', { class: 'evbtns' },
+      h('button', { class: 'btn primary', type: 'button', text: 'צלם עכשיו', on: { click: function(){ close(); go(true); } } }),
+      h('button', { class: 'btn ghost', type: 'button', text: 'מהגלריה', on: { click: function(){ close(); go(false); } } })));
+    document.body.append(dlg);
   }
   function irDialog(title, noteTxt, bodyEls, okTxt, onOk){
     irCss();
