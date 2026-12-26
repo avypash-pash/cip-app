@@ -119,7 +119,7 @@ shim = r"""
     opts = opts || {};
     var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     if (window.CIP_SRV && CIP_SRV.st && CIP_SRV.st.ai && window.FBX && FBX.fn) {
-      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
+      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '', images: opts.images || [] }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
     return Promise.reject({ code: 'not_granted', message: 'העוזר זמין רק דרך השרת המאובטח. בדוק את החיבור בהגדרות (בדיקת חיבור לשרת מאובטח)' });
@@ -130,7 +130,7 @@ shim = r"""
     var t = r.text.replace(/```json|```/g, ''), a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
     if (a < 0 || b < a) throw { code: 'bad_json', message: 'תשובה לא תקינה' };
     return JSON.parse(t.slice(a, b + 1)); }); };
-  SMP.limits = async function(){ return { images: false, webSearch: false }; };
+  SMP.limits = async function(){ return { images: true, webSearch: false }; };
   var dict = mkDict();
   window.claude = { use: async function(n){
     if (n === 'sample') return SMP;
@@ -205,7 +205,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
@@ -318,7 +318,7 @@ mrep("  $('#eCams').addEventListener('input', syncCamRows);","  $('#eCams').addE
 mrep("    card._lbox = lbox;","    card._lbox = lbox;\n    try { $('.lhead', card).before(camAuto(lbox, $('.x-camPass', card))); } catch (e) {}")
 mrep("    $('#eCams').value = c && c.cams != null ? c.cams : '';","    document.querySelectorAll('#editor .camauto input').forEach(function(i){ i.value = ''; });\n    $('#eCams').value = c && c.cams != null ? c.cams : '';")
 mrep("on: { click: function(){ dial(ctxActs(), 160, 'fab'); } }","on: { click: function(){ var fa = ctxActs(); if (fa.length === 1) { closeSheet(); fa[0][2](); return; } dial(fa, 160, 'fab'); } }")
-mrep("  var ICMAP = [","  IC.link = \"<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>\";\n  try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}\n  var ICMAP = [\n    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \\d+$/, 'check'],")
+mrep("  var ICMAP = [","  IC.link = \"<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>\";\n  try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}\n  var ICMAP = [\n    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^(הכתב|עצור)$/, 'mic'], [/^מלא לפי ההכתבה/, 'list'], [/^רשום תשלום$/, 'coin'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \\d+$/, 'check'],")
 mrep("projects: new Map(), tithe: new Map() };","projects: new Map(), tithe: new Map(), workers: new Map(), shifts: new Map() };")
 mrep("      (o.tithe || []).forEach(function(c){ S.tithe.set(c.id, c); });","      (o.tithe || []).forEach(function(c){ S.tithe.set(c.id, c); });\n      (o.workers || []).forEach(function(c){ S.workers.set(c.id, c); });\n      (o.shifts || []).forEach(function(c){ S.shifts.set(c.id, c); });")
 mrep("tithe: Array.from(S.tithe.values()) })); } catch (e) {}","tithe: Array.from(S.tithe.values()), workers: Array.from(S.workers.values()), shifts: Array.from(S.shifts.values()) })); } catch (e) {}")

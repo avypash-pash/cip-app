@@ -37,10 +37,32 @@
     Array.from(S.clients.values()).forEach(function(c){ (c.visits || []).forEach(function(v){ out.push({ c: c, v: v }); }); });
     return out;
   }
+  /* אחרי סימון "שולם" עם סכום: מציעים לרשום תשלום בכרטיס הלקוח. לא נרשם כלום בלי אישור */
+  function evPayAsk(cid, vid, next){
+    next = next || function(){};
+    var c = S.clients.get(cid), v = c && (c.visits || []).filter(function(x){ return x.id === vid; })[0];
+    if (!v || v.st !== 'paid' || !(v.amt > 0) || v.pay) { next(); return; }
+    var close = function(){ var d = document.getElementById('evPay'); if (d) d.remove(); };
+    var box = h('div', { class: 'askbox invbox' });
+    var dlg = h('div', { id: 'evPay', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'רישום תשלום' }, box);
+    box.append(h('h3', { text: 'לרשום את התשלום?' }),
+      h('p', { text: (c.name || 'לקוח') + ' שילם ' + money(v.amt) + '. לרשום אותו בכרטיס הלקוח?' }),
+      h('div', { class: 'evbtns' },
+        h('button', { class: 'btn primary', type: 'button', text: 'רשום תשלום', on: { click: function(){
+          var c2 = S.clients.get(cid); if (!c2) { close(); next(); return; }
+          save('clients', Object.assign({}, c2, {
+            payments: (c2.payments || []).concat([{ id: newId(), amount: v.amt, stage: '', at: new Date().toISOString(), note: 'מיומן שטח' }]),
+            visits: (c2.visits || []).map(function(x){ return x.id === vid ? Object.assign({}, x, { pay: true }) : x; }) }));
+          close(); toast('התשלום נרשם'); next(); } } }),
+        h('button', { class: 'btn ghost', type: 'button', text: 'לא עכשיו', on: { click: function(){ close(); next(); } } })));
+    document.body.append(dlg);
+  }
+  function evPayQueue(list){ var n = function(){ var it = list.shift(); if (it) evPayAsk(it.cid, it.vid, n); }; n(); }
   function evSetSt(cid, vid, st){
     var c = S.clients.get(cid); if (!c) return;
     save('clients', Object.assign({}, c, { visits: (c.visits || []).map(function(v){ return v.id === vid ? Object.assign({}, v, { st: st, upd: Date.now() }) : v; }) }));
     evRender();
+    if (st === 'paid') setTimeout(function(){ evPayAsk(cid, vid); }, 150);
   }
   function evRender(){
     var panel = document.getElementById('hmEVp'), box = document.getElementById('hmEV'); if (!panel || !box) return;
@@ -89,13 +111,14 @@
     var pick = h('div', { class: 'evpick' }), chosen = h('div', {});
     var all = Array.from(S.clients.values()).sort(function(a, b){
       var la = Math.max(a.createdAt || 0, ((a.visits || []).slice(-1)[0] || {}).at || 0), lb = Math.max(b.createdAt || 0, ((b.visits || []).slice(-1)[0] || {}).at || 0); return lb - la; });
-    function toggle(c){
+    function toggle(c, pre){
+      if (sel[c.id] && pre) return;
       if (sel[c.id]) { delete sel[c.id]; if (blocks[c.id]) { blocks[c.id].remove(); delete blocks[c.id]; } }
       else {
-        var s = sel[c.id] = { st: '', amt: '', note: '' };
-        var amt = h('input', { type: 'number', inputmode: 'decimal', placeholder: 'סכום (לא חובה)', 'aria-label': 'סכום' }), note = h('input', { type: 'text', placeholder: 'הערה (לא חובה)', 'aria-label': 'הערה' });
+        pre = pre || {}; var s = sel[c.id] = { st: pre.st || '', amt: pre.amt ? String(pre.amt) : '', note: pre.note || '' };
+        var amt = h('input', { type: 'number', inputmode: 'decimal', placeholder: 'סכום (לא חובה)', 'aria-label': 'סכום', value: s.amt }), note = h('input', { type: 'text', placeholder: 'הערה (לא חובה)', 'aria-label': 'הערה', value: s.note });
         amt.addEventListener('input', function(){ s.amt = amt.value; }); note.addEventListener('input', function(){ s.note = note.value; });
-        var blk = h('div', { class: 'evblk' }, h('b', { text: c.name || 'לקוח' }), evChips('', function(st){ s.st = st; }), amt, note);
+        var blk = h('div', { class: 'evblk' }, h('b', { text: c.name || 'לקוח' }), evChips(s.st, function(st){ s.st = st; }), amt, note);
         blocks[c.id] = blk; chosen.append(blk);
       }
       paintPick(); go.disabled = !Object.keys(sel).length;
@@ -113,17 +136,56 @@
     var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור', disabled: true, on: { click: function(){
       var ids = Object.keys(sel);
       if (ids.some(function(id){ return !sel[id].st; })) { toast('בחר מצב תשלום לכל לקוח'); return; }
-      var now = Date.now(), day = toDay(new Date());
+      var now = Date.now(), day = toDay(new Date()), payQ = [];
       ids.forEach(function(id){
         var c = S.clients.get(id); if (!c) return; var s = sel[id];
         var v = { id: newId(), day: day, at: now, st: s.st }; if (s.amt && Number(s.amt) > 0) v.amt = Number(s.amt); if (s.note.trim()) v.note = s.note.trim().slice(0, 140);
         save('clients', Object.assign({}, c, { visits: (c.visits || []).concat([v]) }));
+        if (v.st === 'paid' && v.amt) payQ.push({ cid: id, vid: v.id });
       });
       try { localStorage.setItem(evDoneKey(), '1'); } catch (e) {}
-      close(); toast('הסיכום נשמר'); evRender();
+      close(); toast('הסיכום נשמר'); evRender(); if (payQ.length) setTimeout(function(){ evPayQueue(payQ); }, 200);
     } } });
     q.addEventListener('input', paintPick);
-    box.append(h('h3', { text: 'לאן הגעת?' }), q, pick, chosen,
+    /* הכתבה: מקליטים בעברית, ה-AI מחלץ לקוח / מצב / סכום מהטקסט בלבד, ההתאמה ללקוחות מקומית, והכול ניתן לתיקון לפני שמירה */
+    var SRC = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, dTxt = h('textarea', { rows: 3, placeholder: 'הכתב כאן, למשל: אצל דני כהן שולם 500, אצל לוי מחכה לחשבונית', 'aria-label': 'הכתבה', style: 'width:100%' });
+    var dBtn = h('button', { class: 'btn ghost', type: 'button', text: 'הכתב' }), dRun = h('button', { class: 'btn ghost', type: 'button', text: 'מלא לפי ההכתבה' });
+    function dStop(){ try { if (rec) rec.stop(); } catch (e) {} rec = null; dBtn.textContent = 'הכתב'; }
+    dBtn.addEventListener('click', function(){
+      if (rec) { dStop(); return; }
+      if (!SRC) { toast('הדפדפן הזה לא תומך בהכתבה, אפשר להקליד'); return; }
+      var base = dTxt.value ? dTxt.value.trim() + ' ' : '';
+      try {
+        rec = new SRC(); rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = true;
+        rec.onresult = function(e){ var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; dTxt.value = (base + t).trim(); };
+        rec.onend = function(){ rec = null; dBtn.textContent = 'הכתב'; };
+        rec.onerror = function(e){ if (e && e.error === 'not-allowed') toast('אין הרשאה למיקרופון'); };
+        rec.start(); dBtn.textContent = 'עצור';
+      } catch (e) { rec = null; }
+    });
+    function nrm(x){ return String(x || '').replace(/[^\u0590-\u05FFa-zA-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    function findC(name){
+      var n = nrm(name); if (!n) return null; var list = Array.from(S.clients.values());
+      var ex = list.filter(function(c){ return nrm(c.name) === n; }); if (ex.length === 1) return ex[0];
+      var pa = list.filter(function(c){ var m = nrm(c.name); return m && (m.indexOf(n) >= 0 || n.indexOf(m) >= 0); }); return pa.length === 1 ? pa[0] : null;
+    }
+    dRun.addEventListener('click', function(){
+      dStop(); var txt = dTxt.value.trim(); if (!txt) { toast('אין טקסט להכתבה'); return; }
+      if (!window.claude || !window.claude.use) { toast('העוזר לא זמין'); return; }
+      dRun.disabled = true; dRun.textContent = 'מנתח...';
+      var pr = 'לפניך הכתבה בעברית של מתקין מצלמות על לקוחות שביקר אצלם היום. חלץ רשימה. החזר JSON בלבד בצורה {"items":[{"name":"שם הלקוח כפי שנאמר","st":"paid|unpaid|inv|quote|none","amt":מספר או null,"note":"הערה קצרה או ריק"}]}. st: paid=שולם, unpaid=לא שולם, inv=ממתין לחשבונית, quote=ממתין להצעה, none=ללא תשלום. אל תמציא נתונים שלא נאמרו.\nההכתבה:\n' + txt.slice(0, 2000);
+      window.claude.use('sample').then(function(sm){ return sm.json(pr, { modelTier: 'quick' }); }).then(function(r){
+        var items = (r && r.items) || [], ok = 0, miss = 0, valid = { paid: 1, unpaid: 1, inv: 1, quote: 1, none: 1 };
+        items.slice(0, 15).forEach(function(it){
+          var c = findC(it && it.name); if (!c) { miss++; return; }
+          var pre = { st: valid[it.st] ? it.st : '', amt: Number(it.amt) > 0 ? Number(it.amt) : '', note: String(it.note || '').slice(0, 140) };
+          if (sel[c.id]) toggle(c); toggle(c, pre); ok++;
+        });
+        toast(ok ? ('מולאו ' + ok + ' לקוחות, בדוק ותקן' + (miss ? ' · ' + miss + ' לא זוהו' : '')) : 'לא זוהה אף לקוח, בחר ידנית');
+      }).catch(function(){}).then(function(){ dRun.disabled = false; dRun.textContent = 'מלא לפי ההכתבה'; });
+    });
+    var dict = h('div', { class: 'evdict' }, dTxt, h('div', { class: 'evrow' }, dBtn, dRun));
+    box.append(h('h3', { text: 'לאן הגעת?' }), dict, q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
   }

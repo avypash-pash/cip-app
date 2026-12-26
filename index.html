@@ -2805,7 +2805,7 @@ firebase/app/dist/esm/index.esm.js:
     opts = opts || {};
     var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input;
     if (window.CIP_SRV && CIP_SRV.st && CIP_SRV.st.ai && window.FBX && FBX.fn) {
-      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '' }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
+      return FBX.fn('ai', { messages: msgs, tier: opts.modelTier || '', model: opts.model || '', system: opts.system || '', images: opts.images || [] }).then(function(r){ return { text: r.text || '', truncated: !!r.truncated }; }, function(e){
         var c = String((e && e.code) || ''); throw { code: /resource-exhausted/.test(c) ? 'rate_limited' : (/permission|unauth/.test(c) ? 'not_granted' : 'error'), message: String((e && e.message) || 'שגיאת שרת').replace(/^functions\//, '') }; });
     }
     return Promise.reject({ code: 'not_granted', message: 'העוזר זמין רק דרך השרת המאובטח. בדוק את החיבור בהגדרות (בדיקת חיבור לשרת מאובטח)' });
@@ -2816,7 +2816,7 @@ firebase/app/dist/esm/index.esm.js:
     var t = r.text.replace(/```json|```/g, ''), a = t.search(/[\[{]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
     if (a < 0 || b < a) throw { code: 'bad_json', message: 'תשובה לא תקינה' };
     return JSON.parse(t.slice(a, b + 1)); }); };
-  SMP.limits = async function(){ return { images: false, webSearch: false }; };
+  SMP.limits = async function(){ return { images: true, webSearch: false }; };
   var dict = mkDict();
   window.claude = { use: async function(n){
     if (n === 'sample') return SMP;
@@ -7200,10 +7200,32 @@ firebase/app/dist/esm/index.esm.js:
     Array.from(S.clients.values()).forEach(function(c){ (c.visits || []).forEach(function(v){ out.push({ c: c, v: v }); }); });
     return out;
   }
+  /* אחרי סימון "שולם" עם סכום: מציעים לרשום תשלום בכרטיס הלקוח. לא נרשם כלום בלי אישור */
+  function evPayAsk(cid, vid, next){
+    next = next || function(){};
+    var c = S.clients.get(cid), v = c && (c.visits || []).filter(function(x){ return x.id === vid; })[0];
+    if (!v || v.st !== 'paid' || !(v.amt > 0) || v.pay) { next(); return; }
+    var close = function(){ var d = document.getElementById('evPay'); if (d) d.remove(); };
+    var box = h('div', { class: 'askbox invbox' });
+    var dlg = h('div', { id: 'evPay', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'רישום תשלום' }, box);
+    box.append(h('h3', { text: 'לרשום את התשלום?' }),
+      h('p', { text: (c.name || 'לקוח') + ' שילם ' + money(v.amt) + '. לרשום אותו בכרטיס הלקוח?' }),
+      h('div', { class: 'evbtns' },
+        h('button', { class: 'btn primary', type: 'button', text: 'רשום תשלום', on: { click: function(){
+          var c2 = S.clients.get(cid); if (!c2) { close(); next(); return; }
+          save('clients', Object.assign({}, c2, {
+            payments: (c2.payments || []).concat([{ id: newId(), amount: v.amt, stage: '', at: new Date().toISOString(), note: 'מיומן שטח' }]),
+            visits: (c2.visits || []).map(function(x){ return x.id === vid ? Object.assign({}, x, { pay: true }) : x; }) }));
+          close(); toast('התשלום נרשם'); next(); } } }),
+        h('button', { class: 'btn ghost', type: 'button', text: 'לא עכשיו', on: { click: function(){ close(); next(); } } })));
+    document.body.append(dlg);
+  }
+  function evPayQueue(list){ var n = function(){ var it = list.shift(); if (it) evPayAsk(it.cid, it.vid, n); }; n(); }
   function evSetSt(cid, vid, st){
     var c = S.clients.get(cid); if (!c) return;
     save('clients', Object.assign({}, c, { visits: (c.visits || []).map(function(v){ return v.id === vid ? Object.assign({}, v, { st: st, upd: Date.now() }) : v; }) }));
     evRender();
+    if (st === 'paid') setTimeout(function(){ evPayAsk(cid, vid); }, 150);
   }
   function evRender(){
     var panel = document.getElementById('hmEVp'), box = document.getElementById('hmEV'); if (!panel || !box) return;
@@ -7252,13 +7274,14 @@ firebase/app/dist/esm/index.esm.js:
     var pick = h('div', { class: 'evpick' }), chosen = h('div', {});
     var all = Array.from(S.clients.values()).sort(function(a, b){
       var la = Math.max(a.createdAt || 0, ((a.visits || []).slice(-1)[0] || {}).at || 0), lb = Math.max(b.createdAt || 0, ((b.visits || []).slice(-1)[0] || {}).at || 0); return lb - la; });
-    function toggle(c){
+    function toggle(c, pre){
+      if (sel[c.id] && pre) return;
       if (sel[c.id]) { delete sel[c.id]; if (blocks[c.id]) { blocks[c.id].remove(); delete blocks[c.id]; } }
       else {
-        var s = sel[c.id] = { st: '', amt: '', note: '' };
-        var amt = h('input', { type: 'number', inputmode: 'decimal', placeholder: 'סכום (לא חובה)', 'aria-label': 'סכום' }), note = h('input', { type: 'text', placeholder: 'הערה (לא חובה)', 'aria-label': 'הערה' });
+        pre = pre || {}; var s = sel[c.id] = { st: pre.st || '', amt: pre.amt ? String(pre.amt) : '', note: pre.note || '' };
+        var amt = h('input', { type: 'number', inputmode: 'decimal', placeholder: 'סכום (לא חובה)', 'aria-label': 'סכום', value: s.amt }), note = h('input', { type: 'text', placeholder: 'הערה (לא חובה)', 'aria-label': 'הערה', value: s.note });
         amt.addEventListener('input', function(){ s.amt = amt.value; }); note.addEventListener('input', function(){ s.note = note.value; });
-        var blk = h('div', { class: 'evblk' }, h('b', { text: c.name || 'לקוח' }), evChips('', function(st){ s.st = st; }), amt, note);
+        var blk = h('div', { class: 'evblk' }, h('b', { text: c.name || 'לקוח' }), evChips(s.st, function(st){ s.st = st; }), amt, note);
         blocks[c.id] = blk; chosen.append(blk);
       }
       paintPick(); go.disabled = !Object.keys(sel).length;
@@ -7276,17 +7299,56 @@ firebase/app/dist/esm/index.esm.js:
     var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור', disabled: true, on: { click: function(){
       var ids = Object.keys(sel);
       if (ids.some(function(id){ return !sel[id].st; })) { toast('בחר מצב תשלום לכל לקוח'); return; }
-      var now = Date.now(), day = toDay(new Date());
+      var now = Date.now(), day = toDay(new Date()), payQ = [];
       ids.forEach(function(id){
         var c = S.clients.get(id); if (!c) return; var s = sel[id];
         var v = { id: newId(), day: day, at: now, st: s.st }; if (s.amt && Number(s.amt) > 0) v.amt = Number(s.amt); if (s.note.trim()) v.note = s.note.trim().slice(0, 140);
         save('clients', Object.assign({}, c, { visits: (c.visits || []).concat([v]) }));
+        if (v.st === 'paid' && v.amt) payQ.push({ cid: id, vid: v.id });
       });
       try { localStorage.setItem(evDoneKey(), '1'); } catch (e) {}
-      close(); toast('הסיכום נשמר'); evRender();
+      close(); toast('הסיכום נשמר'); evRender(); if (payQ.length) setTimeout(function(){ evPayQueue(payQ); }, 200);
     } } });
     q.addEventListener('input', paintPick);
-    box.append(h('h3', { text: 'לאן הגעת?' }), q, pick, chosen,
+    /* הכתבה: מקליטים בעברית, ה-AI מחלץ לקוח / מצב / סכום מהטקסט בלבד, ההתאמה ללקוחות מקומית, והכול ניתן לתיקון לפני שמירה */
+    var SRC = window.SpeechRecognition || window.webkitSpeechRecognition, rec = null, dTxt = h('textarea', { rows: 3, placeholder: 'הכתב כאן, למשל: אצל דני כהן שולם 500, אצל לוי מחכה לחשבונית', 'aria-label': 'הכתבה', style: 'width:100%' });
+    var dBtn = h('button', { class: 'btn ghost', type: 'button', text: 'הכתב' }), dRun = h('button', { class: 'btn ghost', type: 'button', text: 'מלא לפי ההכתבה' });
+    function dStop(){ try { if (rec) rec.stop(); } catch (e) {} rec = null; dBtn.textContent = 'הכתב'; }
+    dBtn.addEventListener('click', function(){
+      if (rec) { dStop(); return; }
+      if (!SRC) { toast('הדפדפן הזה לא תומך בהכתבה, אפשר להקליד'); return; }
+      var base = dTxt.value ? dTxt.value.trim() + ' ' : '';
+      try {
+        rec = new SRC(); rec.lang = 'he-IL'; rec.interimResults = true; rec.continuous = true;
+        rec.onresult = function(e){ var t = ''; for (var i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' '; dTxt.value = (base + t).trim(); };
+        rec.onend = function(){ rec = null; dBtn.textContent = 'הכתב'; };
+        rec.onerror = function(e){ if (e && e.error === 'not-allowed') toast('אין הרשאה למיקרופון'); };
+        rec.start(); dBtn.textContent = 'עצור';
+      } catch (e) { rec = null; }
+    });
+    function nrm(x){ return String(x || '').replace(/[^\u0590-\u05FFa-zA-Z0-9 ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+    function findC(name){
+      var n = nrm(name); if (!n) return null; var list = Array.from(S.clients.values());
+      var ex = list.filter(function(c){ return nrm(c.name) === n; }); if (ex.length === 1) return ex[0];
+      var pa = list.filter(function(c){ var m = nrm(c.name); return m && (m.indexOf(n) >= 0 || n.indexOf(m) >= 0); }); return pa.length === 1 ? pa[0] : null;
+    }
+    dRun.addEventListener('click', function(){
+      dStop(); var txt = dTxt.value.trim(); if (!txt) { toast('אין טקסט להכתבה'); return; }
+      if (!window.claude || !window.claude.use) { toast('העוזר לא זמין'); return; }
+      dRun.disabled = true; dRun.textContent = 'מנתח...';
+      var pr = 'לפניך הכתבה בעברית של מתקין מצלמות על לקוחות שביקר אצלם היום. חלץ רשימה. החזר JSON בלבד בצורה {"items":[{"name":"שם הלקוח כפי שנאמר","st":"paid|unpaid|inv|quote|none","amt":מספר או null,"note":"הערה קצרה או ריק"}]}. st: paid=שולם, unpaid=לא שולם, inv=ממתין לחשבונית, quote=ממתין להצעה, none=ללא תשלום. אל תמציא נתונים שלא נאמרו.\nההכתבה:\n' + txt.slice(0, 2000);
+      window.claude.use('sample').then(function(sm){ return sm.json(pr, { modelTier: 'quick' }); }).then(function(r){
+        var items = (r && r.items) || [], ok = 0, miss = 0, valid = { paid: 1, unpaid: 1, inv: 1, quote: 1, none: 1 };
+        items.slice(0, 15).forEach(function(it){
+          var c = findC(it && it.name); if (!c) { miss++; return; }
+          var pre = { st: valid[it.st] ? it.st : '', amt: Number(it.amt) > 0 ? Number(it.amt) : '', note: String(it.note || '').slice(0, 140) };
+          if (sel[c.id]) toggle(c); toggle(c, pre); ok++;
+        });
+        toast(ok ? ('מולאו ' + ok + ' לקוחות, בדוק ותקן' + (miss ? ' · ' + miss + ' לא זוהו' : '')) : 'לא זוהה אף לקוח, בחר ידנית');
+      }).catch(function(){}).then(function(){ dRun.disabled = false; dRun.textContent = 'מלא לפי ההכתבה'; });
+    });
+    var dict = h('div', { class: 'evdict' }, dTxt, h('div', { class: 'evrow' }, dBtn, dRun));
+    box.append(h('h3', { text: 'לאן הגעת?' }), dict, q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
   }
@@ -7304,6 +7366,153 @@ firebase/app/dist/esm/index.esm.js:
       h('p', { class: 'muted', text: 'נשלח סיכום מספרים בלבד, בלי שמות, טלפונים, כתובות או סיסמאות. כל בדיקה נשמרת ונשווית לקודמת.' }), btn, box));
     renderAdvice(box, last ? last.result : null, last ? last.at : '');
   }
+  /* ---------- קריאה מתמונה: כתובות IP ושמות מצלמות, ומדבקת מקליט ----------
+     התמונה נשלחת ל־AI דרך השרת ואינה נשמרת. סיסמאות לא נקראות. מלא רק בטופס העריכה, השמירה נעשית ידנית. */
+  var IR = { busy: false };
+  function irCss(){
+    if (document.getElementById('irCss')) return;
+    var st = document.createElement('style'); st.id = 'irCss';
+    st.textContent = '.irrow{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}' +
+      '.irrow input[type=text]{min-width:0}.irrow .irs{grid-column:2/4}.irrow .irt{grid-column:2/4;font-size:.8rem;color:var(--muted,#5b6672)}' +
+      '.irrow.bad input.iri{border-color:#a53a1e}.irnote{font-size:.85rem;color:var(--muted,#5b6672);margin:6px 0}';
+    document.head.append(st);
+  }
+  function irIp(v){ var m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})(:\d{1,5})?$/.exec(String(v || '').trim()); return !!m && [1, 2, 3, 4].every(function(i){ return Number(m[i]) <= 255; }); }
+  function irShrink(file){
+    return new Promise(function(res, rej){
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function(){
+        var k = Math.min(1, 1600 / Math.max(im.width, im.height)), cv = document.createElement('canvas');
+        cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k);
+        cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+        var d = cv.toDataURL('image/jpeg', 0.85); res({ mime: 'image/jpeg', data: d.split(',')[1] });
+      };
+      im.onerror = function(){ URL.revokeObjectURL(url); rej(new Error('img')); };
+      im.src = url;
+    });
+  }
+  function irAsk(prompt, file){
+    return irShrink(file).then(function(img){
+      if (img.data.length > 2400000) throw new Error('big');
+      return window.claude.use('sample').then(function(sm){ return sm.json(prompt, { modelTier: 'default', images: [img], cache: false }); });
+    });
+  }
+  function irPick(onFile){
+    var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.addEventListener('change', function(){ var f = inp.files && inp.files[0]; if (f) onFile(f); });
+    inp.click();
+  }
+  function irDialog(title, noteTxt, bodyEls, okTxt, onOk){
+    irCss();
+    var close = function(){ var d = document.getElementById('irAsk'); if (d) d.remove(); };
+    var box = h('div', { class: 'askbox invbox' });
+    var dlg = h('div', { id: 'irAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, box);
+    dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
+    box.append(h('h3', { text: title }), h('div', { class: 'irnote', text: noteTxt }));
+    bodyEls.forEach(function(e){ box.append(e); });
+    box.append(h('div', { class: 'evbtns' }, h('button', { class: 'btn primary', type: 'button', text: okTxt, on: { click: function(){ if (onOk() !== false) close(); } } }),
+      h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
+    document.body.append(dlg);
+  }
+  function irRun(btn, prompt, onData){
+    if (IR.busy) return;
+    if (!window.claude || !window.claude.use) { toast('העוזר לא זמין'); return; }
+    irPick(function(file){
+      IR.busy = true; var old = btn.textContent; btn.disabled = true; btn.textContent = 'קורא...';
+      irAsk(prompt, file).then(function(r){ return onData(r, file); }).catch(function(e){ if (e && e.code) return; toast('לא הצלחתי לקרוא את התמונה, נסה תמונה חדה וקרובה'); })
+        .then(function(){ IR.busy = false; btn.disabled = false; btn.textContent = old; });
+    });
+  }
+  var IRP_CAMS = 'בתמונה רשימה של מצלמות אבטחה עם שם או מיקום וכתובת IP, ולפעמים גם מספר סידורי. קרא את כל השורות. החזר JSON בלבד בצורה {"rows":[{"n":"שם או מיקום","ip":"כתובת IP","s":"מספר סידורי או ריק"}]}. אל תנחש: אם ערך לא קריא השאר אותו ריק. התעלם לחלוטין מסיסמאות ושמות משתמש ואל תחזיר אותם.';
+  var IRP_REC = 'בתמונה מדבקה או מסך של מקליט מצלמות. החזר JSON בלבד בצורה {"model":"יצרן ודגם","serial":"מספר סידורי","cams":מספר ערוצים או null}. אל תנחש: ערך לא קריא השאר ריק. התעלם מסיסמאות.';
+  /* שמירת התמונה המקורית בתמונות הלקוח (דרייב), כתיעוד. רק ללקוח קיים ואם הדרייב מחובר */
+  function irArch(tag){
+    var cid = (document.getElementById('editor') || {}).dataset ? document.getElementById('editor').dataset.id : '';
+    var can = !!cid && typeof mcp !== 'undefined' && !!mcp;
+    var cb = h('input', { type: 'checkbox', checked: can, disabled: !can, 'aria-label': 'שמור תמונה' });
+    var lab = h('label', { class: 'chk', style: 'display:flex;gap:8px;align-items:center;margin:10px 0' }, cb, h('span', { text: can ? 'שמור את התמונה גם בתמונות הלקוח (דרייב)' : (cid ? 'שמירת התמונה זמינה כשהחיבור לדרייב פעיל' : 'שמירת התמונה זמינה אחרי שהלקוח נשמר') }));
+    return { el: lab, run: function(file){
+      if (!can || !cb.checked) return;
+      (async function(){
+        try {
+          var c = S.clients.get(cid); if (!c) return;
+          var buf = await shrinkImage(file), nm = safeName(c.name + ' ' + tag + ' ' + toDay(new Date()) + ' ' + pad(new Date().getHours()) + pad(new Date().getMinutes())) + '.jpg';
+          var r = await driveUpload(nm, { contentMimeType: 'image/jpeg', base64Content: b64(buf) }, 'תמונות - ' + c.name);
+          var th = ''; try { th = await thumbOf(file); } catch (e2) {}
+          var cur = S.clients.get(cid) || c;
+          save('clients', Object.assign({}, cur, { photos: (cur.photos || []).concat([{ id: r.id || newId(), url: r.url || '', name: nm, at: Date.now(), th: th }]) }));
+          toast('התמונה נשמרה בתמונות הלקוח');
+        } catch (e) { toast('התמונה לא נשמרה בדרייב'); }
+      })();
+    } };
+  }
+  function irCurRows(){
+    var out = [];
+    document.querySelectorAll('#eLogins .lrow').forEach(function(r){ out.push({ el: r, n: ($('.lg-n', r).value || '').trim().toLowerCase() }); });
+    return out;
+  }
+  function irCams(btn){
+    irRun(btn, IRP_CAMS, function(r, file){
+      var arch = irArch('כתובות IP');
+      var rows = ((r && r.rows) || []).slice(0, 60).map(function(x){ return { n: String((x && x.n) || '').slice(0, 60), ip: String((x && x.ip) || '').trim().slice(0, 25), s: String((x && x.s) || '').slice(0, 40) }; })
+        .filter(function(x){ return x.n || x.ip || x.s; });
+      if (!rows.length) { toast('לא נמצאו שורות בתמונה'); return; }
+      var cur = irCurRows(), els = [], state = [];
+      rows.forEach(function(x){
+        var ex = x.n && cur.filter(function(c){ return c.n === x.n.toLowerCase(); })[0] || null;
+        var st = { on: true, n: x.n, ip: x.ip, s: x.s, ex: ex };
+        var cb = h('input', { type: 'checkbox', checked: true, 'aria-label': 'הוסף' }), n = h('input', { type: 'text', value: x.n, placeholder: 'שם / מיקום', 'aria-label': 'שם' }),
+            ip = h('input', { type: 'text', class: 'iri ltr', value: x.ip, placeholder: 'IP', 'aria-label': 'כתובת IP', dir: 'ltr' }), sr = h('input', { type: 'text', class: 'ltr', value: x.s, placeholder: 'מספר סידורי', 'aria-label': 'מספר סידורי', dir: 'ltr', style: 'width:100%' });
+        var row = h('div', { class: 'irrow' }, cb, n, ip, h('div', { class: 'irs' }, sr), h('div', { class: 'irt', text: ex ? 'קיימת מצלמה בשם הזה, הכתובת תעודכן' : 'מצלמה חדשה' }));
+        var chk = function(){ row.classList.toggle('bad', !!ip.value.trim() && !irIp(ip.value)); };
+        cb.addEventListener('change', function(){ st.on = cb.checked; });
+        n.addEventListener('input', function(){ st.n = n.value; }); ip.addEventListener('input', function(){ st.ip = ip.value; chk(); }); sr.addEventListener('input', function(){ st.s = sr.value; });
+        chk(); els.push(row); state.push(st);
+      });
+      els.push(arch.el);
+      irDialog('נקרא מהתמונה', 'בדוק ותקן. שורות עם כתובת לא תקינה מסומנות באדום. הנתונים יתווספו לטופס, ויישמרו רק כשתשמור את הלקוח.', els, 'הוסף לטופס', function(){
+        var bad = state.filter(function(x){ return x.on && x.ip.trim() && !irIp(x.ip); }).length;
+        if (bad) { toast('יש ' + bad + ' כתובות IP לא תקינות, תקן או בטל סימון'); return false; }
+        var box = document.getElementById('eLogins'), added = 0, upd = 0;
+        state.forEach(function(x){
+          if (!x.on) return;
+          if (x.ex && document.contains(x.ex.el)) {
+            if (x.ip.trim()) { $('.lg-i', x.ex.el).value = x.ip.trim(); }
+            if (x.s.trim()) { $('.lg-s', x.ex.el).value = x.s.trim(); }
+            upd++;
+          } else { loginRow(box, { n: x.n.trim(), ip: x.ip.trim(), s: x.s.trim() }, true); added++; }
+        });
+        arch.run(file);
+        toast('נוספו ' + added + ', עודכנו ' + upd + '. זכור לשמור את הלקוח');
+      });
+    });
+  }
+  function irRec(btn){
+    irRun(btn, IRP_REC, function(r, file){
+      r = r || {}; var arch = irArch('מדבקת מקליט');
+      var mod = String(r.model || '').slice(0, 60), ser = String(r.serial || '').slice(0, 40), cams = Number(r.cams) > 0 ? Number(r.cams) : '';
+      if (!mod && !ser && !cams) { toast('לא נמצא מקליט בתמונה'); return; }
+      var st = { m: mod, s: ser, c: cams, om: true, os: true, oc: true };
+      function line(lab, key, on, val, ltr){
+        var cb = h('input', { type: 'checkbox', checked: true, 'aria-label': lab }), inp = h('input', { type: 'text', value: val, class: ltr ? 'ltr' : '', 'aria-label': lab, placeholder: lab, dir: ltr ? 'ltr' : 'rtl' });
+        cb.addEventListener('change', function(){ st[on] = cb.checked; }); inp.addEventListener('input', function(){ st[key] = inp.value; });
+        return h('div', { class: 'irrow' }, cb, h('div', { class: 'irs', style: 'grid-column:2/4' }, h('small', { text: lab }), inp));
+      }
+      irDialog('נקרא מהמדבקה', 'בדוק ותקן. ערכים שיסומנו יוחלפו בטופס, ויישמרו רק כשתשמור את הלקוח.', [line('מקליט / מותג', 'm', 'om', mod, false), line('מספר סידורי', 's', 'os', ser, true), line('כמות מצלמות', 'c', 'oc', String(cams), true), arch.el], 'עדכן בטופס', function(){
+        var set = function(id, v){ var el = document.getElementById(id); if (el && String(v).trim()) { el.value = String(v).trim(); el.dispatchEvent(new Event('input', { bubbles: true })); } };
+        if (st.om) set('eRec', st.m); if (st.os) set('eSerial', st.s); if (st.oc) set('eCams', st.c);
+        arch.run(file);
+        toast('הטופס עודכן. זכור לשמור את הלקוח');
+      });
+    });
+  }
+  (function(){
+    function mk(txt, f){ var b = h('button', { class: 'addb', type: 'button', text: txt }); b.addEventListener('click', function(){ f(b); }); return b; }
+    var add = document.getElementById('eLoginAdd');
+    if (add && !document.getElementById('eLoginRead')) { var b1 = mk('קרא מתמונה', irCams); b1.id = 'eLoginRead'; add.insertAdjacentElement('afterend', b1); }
+    var ser = document.getElementById('eSerial');
+    if (ser && !document.getElementById('eRecRead')) { var host = ser.parentElement; var b2 = mk('קרא מדבקת מקליט מתמונה', irRec); b2.id = 'eRecRead'; host.append(b2); }
+  })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -9607,7 +9816,7 @@ firebase/app/dist/esm/index.esm.js:
   IC.link = "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>";
   try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}
   var ICMAP = [
-    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
+    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^(הכתב|עצור)$/, 'mic'], [/^מלא לפי ההכתבה/, 'list'], [/^רשום תשלום$/, 'coin'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
     [/^(מחק|הסר)$/, 'trash', 1], [/^מחק/, 'trash'], [/^מצב (כהה|רגיל)/, 'moon'], [/טביעת אצבע/, 'finger'], [/^(צור כניסה|כניסה וסיסמה|חסום מערכת|שחרר חסימה)/, 'lock'], [/^הצעה חדשה/, 'plus'], [/^מלא את ההצעה/, 'spark'], [/^עצור/, 'x'], [/^העלה/, 'upload'], [/^רענן/, 'refresh'], [/^פתח תיקייה/, 'folder'], [/^שכפל/, 'copy'], [/^לפרויקט/, 'folder'], [/^רשום תשלום|^עדכן סכום/, 'coin'], [/^(בעוד |היום ב|מחר ב|בלי מועד|להיום בלבד)/, 'clock'], [/^(פתח)$/, 'open', 2], [/^הפקה$/, 'pdf'], [/^PDF$/, 'pdfb', 2], [/ייצוא PDF|הורד PDF|קובץ PDF/, 'pdf'], [/וואטסאפ|ווצאפ|WhatsApp/, 'wab', 2],
     [/טיוטה בג/, 'gmd', 2], [/^מייל/, 'gm', 2], [/^דרייב$/, 'drv', 2], [/שמור בדרייב/, 'cloud'], [/שחזר מדרייב|^שחזור/, 'restore'],
     [/^ערוך|^עריכה/, 'edit'], [/^חזרה/, 'back'], [/^חיפוש$/, 'search'], [/שמור כלקוח/, 'userplus'], [/^(לקוח חדש)/, 'userplus'], [/משימה חדשה|^הוסף|^\+|^＋|מוצר חדש|חוב חדש/, 'plus'],
@@ -9902,4 +10111,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261226-1658";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261226-1848";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

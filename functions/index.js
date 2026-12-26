@@ -40,18 +40,26 @@ const GM = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest
 const CLAUDE = { complex: 'claude-opus-5-5', quick: 'claude-haiku-5-5', def: 'claude-sonnet-5-5' };
 
 /* עוזר ה-AI: שני ספקים. Gemini (חינמי) כברירת מחדל, Claude לבקשות מורכבות או כגיבוי, ולהפך אם חסר אחד מהם */
-async function callClaude(key, msgs, d) {
+function withImagesClaude(msgs, imgs) {
+  if (!imgs.length) return msgs;
+  const out = msgs.map((m) => ({ role: m.role, content: m.content })), i = out.map((m) => m.role).lastIndexOf('user');
+  if (i < 0) return out;
+  out[i] = { role: 'user', content: imgs.map((x) => ({ type: 'image', source: { type: 'base64', media_type: x.mime, data: x.data } })).concat([{ type: 'text', text: out[i].content }]) };
+  return out;
+}
+async function callClaude(key, msgs, d, imgs) {
   const model = d.model && /^claude-[a-z0-9.-]+$/.test(d.model) ? d.model : (CLAUDE[d.tier] || CLAUDE.def);
   const r = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-    body: JSON.stringify(Object.assign({ model, max_tokens: 4096, messages: msgs }, d.system ? { system: d.system } : {})),
+    body: JSON.stringify(Object.assign({ model, max_tokens: 4096, messages: withImagesClaude(msgs, imgs || []) }, d.system ? { system: d.system } : {})),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { const e = new Error((j.error && j.error.message) || ('HTTP ' + r.status)); e.status = r.status; throw e; }
   return { text: (j.content || []).map((c) => c.text || '').join(''), truncated: j.stop_reason === 'max_tokens' };
 }
-async function callGemini(key, msgs, system) {
+async function callGemini(key, msgs, system, imgs) {
   const contents = msgs.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
+  if (imgs && imgs.length) { const li = contents.map((c) => c.role).lastIndexOf('user'); if (li >= 0) contents[li].parts = imgs.map((x) => ({ inlineData: { mimeType: x.mime, data: x.data } })).concat(contents[li].parts); }
   let last = null;
   for (let n = 0; n < GM.length; n++) {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GM[n] + ':generateContent', {
@@ -78,6 +86,9 @@ exports.ai = onCall({ region: REGION, secrets: [GEMINI_KEY, CLAUDE_KEY], timeout
   if (!msgs.length || msgs.some((m) => !m || typeof m.content !== 'string' || (m.role !== 'user' && m.role !== 'assistant'))) throw new HttpsError('invalid-argument', 'קלט לא תקין');
   if (d.system != null && (typeof d.system !== 'string' || d.system.length > 12000)) throw new HttpsError('invalid-argument', 'הנחיית מערכת לא תקינה');
   if (JSON.stringify(msgs).length > 400000) throw new HttpsError('invalid-argument', 'הקלט גדול מדי');
+  /* תמונות (לקריאת כתובות IP ומדבקות): עד 4, JPEG/PNG/WebP בלבד, בגודל מוגבל. נשלחות לספק ה-AI ולא נשמרות */
+  const imgs = Array.isArray(d.images) ? d.images : [];
+  if (imgs.length > 4 || imgs.some((x) => !x || !['image/jpeg', 'image/png', 'image/webp'].includes(x.mime) || typeof x.data !== 'string' || x.data.length > 2500000 || !/^[A-Za-z0-9+/=]+$/.test(x.data)) || imgs.reduce((n, x) => n + x.data.length, 0) > 6000000) throw new HttpsError('invalid-argument', 'תמונה לא תקינה או גדולה מדי');
   /* Claude קודם כשיש מפתח; Gemini משמש רק כגיבוי (או אם הוא המפתח היחיד) */
   const claudeFirst = hasC;
   const order = claudeFirst ? ['c', 'g'] : ['g', 'c'];
@@ -85,7 +96,7 @@ exports.ai = onCall({ region: REGION, secrets: [GEMINI_KEY, CLAUDE_KEY], timeout
   for (const who of order) {
     if (who === 'c' && !hasC) continue;
     if (who === 'g' && !hasG) continue;
-    try { return who === 'c' ? await callClaude(ck, msgs, d) : await callGemini(gk, msgs, d.system); } catch (e) { err = e; }
+    try { return who === 'c' ? await callClaude(ck, msgs, d, imgs) : await callGemini(gk, msgs, d.system, imgs); } catch (e) { err = e; }
   }
   throw new HttpsError(err && err.status === 429 ? 'resource-exhausted' : 'internal', (err && err.message) || 'שגיאה');
 });
