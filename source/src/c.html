@@ -49,10 +49,27 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tr span{border-radius:10px;padding:6px 2px;text-align:center;font-size:.8rem;border:1.5px solid var(--line);color:var(--mut)}.tr span.d{border-color:#2f8f5b;color:#17603a}.tr span.c{border-color:#c98a12;color:#7a4f00;font-weight:700}
 .rp{background:#eef5fb;border-radius:12px;padding:10px 12px}
 .rr .del{font:inherit;cursor:pointer;min-height:40px;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-weight:600}
-.fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
-.fl div{border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;display:flex;gap:8px;align-items:center;color:var(--mut)}
-.fl div.d{border-color:#2f8f5b;color:#17603a;font-weight:600}
-.fl div.c{border-color:#c98a12;color:#7a4f00;font-weight:600}
+.fl{display:block;margin-top:14px}
+.fs{position:relative;display:flex;gap:14px;align-items:flex-start;padding-bottom:22px;color:var(--mut)}
+.fs:last-child{padding-bottom:0}
+.fs .mk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #c3ccd5;background:#fff;display:grid;place-items:center;font-weight:700;font-size:.95rem;color:#fff;position:relative;z-index:1}
+.fs .tx{padding-top:4px;font-size:1.02rem}
+.fs:not(:last-child)::before{content:"";position:absolute;inset-inline-start:14px;top:32px;bottom:9px;width:2px;background:#c3ccd5}
+.fs:not(:last-child)::after{content:"";position:absolute;inset-inline-start:9px;bottom:1px;border-inline:6px solid transparent;border-top:8px solid #c3ccd5}
+.fs.d{color:#17603a}.fs.d .mk{background:#2f8f5b;border-color:#2f8f5b}.fs.d:not(:last-child)::before{background:#2f8f5b}.fs.d:not(:last-child)::after{border-top-color:#2f8f5b}
+.fs.c{color:#7a4f00;font-weight:700}.fs.c .mk{border-color:#c98a12}.fs.c .mk::after{content:"";width:12px;height:12px;border-radius:50%;background:#c98a12}
+#gate{position:fixed;inset:0;z-index:50;overflow:auto;background:linear-gradient(180deg,#0b3552 0,#124466 38%,#f4f7fb 38%);display:flex;flex-direction:column;align-items:center;padding:max(28px,env(safe-area-inset-top,0px)) 18px 28px}
+#gate .gtop{color:#fff;text-align:center;margin:clamp(30px,9vh,90px) 0 20px}
+#gate .gtop b{display:block;font-size:1.4rem}#gate .gtop span{opacity:.8;font-size:.98rem}
+.gcard{background:#fff;border-radius:28px;box-shadow:0 18px 50px rgba(11,53,82,.22);padding:26px 24px;width:100%;max-width:440px;text-align:center}
+.gcard img{width:150px;height:auto;max-width:60%;margin:0 auto 6px;display:block}
+.gcard h2{font-size:1.5rem;margin:10px 0 6px}
+.gcard .gh{color:var(--mut);margin-bottom:16px}
+.gin{display:block;direction:ltr;text-align:center;font:inherit;font-size:1.15rem;padding:15px 12px;border:1.5px solid #cfd8e3;border-radius:16px;width:100%;background:#f8fafc;color:var(--ink);margin-top:10px}
+.gin:focus{outline:2px solid var(--navy);border-color:var(--navy)}
+.gcard .gbtn{font:inherit;font-weight:700;cursor:pointer;width:100%;min-height:54px;margin-top:14px;border-radius:18px;border:0;background:var(--navy);color:#fff;font-size:1.1rem}
+.gcard .gbtn:disabled{opacity:.6}
+#gate .gfoot{color:var(--mut);margin-top:18px;font-size:.95rem}
 @media print{body{background:#fff}main,.dl,.small{display:none!important}#prt{display:block;padding:0 6mm;color:#000}#prt h1{font-size:20px;margin:0 0 4px}#prt h2{font-size:15px;margin:14px 0 4px;border-bottom:1px solid #999}#prt table{width:100%;border-collapse:collapse;font-size:12px}#prt td{padding:3px 4px;border-bottom:1px solid #ddd;vertical-align:top}#prt td.v{direction:ltr;text-align:left;unicode-bidi:isolate}}
 .small{color:var(--mut);font-size:.85rem;text-align:center;margin-top:18px}
 </style>
@@ -138,7 +155,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   function flowCard(d){
     if (!d.flow || !d.flow.length) return null;
     var cur = -1; d.flow.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
-    return el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }), el('div', { class: 'fl' }, d.flow.map(function(s, i){ return el('div', { class: s.d ? 'd' : i === cur ? 'c' : '' }, el('span', { text: s.d ? '✓' : String(i + 1) }), el('span', { text: s.t })); })));
+    return el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }), el('div', { class: 'fl' }, d.flow.map(function(s, i){ return el('div', { class: 'fs ' + (s.d ? 'd' : i === cur ? 'c' : '') }, el('span', { class: 'mk', text: s.d ? '✓' : '' }), el('span', { class: 'tx', text: s.t })); })));
   }
 
   var RQ_ST = ['התקבלה', 'בטיפול', 'נתאם איתך ביקור', 'טופלה'];
@@ -208,7 +225,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     if (d.enc.kind === 'srv') {
       var spw = ''; try { spw = localStorage.getItem('cip-pw-' + t) || ''; } catch (e) {}
       if (!spw) return;
-      window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.content) openFull(r.content); else if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ try { localStorage.removeItem('cip-pw-' + t); } catch (e) {} });
+      window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.content) openFull(r.content); else if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ try { localStorage.removeItem('cip-pw-' + t); } catch (e) {} if (srvLocked(d0)) gateShow(d0); });
       return;
     }
     var pin = ''; try { pin = localStorage.getItem('cip-pin-' + t) || ''; } catch (e) {}
@@ -228,20 +245,21 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     return 'אין חיבור לשרת כרגע. נסה שוב בעוד רגע';
   }
   function srvCard(d){
-    var secret = '', inp = el('input', { type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'קוד ראשוני או סיסמה', 'aria-label': 'קוד או סיסמה', style: 'direction:ltr;text-align:center;font-size:1.15rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box' });
+    var secret = '', inp = el('input', { type: 'text', class: 'gin', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', placeholder: 'סיסמה', 'aria-label': 'סיסמה' });
     inp.type = 'password';
     var rem = el('input', { type: 'checkbox', id: 'remPw' });
     var remL = el('label', { style: 'display:flex;gap:8px;align-items:center;margin-top:8px' }, rem, el('span', { text: 'זכור אותי במכשיר הזה (רק במכשיר אישי)' }));
     var msg = el('div', { style: 'color:#b3261e;min-height:1.3em;margin-top:6px', text: '' });
-    var btn = el('button', { type: 'button', class: 'sm', style: 'margin-top:8px;width:100%;min-height:46px', text: 'כניסה' });
-    var intro = el('div', { style: 'margin-bottom:8px', text: 'הפרטים האישיים שלך מוגנים. הקלד את הקוד שקיבלת מהעסק. בכניסה הראשונה תבחר סיסמה משלך, ואחר כך תיכנס רק איתה.' });
-    var card = el('div', { class: 'card' }, el('h2', { text: 'פרטי גישה מוגנים' }), intro, inp, remL, btn, msg);
+    var btn = el('button', { type: 'button', class: 'gbtn', text: 'כניסה' });
+    var intro = el('div', { class: 'gh', text: 'הקלד את הסיסמה שקיבלת מהעסק. בכניסה הראשונה תבחר סיסמה אישית משלך, ואחר כך תיכנס רק איתה.' });
+    var ttl = el('h2', { text: 'כניסה לפרטים שלך' });
+    var card = el('div', { class: 'gcard' }, el('img', { src: 'logo-512.png', alt: '', on: { error: function(e){ e.target.style.display = 'none'; } } }), ttl, intro, inp, remL, btn, msg);
     function busy(on, txt){ btn.disabled = on; btn.textContent = on ? 'בודק…' : txt; }
     function done(r, pw){ if (rem.checked && pw) { try { localStorage.setItem('cip-pw-' + t, pw); } catch (e) {} } if (r.content) { openFull(r.content); return; } srvApply(r.secrets || {}); render(d0); }
     function stepSet(){
-      intro.textContent = 'הקוד התקבל. בחר סיסמה אישית: לפחות 8 תווים, ולפחות אות אחת. אם תשכח, העסק ישלח לך קישור חדש.';
-      var p1 = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'סיסמה חדשה', 'aria-label': 'סיסמה חדשה', style: 'direction:ltr;text-align:center;font-size:1.15rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box' });
-      var p2 = el('input', { type: 'password', autocomplete: 'new-password', placeholder: 'הקלד שוב את הסיסמה', 'aria-label': 'אימות סיסמה', style: 'direction:ltr;text-align:center;font-size:1.15rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box;margin-top:8px' });
+      ttl.textContent = 'בחירת סיסמה אישית'; intro.textContent = 'הסיסמה הראשונית התקבלה. בחר סיסמה משלך: לפחות 8 תווים, ולפחות אות אחת. אם תשכח, העסק ישלח לך קישור חדש.';
+      var p1 = el('input', { type: 'password', autocomplete: 'new-password', class: 'gin', placeholder: 'סיסמה חדשה', 'aria-label': 'סיסמה חדשה' });
+      var p2 = el('input', { type: 'password', autocomplete: 'new-password', class: 'gin', placeholder: 'הקלד שוב את הסיסמה', 'aria-label': 'אימות סיסמה' });
       inp.replaceWith(p1); p1.after(p2); msg.textContent = ''; busy(false, 'שמור סיסמה ופתח');
       var nb = btn.cloneNode(true); btn.replaceWith(nb); btn = nb;
       function go2(){
@@ -254,7 +272,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
       btn.addEventListener('click', go2); p2.addEventListener('keydown', function(e){ if (e.key === 'Enter') go2(); }); p1.focus();
     }
     function go(){
-      var v = inp.value; if (!v) { msg.textContent = 'הקלד את הקוד או את הסיסמה'; return; }
+      var v = inp.value; if (!v) { msg.textContent = 'הקלד את הסיסמה'; return; }
       busy(true); window.QPUBX.portal('portalOpen', { token: t, secret: v }).then(function(r){
         if (r && r.needPw) { secret = v; stepSet(); } else if (r && (r.secrets || r.content)) done(r, v); else { msg.textContent = 'שגיאה לא צפויה'; busy(false, 'כניסה'); }
       }, function(e){ msg.textContent = srvErr(e); busy(false, 'כניסה'); });
@@ -262,9 +280,15 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     btn.addEventListener('click', go); inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
     return card;
   }
+  function srvLocked(d){ return !!(d.enc && d.enc.kind === 'srv' && !d.__open && (d.enc.full || (d.sections || []).some(function(s){ return (s.rows || []).some(function(r){ return r.e || r.pe; }); }))); }
+  function remembered(){ try { return !!localStorage.getItem('cip-pw-' + t); } catch (e) { return false; } }
+  function gateShow(d){
+    var old = document.getElementById('gate'); if (old) old.remove();
+    document.body.append(el('div', { id: 'gate' }, el('div', { class: 'gtop' }, el('b', { text: 'הפרטים שלי' }), el('span', { text: d.bizName || '' })), srvCard(d), el('div', { class: 'gfoot', text: (d.bizName || 'C.I.P') + ' · cip-pc.co.il' })));
+  }
   function unlockCard(d){
     if (!d.enc) return null;
-    if (d.enc.kind === 'srv') return (d.sections || []).some(function(s){ return (s.rows || []).some(function(r){ return r.e || r.pe; }); }) ? srvCard(d) : null;
+    if (d.enc.kind === 'srv') return null;
     var locked = (d.sections || []).some(function(s){ return (s.rows || []).some(function(r){ return r.e || r.pe; }); });
     if (!locked) return null;
     var inp = el('input', { type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: '9', placeholder: d.enc.kind === 'id' ? 'מספר תעודת זהות' : 'קוד גישה', style: 'direction:ltr;text-align:center;font-size:1.2rem;padding:10px;border:1px solid #c9d3dc;border-radius:12px;width:100%;box-sizing:border-box', 'aria-label': 'קוד גישה' });
@@ -284,12 +308,12 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   function openFull(c){ render(Object.assign({}, d0, c, { __open: true })); }
   function render(d){
     d0 = d;
+    var og = document.getElementById('gate'); if (og) og.remove();
     app.textContent = '';
     if (d.enc && d.enc.full && !d.__open) {
-      app.append(el('div', { class: 'card' },
-        el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
-        el('h1', { text: 'האזור האישי שלך' })));
-      app.append(srvCard(d)); autoUnlock(d); return;
+      app.append(el('div', { class: 'load', text: 'טוען…' }));
+      if (!remembered()) gateShow(d);
+      autoUnlock(d); return;
     }
     app.append(el('div', { class: 'card' },
       el('div', { class: 'head' }, el('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.className = 'bad'; } } }), el('div', {}, el('b', { text: d.bizName || '' }), el('span', { text: [d.bizPhone, d.bizEmail].filter(Boolean).join(' · ') }))),
@@ -297,6 +321,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var fc = flowCard(d); if (fc) app.append(fc);
     var rc = reqsCard(d); if (rc) app.append(rc);
     var uc = unlockCard(d); if (uc) app.append(uc);
+    if (srvLocked(d) && !remembered()) gateShow(d);
     autoUnlock(d);
     (d.sections || []).forEach(function(s){
       var c = el('div', { class: 'card' }, el('h2', { text: s.title || '' }));

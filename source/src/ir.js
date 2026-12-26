@@ -40,7 +40,7 @@
     var box = h('div', { class: 'askbox invbox' });
     var dlg = h('div', { id: 'irSrc', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'מקור התמונה' }, box);
     dlg.addEventListener('click', function(e){ if (e.target === dlg) close(); });
-    box.append(h('h3', { text: 'מאיפה התמונה?' }), h('div', { class: 'evbtns' },
+    box.append(h('h3', { text: 'מאיפה התמונה?' }), h('div', { class: 'evbtns', style: 'justify-content:center;gap:18px;flex-wrap:wrap;margin-top:6px' },
       h('button', { class: 'btn primary', type: 'button', text: 'צלם עכשיו', on: { click: function(){ close(); go(true); } } }),
       h('button', { class: 'btn ghost', type: 'button', text: 'מהגלריה', on: { click: function(){ close(); go(false); } } })));
     document.body.append(dlg);
