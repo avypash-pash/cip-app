@@ -156,3 +156,8 @@
     var ser = document.getElementById('eSerial');
     if (ser && !document.getElementById('eRecRead')) { var host = ser.parentElement; var b2 = mk('קרא מדבקת מקליט מתמונה', irRec); b2.id = 'eRecRead'; host.append(b2); }
   })();
+  /* "ערוך מערכות": פותח את העריכה ישר על לשונית המערכות */
+  (function(){
+    var b = document.getElementById('dSysEdit'); if (!b) return;
+    b.addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (!c) return; openEditor(c); setETab('sys'); });
+  })();

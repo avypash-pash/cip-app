@@ -1086,6 +1086,7 @@ details.more[open]>summary{margin-bottom:12px}
           <div class="row sysbar"><button class="btn sm sysx sysfmt" type="button" id="dSysPdf" role="checkbox" aria-checked="false" aria-label="PDF" title="PDF"></button><button class="btn sm sysx sysfmt" type="button" id="dSysXls" role="checkbox" aria-checked="false" aria-label="אקסל" title="אקסל"></button><button class="btn sm sysgo" type="button" id="dSysGo" disabled>הורדה</button></div>
           <div id="dGroups"></div>
           <div id="dNotes"></div>
+          <style>#dSysEdit{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(85px + env(safe-area-inset-bottom,0px));z-index:36;width:56px;height:56px;min-height:0;padding:0;border-radius:50%;border:0;background:#0b3550;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(11,53,80,.4)}#dSysEdit svg{width:26px;height:26px}</style><button class="btn" type="button" id="dSysEdit" title="ערוך מערכות" aria-label="ערוך מערכות">ערוך מערכות</button>
           </div>
           <div data-pane="pay" hidden>
           <div class="sec">
@@ -7548,6 +7549,11 @@ firebase/app/dist/esm/index.esm.js:
     var ser = document.getElementById('eSerial');
     if (ser && !document.getElementById('eRecRead')) { var host = ser.parentElement; var b2 = mk('קרא מדבקת מקליט מתמונה', irRec); b2.id = 'eRecRead'; host.append(b2); }
   })();
+  /* "ערוך מערכות": פותח את העריכה ישר על לשונית המערכות */
+  (function(){
+    var b = document.getElementById('dSysEdit'); if (!b) return;
+    b.addEventListener('click', function(){ var c = S.clients.get(UI.sel); if (!c) return; openEditor(c); setETab('sys'); });
+  })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -9851,7 +9857,7 @@ firebase/app/dist/esm/index.esm.js:
   IC.link = "<path d='M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1'/><path d='M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'/>";
   try { Object.keys(LUCIDE).forEach(function(k){ if (IC[k]) IC[k] = LUCIDE[k]; }); } catch (e) {}
   var ICMAP = [
-    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^הוסף תמונות/, 'camera'], [/^(הכתב|עצור)$/, 'mic'], [/^הורד/, 'download'], [/^שתף/, 'upload'], [/^צלם עכשיו$/, 'camera'], [/^מהגלריה$/, 'folder'], [/^מלא לפי ההכתבה/, 'list'], [/^רשום תשלום$/, 'coin'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
+    [/^שכפל$/, 'copy', 1], [/^שמור כלקוח$/, 'userplus', 1], [/^לפרויקט$/, 'folder'], [/^ציוד$/, 'list'], [/^קישור$/, 'link'], [/^קישור ללקוח$/, 'link'], [/^מחק לקוח$/, 'trash', 1], [/^ערוך מערכות$/, 'edit', 1], [/^הוסף תמונות/, 'camera'], [/^(הכתב|עצור)$/, 'mic'], [/^הורד/, 'download'], [/^שתף/, 'upload'], [/^צלם עכשיו$/, 'camera'], [/^מהגלריה$/, 'folder'], [/^מלא לפי ההכתבה/, 'list'], [/^רשום תשלום$/, 'coin'], [/^מהקטלוג/, 'box'], [/^הפק ב/, 'doc'], [/^אפס סימונים/, 'refresh'], [/^כרטיס לקוח/, 'user'], [/^פרטים$/, 'eye'], [/הנהלת חשבונות$/, 'doc'], [/^לשונית הצעות ותשלומים/, 'coin'], [/^הנהלת חשבונות$/, 'doc'], [/^אושרה$/, 'check', 1], [/^נדחתה$/, 'x', 1], [/^הפק$/, 'doc'], [/^הופק \d+$/, 'check'],
     [/^(מחק|הסר)$/, 'trash', 1], [/^מחק/, 'trash'], [/^מצב (כהה|רגיל)/, 'moon'], [/טביעת אצבע/, 'finger'], [/^(צור כניסה|כניסה וסיסמה|חסום מערכת|שחרר חסימה)/, 'lock'], [/^הצעה חדשה/, 'plus'], [/^מלא את ההצעה/, 'spark'], [/^עצור/, 'x'], [/^העלה/, 'upload'], [/^רענן/, 'refresh'], [/^פתח תיקייה/, 'folder'], [/^שכפל/, 'copy'], [/^לפרויקט/, 'folder'], [/^רשום תשלום|^עדכן סכום/, 'coin'], [/^(בעוד |היום ב|מחר ב|בלי מועד|להיום בלבד)/, 'clock'], [/^(פתח)$/, 'open', 2], [/^הפקה$/, 'pdf'], [/^PDF$/, 'pdfb', 2], [/ייצוא PDF|הורד PDF|קובץ PDF/, 'pdf'], [/וואטסאפ|ווצאפ|WhatsApp/, 'wab', 2],
     [/טיוטה בג/, 'gmd', 2], [/^מייל/, 'gm', 2], [/^דרייב$/, 'drv', 2], [/שמור בדרייב/, 'cloud'], [/שחזר מדרייב|^שחזור/, 'restore'],
     [/^ערוך|^עריכה/, 'edit'], [/^חזרה/, 'back'], [/^חיפוש$/, 'search'], [/שמור כלקוח/, 'userplus'], [/^(לקוח חדש)/, 'userplus'], [/משימה חדשה|^הוסף|^\+|^＋|מוצר חדש|חוב חדש/, 'plus'],
@@ -10146,4 +10152,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261226-2149";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261226-2216";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
