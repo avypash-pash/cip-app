@@ -1,0 +1,104 @@
+package com.cip.connect.pilot;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Local HTML UI. The bridge is never exposed to network pages. */
+public final class MainActivity extends Activity {
+    private PilotStore store;
+    private WebView web;
+    @Override public void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+        store=PilotStore.get(this);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            android.graphics.Insets x=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            v.setPadding(x.left,x.top,x.right,x.bottom);return insets;
+        });
+        web=new WebView(this);
+        web.getSettings().setJavaScriptEnabled(true);
+        web.getSettings().setBlockNetworkLoads(true);
+        web.getSettings().setAllowFileAccess(false);
+        web.getSettings().setAllowContentAccess(false);
+        web.getSettings().setDomStorageEnabled(false);
+        web.getSettings().setAllowFileAccessFromFileURLs(false);
+        web.getSettings().setAllowUniversalAccessFromFileURLs(false);
+        web.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest req){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView v,String url){return true;}
+        });
+        web.addJavascriptInterface(new LocalBridge(),"CIPNative");
+        root.addView(web,new LinearLayout.LayoutParams(-1,-1));setContentView(root);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+    private boolean access(){
+        NotificationManager nm=getSystemService(NotificationManager.class);
+        return nm!=null&&nm.isNotificationListenerAccessGranted(new ComponentName(this,WhatsAppListener.class));
+    }
+    private final class LocalBridge {
+        @JavascriptInterface public String snapshot(){
+            try {
+                JSONObject result=new JSONObject();
+                result.put("mode","native");result.put("access",access());result.put("enabled",store.enabled());
+                JSONArray rows=new JSONArray();
+                for(PilotStore.Row row:store.rows()){
+                    if(rows.length()>=100)break;
+                    JSONObject data=new JSONObject();
+                    data.put("name",row.name);data.put("body",row.body);data.put("time",row.time);
+                    data.put("outgoing",row.outgoing);data.put("active",row.active);
+                    data.put("category",PilotLogic.category(row.body));rows.put(data);
+                }
+                result.put("rows",rows);JSONObject stats=new JSONObject();
+                stats.put("incoming",store.events(false));stats.put("outgoing",store.events(true));
+                for(String k:new String[]{"groups","uncertain","allowed","errors"})stats.put(k,store.countOf(k));
+                result.put("stats",stats);return result.toString();
+            } catch(Exception e){return "{\"mode\":\"native\",\"access\":false,\"enabled\":false,\"rows\":[],\"stats\":{}}";}
+        }
+        @JavascriptInterface public void command(String action){
+            if(action==null)return;
+            runOnUiThread(()->{
+                if(isFinishing()||isDestroyed())return;
+                switch(action){
+                    case "permission":
+                        new AlertDialog.Builder(MainActivity.this).setTitle("גישה להתראות")
+                        .setMessage("אנדרואיד מעניק גישה כללית להתראות. C.I.P Connect מסנן לפי מקור לפני קריאת תוכן, אינו שולח נתונים לרשת ואינו שולח הודעות. לאחר מתן ההרשאה חזור לכאן והפעל את הניסיון.")
+                        .setNegativeButton("ביטול",null).setPositiveButton("להגדרות",(d,w)->{
+                            try{startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));}
+                            catch(RuntimeException e){new AlertDialog.Builder(MainActivity.this).setMessage("הגדרות גישה להתראות אינן זמינות במכשיר.").setPositiveButton("סגור",null).show();}
+                        }).show();break;
+                    case "enable":
+                        if(!access()||store.enabled())return;
+                        new AlertDialog.Builder(MainActivity.this).setTitle("הפעלת מעקב מקומי")
+                        .setMessage("יישמרו במכשיר שם, קטעי הודעות וזמן של התראות המזוהות כפרטיות. הנתונים אינם מועברים לענן. אפשר להשהות או למחוק בכל עת. להתחיל?")
+                        .setNegativeButton("ביטול",null).setPositiveButton("הפעל",(d,w)->{if(access())store.enable();}).show();break;
+                    case "pause":
+                        store.pause();break;
+                    case "clear":
+                        new AlertDialog.Builder(MainActivity.this).setTitle("מחיקת נתוני ניסיון")
+                        .setMessage("המידע שנקלט באפליקציית הניסיון יימחק והמעקב יושהה. לא יימחק דבר מוואטסאפ.")
+                        .setNegativeButton("ביטול",null).setPositiveButton("מחק",(d,w)->store.clearAll()).show();break;
+                    default: break;
+                }
+            });
+        }
+    }
+    @Override protected void onDestroy(){
+        if(web!=null){web.removeJavascriptInterface("CIPNative");web.stopLoading();web.destroy();web=null;}
+        super.onDestroy();
+    }
+}

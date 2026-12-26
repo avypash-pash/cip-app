@@ -1,0 +1,59 @@
+name: C.I.P Connect pilot APK
+on:
+  push:
+    branches: ['cip-connect-pilot']
+    paths:
+      - 'cip-connect-pilot/**'
+      - '.github/workflows/cip-connect-pilot.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cip-connect-pilot
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cip-connect-pilot
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Verify Android SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Unit tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/cip-connect-tests"
+          javac -d "$RUNNER_TEMP/cip-connect-tests" app/src/main/java/com/cip/connect/pilot/PilotLogic.java tests/PilotLogicTest.java
+          java -cp "$RUNNER_TEMP/cip-connect-tests" com.cip.connect.pilot.PilotLogicTest
+      - name: Test standalone HTML and mobile layout
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.51.1
+          export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium || true)"
+          if [ -z "$CHROMIUM_PATH" ]; then npx playwright install --with-deps chromium; fi
+          node tests/dashboard.test.cjs
+      - name: Build and verify APK
+        run: |
+          gradle --no-daemon :app:assembleDebug :app:lintDebug
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-pilot-0.2.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-pilot-0.2.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-pilot-0.2.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-pilot-0.2.0.apk
+          sha256sum dist/CIP-Connect-pilot-0.2.0.apk > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CIP-Connect-pilot-0.2.0
+          path: cip-connect-pilot/dist/
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#f3f6f7">
+<title>C.I.P Connect — מעקב פניות</title>
+<style>
+:root{color-scheme:light;--navy:#10384d;--muted:#62737a;--line:#dce5e8;--bg:#f3f6f7;--white:#fff;--green:#107867;--greenbg:#e5f4ee;--rust:#a34733;--rustbg:#fbede7;--shadow:0 4px 20px #153e4b09;font-family:Arial,"Noto Sans Hebrew",sans-serif;color:var(--navy)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);min-height:100dvh}button,select,input{font:inherit}button{cursor:pointer}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #38a69d;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}
+.shell{max-width:1100px;margin:auto;padding:22px 22px 40px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;background:white;border:1px solid var(--line);border-radius:17px;padding:15px 17px;box-shadow:var(--shadow)}.brand{display:flex;align-items:center;gap:12px}.mark{width:46px;height:46px;display:grid;place-items:center;border-radius:12px;color:#fff;background:var(--navy);font-size:18px;font-weight:800;letter-spacing:1px;direction:ltr}.brand-title{font-size:20px;direction:ltr;text-align:right;font-weight:800}.sub{color:var(--muted);font-size:13px;margin-top:4px}.mode{font-size:12px;border:1px solid #d5e5e4;color:var(--green);background:#eff7f4;border-radius:30px;padding:8px 11px;font-weight:700;white-space:nowrap}
+h1{font-size:30px;margin:25px 0 5px;letter-spacing:-.5px}h2{font-size:20px;margin:0}.lead{margin:0 0 18px;color:var(--muted);font-size:14px;line-height:1.55}.notice{display:flex;align-items:flex-start;gap:12px;padding:16px;border-radius:14px;background:white;border:1px solid var(--line);margin-bottom:16px}.notice-mark{display:grid;place-items:center;min-width:35px;height:35px;border-radius:10px;background:var(--greenbg);color:var(--green);font-size:20px}.notice strong{font-size:15px}.notice p{font-size:13px;line-height:1.6;margin:5px 0 0;color:var(--muted)}.notice-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.btn{border:1px solid var(--line);background:white;color:var(--navy);padding:10px 14px;border-radius:9px;font-size:13px;font-weight:700;min-height:40px}.primary{color:white;background:var(--green);border-color:var(--green)}.danger{color:var(--rust)}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 25px}.metric{background:var(--white);border:1px solid var(--line);border-radius:15px;min-width:0;padding:16px;box-shadow:var(--shadow)}.metric[data-kind=unknown]{border-top:3px solid var(--rust)}.metric[data-kind=outgoing]{border-top:3px solid var(--green)}.metric[data-kind=all]{border-top:3px solid var(--navy)}.metric span{display:block;font-size:13px;color:var(--muted);font-weight:600}.metric b{display:block;margin:8px 0 3px;font-size:32px;line-height:1;letter-spacing:-1px;font-variant-numeric:tabular-nums}.metric[data-kind=unknown] b{color:var(--rust)}.metric[data-kind=outgoing] b{color:var(--green)}.metric small{font-size:11px;color:var(--muted);line-height:1.4;display:block}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:18px;align-items:start}.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);min-width:0}.main-head{padding:18px 18px 13px}.heading-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.count{font-size:12px;color:var(--muted)}.filters{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.tab{border:1px solid var(--line);padding:8px 12px;border-radius:9px;background:white;color:var(--muted);font-size:13px;font-weight:700;min-height:37px}.tab[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:white}.search-row{display:flex;gap:8px}.search{flex:1;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px 12px;font-size:14px;background:#f8fafb;color:var(--navy)}.category{border:1px solid var(--line);border-radius:9px;padding:9px;background:white;color:var(--navy);max-width:45%;font-size:13px}.sort-row{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted);padding-top:12px}.sort{border:0;background:white;color:var(--navy);font-size:12px;font-weight:700}
+.list{padding:0 18px 18px;display:grid;gap:9px}.item{padding:13px;border:1px solid var(--line);border-radius:12px;display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px;min-width:0}.avatar{height:42px;width:42px;border-radius:12px;display:grid;place-items:center;background:#eaf1f4;color:#335c6f;font-size:15px;font-weight:800}.item-title{display:flex;align-items:center;justify-content:space-between;gap:6px}.item-title b{font-size:15px;overflow-wrap:anywhere}.time{font-size:11px;color:var(--muted);white-space:nowrap;direction:ltr}.badges{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}.chip{display:inline-block;padding:4px 7px;border-radius:5px;background:#f0f4f5;color:#51646e;font-size:11px;font-weight:700}.chip.unknown{background:var(--rustbg);color:var(--rust)}.chip.outgoing{background:var(--greenbg);color:var(--green)}.message{font-size:14px;line-height:1.5;margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#263f4b}.evidence-note{font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px}.sidebar{display:grid;gap:14px}.side{padding:17px}.side h2{font-size:17px;margin-bottom:10px}.side .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #eef2f3;font-size:13px;color:var(--muted)}.side .row:last-of-type{border-bottom:0}.side .row b{color:var(--navy);font-size:17px;font-variant-numeric:tabular-nums}.side p{font-size:13px;line-height:1.6;color:var(--muted);margin:7px 0}.side .btn{width:100%;margin-top:8px}.foot{font-size:12px;color:var(--muted);line-height:1.6;margin-top:19px}.empty{text-align:center;padding:32px 10px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:14px;line-height:1.7}.empty b{color:var(--navy);display:block;font-size:16px;margin-bottom:5px}.hidden{display:none!important}
+@media(max-width:750px){.layout{grid-template-columns:minmax(0,1fr)}.sidebar{grid-template-columns:1fr 1fr}.shell{padding:13px 13px 30px}.top{padding:12px}.metrics{gap:8px}.metric{padding:12px 10px}.metric b{font-size:28px}.brand-title{font-size:18px}h1{font-size:27px}}@media(max-width:450px){.sidebar{grid-template-columns:1fr}.sub{font-size:11px}.mode{font-size:10px;padding:6px 9px}.mark{width:39px;height:39px}.brand{gap:8px}.metrics .metric span{font-size:11px}.metric small{font-size:10px}.main-head{padding:14px 12px 11px}.list{padding:0 12px 12px}.tab{padding:8px 9px;font-size:12px}.item{grid-template-columns:34px minmax(0,1fr);padding:10px;gap:8px}.avatar{width:34px;height:34px;border-radius:9px}.time{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="top"><div class="brand"><div class="mark" aria-hidden="true">CIP</div><div><div class="brand-title">C.I.P Connect</div><div class="sub">וואטסאפ · מעקב פניות</div></div></div><div class="mode" id="mode">הדגמה</div></header>
+<h1>תמונת מצב שיחות</h1><p class="lead" id="lead">הודעות הדורשות בדיקה, לפי הראיות שנקלטו בהתראות.</p>
+<section class="notice" aria-label="מצב החיבור"><div class="notice-mark" aria-hidden="true">↳</div><div><strong id="connection-title">נתוני דוגמה בלבד</strong><p id="connection-text">ממשק HTML מקומי. נתוני לקוחות אמיתיים אינם מחוברים.</p><div class="notice-controls" id="controls"></div></div></section>
+<section class="metrics" aria-label="סיכום שיחות">
+<div class="metric" data-kind="unknown"><span>מענה לא ידוע</span><b id="m-unknown">0</b><small>לבדיקה, לא בהכרח פתוח</small></div>
+<div class="metric" data-kind="outgoing"><span>מענה יוצא נצפה</span><b id="m-outgoing">0</b><small>ללא אישור מסירה</small></div>
+<div class="metric" data-kind="all"><span>שיחות שנקלטו</span><b id="m-all">0</b><small>לפי ההתראה האחרונה</small></div>
+</section>
+<main class="layout">
+<section class="panel"><div class="main-head"><div class="heading-row"><h2>שיחות למעקב</h2><span class="count" id="count" aria-live="polite"></span></div>
+<div class="filters" role="group" aria-label="סינון מצב"><button class="tab" data-filter="all" aria-pressed="true">הכול</button><button class="tab" data-filter="unknown" aria-pressed="false">מענה לא ידוע</button><button class="tab" data-filter="outgoing" aria-pressed="false">יוצא נצפה</button></div>
+<div class="search-row"><input class="search" id="search" placeholder="חיפוש שם או הודעה" aria-label="חיפוש שם או הודעה" autocomplete="off"><select id="category" class="category" aria-label="סינון נושא"><option value="">כל הנושאים</option><option>הצעת מחיר אפשרית</option><option>שירות / תקלה אפשרית</option><option>תשלום / מסמכים</option><option>הודעה</option></select></div>
+<div class="sort-row"><span>נושא משוער לפי תוכן ההודעה</span><select id="sort" class="sort" aria-label="סדר שיחות"><option value="new">חדשות תחילה</option><option value="old">ישנות תחילה</option></select></div></div>
+<div class="list" id="list"></div></section>
+<aside class="sidebar"><section class="panel side"><h2>תוצאות הבדיקה</h2><div id="diagnostics"></div><p>הספירה מבוססת על התראות בלבד; היא אינה רשימת השיחות המלאה.</p><button class="btn" id="refresh">רענון</button></section>
+<section class="panel side"><h2>פרטיות ובקרה</h2><p id="privacy">בדפדפן מוצגים נתוני הדגמה בלבד. הגישה להתראות תתאפשר באמצעות רכיב Android מקומי.</p><p>אין שליחת הודעות אוטומטית. הסרת התראה אינה הוכחה שנשלח מענה.</p><button class="btn danger hidden" id="clear">ניקוי נתוני הניסיון</button></section></aside>
+</main>
+<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.2.0 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
+</div>
+<script>
+(function(){
+'use strict';
+const el=id=>document.getElementById(id);
+const now=Date.now();
+const example=[
+ {name:'לקוח לדוגמה א׳',body:'שלום, אפשר לקבל הצעת מחיר ל-4 מצלמות?',time:now-42*60000,outgoing:false,active:true,category:'הצעת מחיר אפשרית'},
+ {name:'לקוח לדוגמה ב׳',body:'המצלמה בכניסה לא עובדת. מתי אפשר להגיע?',time:now-78*60000,outgoing:false,active:true,category:'שירות / תקלה אפשרית'},
+ {name:'לקוח לדוגמה ג׳',body:'שלחתי לך את הפרטים, תודה!',time:now-125*60000,outgoing:true,active:false,category:'הודעה'},
+ {name:'לקוח לדוגמה ד׳',body:'תוכל לשלוח את החשבונית?',time:now-220*60000,outgoing:false,active:false,category:'תשלום / מסמכים'},
+ {name:'לקוח לדוגמה ה׳',body:'אעדכן אותך לגבי ההתקנה ביום ראשון.',time:now-24*3600000,outgoing:true,active:false,category:'הודעה'}
+];
+let snapshot={mode:'demo',rows:example,stats:{incoming:3,outgoing:2,groups:4,uncertain:2,allowed:5,errors:0}};
+let filter='all',signature='',native=!!(window.CIPNative&&typeof window.CIPNative.snapshot==='function');
+function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
+function number(v){return Number.isFinite(v)&&v>=0?Math.floor(v):0;}
+function button(label,cls,action){const b=node('button',label,'btn'+(cls?' '+cls:''));b.type='button';b.addEventListener('click',action);return b;}
+function invoke(action){if(native){try{window.CIPNative.command(action);}catch(e){}}}
+function date(v){if(!Number.isFinite(v))return '—';return new Intl.DateTimeFormat('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(v));}
+function setSnapshot(input){
+ if(!input||!Array.isArray(input.rows))return false;
+ const clean={mode:input.mode==='native'?'native':input.mode==='host'?'host':'demo',access:!!input.access,enabled:!!input.enabled,stats:input.stats||{},rows:[]};
+ clean.rows=input.rows.slice(0,100).filter(r=>r&&typeof r.name==='string'&&typeof r.body==='string'&&Number.isFinite(r.time))
+ .map(r=>({name:r.name.slice(0,80),body:r.body.slice(0,320),time:r.time,outgoing:r.outgoing===true,active:r.active===true,category:typeof r.category==='string'?r.category.slice(0,60):'הודעה'}));
+ const next=JSON.stringify(clean);if(next===signature)return true;signature=next;snapshot=clean;render();return true;
+}
+function pull(){
+ if(native){try{const s=JSON.parse(window.CIPNative.snapshot());if(!setSnapshot(s))throw new Error('invalid');}
+ catch(e){signature='';setSnapshot({mode:'native',access:false,enabled:false,rows:[],stats:{}});el('connection-title').textContent='הנתונים המקומיים לא זמינים';el('connection-text').textContent='נסה לרענן או לפתוח את האפליקציה מחדש.';}}
+ else render();
+}
+function renderConnection(){
+ const mode=snapshot.mode;el('mode').textContent=mode==='native'?'מקומי בטלפון':mode==='host'?'מערכת מחוברת':'הדגמה';
+ const controls=el('controls');controls.replaceChildren();
+ el('clear').classList.toggle('hidden',mode!=='native');
+ if(mode==='native'){
+   const state=snapshot.access&&snapshot.enabled;
+   el('connection-title').textContent=state?'מעקב מקומי מופעל':snapshot.access?'המעקב בהשהיה':'טרם ניתנה הרשאה';
+   el('connection-text').textContent=state?'האפליקציה ממתינה להתראות חדשות. אין סנכרון לענן.':'יש לתת הרשאת גישה להתראות ולהפעיל את הניסיון. רק התראות מזוהות של WhatsApp Business יישמרו במכשיר.';
+   controls.append(button(!snapshot.access?'פתיחת הגדרות הרשאה':snapshot.enabled?'השהיית המעקב':'הפעלת ניסיון',snapshot.enabled?'':'primary',()=>invoke(!snapshot.access?'permission':snapshot.enabled?'pause':'enable')));
+   el('privacy').textContent='ללא אינטרנט, נגישות או גישה לאנשי קשר. קטעי הודעות נשמרים במכשיר בלבד, עד 500 ראיות; ישנות מ-7 ימים נמחקות בשימוש הבא.';
+ }else if(mode==='host'){
+   el('connection-title').textContent='נתונים שהתקבלו מהמארח';
+   el('connection-text').textContent='המידע אינו רשימת הצ׳אטים המלאה. חיבור ענן דורש שרת מאומת והרשאה נפרדת.';
+   el('privacy').textContent='המארח אחראי להגבלת גישה והסכמה. עמוד זה לא שולח מידע לרשת.';
+ }else{
+   el('connection-title').textContent='נתוני דוגמה בלבד';
+   el('connection-text').textContent='אפשר לסנן ולחפש בממשק. כדי לזהות הודעות אמיתיות צריך להתקין את רכיב Android ולאשר גישה להתראות.';
+   el('privacy').textContent='לא מחובר לוואטסאפ או לענן. כל הפריטים בעמוד הזה מומצאים לצורך ההדגמה.';
+ }
+}
+function renderMetrics(){
+ const outgoing=snapshot.rows.filter(r=>r.outgoing).length;
+ el('m-unknown').textContent=snapshot.rows.length-outgoing;el('m-outgoing').textContent=outgoing;el('m-all').textContent=snapshot.rows.length;
+ const d=el('diagnostics');d.replaceChildren();
+ [['הודעות נכנסות ייחודיות','incoming'],['הודעות יוצאות שנצפו','outgoing'],['התראות קבוצה שנדחו','groups'],['התראות לא חד-משמעיות','uncertain'],['אירועי קליטה תקינים','allowed'],['שגיאות פענוח','errors']].forEach(([name,key])=>{
+    const row=node('div',undefined,'row');row.append(node('span',name),node('b',String(number(snapshot.stats[key]))));d.append(row);
+ });
+}
+function renderList(){
+ const term=el('search').value.trim().toLocaleLowerCase('he');const category=el('category').value;const sort=el('sort').value;
+ const rows=snapshot.rows.filter(r=>(filter==='all'||(filter==='outgoing')===r.outgoing)&&(!category||r.category===category)&&(!term||(r.name+' '+r.body).toLocaleLowerCase('he').includes(term))).sort((a,b)=>sort==='new'?b.time-a.time:a.time-b.time);
+ el('count').textContent=rows.length+' מתוך '+snapshot.rows.length;
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+ const list=el('list');list.replaceChildren();
+ if(!rows.length){const empty=node('div',undefined,'empty');empty.append(node('b','אין שיחות להצגה'),node('span',snapshot.rows.length?'נסה לשנות את הסינון.':'התראות חדשות שיזוהו כשיחה פרטית יופיעו כאן.'));list.append(empty);return;}
+ rows.forEach(r=>{
+   const wrap=node('article',undefined,'item'),avatar=node('div',r.name.trim().slice(0,1)||'?', 'avatar');avatar.setAttribute('aria-hidden','true');
+   const body=node('div'),title=node('div',undefined,'item-title');title.append(node('b',r.name),node('time',date(r.time),'time'));
+   const badges=node('div',undefined,'badges');badges.append(node('span',r.outgoing?'מענה יוצא נצפה':'מענה לא ידוע','chip '+(r.outgoing?'outgoing':'unknown')),node('span',r.category,'chip'));
+   const text=node('p',r.body,'message');text.dir='auto';
+   const evidence=node('div',r.outgoing?'ראיה מתוך ההתראה בלבד; לא אישור מסירה.':r.active?'נראתה התראה נכנסת; לא ניתן לקבוע אם ענית.':'ההתראה הוסרה; לא ניתן לקבוע אם ענית.','evidence-note');
+   body.append(title,badges,text,evidence);wrap.append(avatar,body);list.append(wrap);
+ });
+}
+function render(){renderConnection();renderMetrics();renderList();}
+document.querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;renderList();}));
+el('search').addEventListener('input',renderList);el('sort').addEventListener('change',renderList);el('category').addEventListener('change',renderList);
+el('refresh').addEventListener('click',pull);el('clear').addEventListener('click',()=>invoke('clear'));
+// Local host integration contract: the future authenticated C.I.P host may render
+// a validated snapshot, but this page never reads credentials or calls Firebase itself.
+window.CIPConnectDashboard=Object.freeze({renderSnapshot:function(data){if(native)return false;return setSnapshot(Object.assign({},data,{mode:'host'}));}});
+if(native){pull();setInterval(pull,3500);}else{render();}
+})();
+</script>
+</body></html>
