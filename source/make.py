@@ -205,7 +205,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"

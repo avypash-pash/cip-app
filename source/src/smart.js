@@ -105,6 +105,7 @@
     }
     root.append(h('div',{class:'smart-cards'},list.slice(0,SMART.limit).map(card)));
     if(list.length>SMART.limit)root.append(h('button',{class:'btn',type:'button',text:'הצג המלצות נוספות ('+(list.length-SMART.limit)+')',on:{click:function(){SMART.limit+=30;smartRender();}}}));
+    try{smartIdeas(root);}catch(e){}
     root.append(h('div',{class:'smart-disclaimer',text:'היועץ מבוסס כללים ומציג מידע מהחשבון בלבד; אינו מבצע גבייה, שליחה או עדכונים. ייתכנו רשומות קשורות בין יתרות, חשבוניות וחובות — אין לסכום אותן יחד. מעקב הצעות אחרי 3 ימים וסף רווח גולמי 15%. וואטסאפ והתראות ברקע עדיין לא מחוברים.'}));
   }
   function smartSafeRender(){try{smartRender();}catch(e){var root=$('#v-smart');if(root&&UI.view==='smart'){root.textContent='';root.append(h('div',{class:'panel',text:'לא ניתן לחשב המלצות כרגע. נסה לחזור למסך הראשי ולפתוח מחדש.'}));}}}

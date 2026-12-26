@@ -4536,6 +4536,7 @@ firebase/app/dist/esm/index.esm.js:
     }
     root.append(h('div',{class:'smart-cards'},list.slice(0,SMART.limit).map(card)));
     if(list.length>SMART.limit)root.append(h('button',{class:'btn',type:'button',text:'הצג המלצות נוספות ('+(list.length-SMART.limit)+')',on:{click:function(){SMART.limit+=30;smartRender();}}}));
+    try{smartIdeas(root);}catch(e){}
     root.append(h('div',{class:'smart-disclaimer',text:'היועץ מבוסס כללים ומציג מידע מהחשבון בלבד; אינו מבצע גבייה, שליחה או עדכונים. ייתכנו רשומות קשורות בין יתרות, חשבוניות וחובות — אין לסכום אותן יחד. מעקב הצעות אחרי 3 ימים וסף רווח גולמי 15%. וואטסאפ והתראות ברקע עדיין לא מחוברים.'}));
   }
   function smartSafeRender(){try{smartRender();}catch(e){var root=$('#v-smart');if(root&&UI.view==='smart'){root.textContent='';root.append(h('div',{class:'panel',text:'לא ניתן לחשב המלצות כרגע. נסה לחזור למסך הראשי ולפתוח מחדש.'}));}}}
@@ -7124,6 +7125,7 @@ firebase/app/dist/esm/index.esm.js:
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
+      if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bSmart', 'bAKey']],
         ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
@@ -7136,6 +7138,7 @@ firebase/app/dist/esm/index.esm.js:
       }
       function arrange(){
         Object.keys(SM).forEach(function(id){ var b = document.getElementById(id); if (b) item(b); });
+        var oa = document.getElementById('bAdvisor'); if (oa) oa.style.display = 'none';
         var want = [];
         G.forEach(function(g){ want.push('h:' + g[0]); g[1].forEach(function(id){ want.push(id); }); });
         var cur = [].map.call(ml.children, function(e){ return e.classList.contains('smh') ? 'h:' + e.textContent : e.id; }).filter(function(x){ return want.indexOf(x) >= 0; });
@@ -7286,6 +7289,20 @@ firebase/app/dist/esm/index.esm.js:
     box.append(h('h3', { text: 'לאן הגעת?' }), q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
+  }
+  /* ---------- רעיונות היועץ בתחתית מסך C.I.P Smart ---------- */
+  function smartIdeas(root){
+    var m = S.settings.get('main') || {}, last = m.advisorLast;
+    var box = h('div', { class: 'si-body' });
+    var btn = h('button', { class: 'btn', type: 'button', text: last ? 'נתח שוב' : 'נתח את המערכת עכשיו', on: { click: async function(){
+      btn.disabled = true; btn.textContent = 'לומד את הנתונים…';
+      try { var out = await advisorRun(); renderAdvice(box, out.r, out.at); }
+      catch (e) { toast('הבדיקה לא הצליחה, נסה שוב'); }
+      btn.disabled = false; btn.textContent = 'נתח שוב';
+    } } });
+    root.append(h('div', { class: 'panel si-panel' }, h('h3', { text: 'רעיונות מהיועץ' }),
+      h('p', { class: 'muted', text: 'נשלח סיכום מספרים בלבד, בלי שמות, טלפונים, כתובות או סיסמאות. כל בדיקה נשמרת ונשווית לקודמת.' }), btn, box));
+    renderAdvice(box, last ? last.result : null, last ? last.at : '');
   }
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
@@ -9885,4 +9902,4 @@ firebase/app/dist/esm/index.esm.js:
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261225-1304-smart";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261226-1658";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

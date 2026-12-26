@@ -17,6 +17,7 @@
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
+      if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bAKey']],
         ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
@@ -29,6 +30,7 @@
       }
       function arrange(){
         Object.keys(SM).forEach(function(id){ var b = document.getElementById(id); if (b) item(b); });
+        var oa = document.getElementById('bAdvisor'); if (oa) oa.style.display = 'none';
         var want = [];
         G.forEach(function(g){ want.push('h:' + g[0]); g[1].forEach(function(id){ want.push(id); }); });
         var cur = [].map.call(ml.children, function(e){ return e.classList.contains('smh') ? 'h:' + e.textContent : e.id; }).filter(function(x){ return want.indexOf(x) >= 0; });
