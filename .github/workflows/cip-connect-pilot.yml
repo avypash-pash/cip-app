@@ -50,14 +50,15 @@ jobs:
         run: |
           gradle --no-daemon :app:assembleDebug :app:lintDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-pilot-0.2.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-pilot-0.2.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-pilot-0.2.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-pilot-0.2.0.apk
-          sha256sum dist/CIP-Connect-pilot-0.2.0.apk > dist/SHA256SUMS.txt
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-pilot-0.3.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-pilot-0.3.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-pilot-0.3.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-pilot-0.3.0.apk
+          sha256sum dist/CIP-Connect-pilot-0.3.0.apk > dist/SHA256SUMS.txt
+          cp /tmp/cip-connect-desktop.png /tmp/cip-connect-mobile.png dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: CIP-Connect-pilot-0.2.0
+          name: CIP-Connect-pilot-0.3.0
           path: cip-connect-pilot/dist/
           if-no-files-found: error
           retention-days: 7
