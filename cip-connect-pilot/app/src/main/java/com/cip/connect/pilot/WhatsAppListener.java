@@ -65,7 +65,9 @@ public final class WhatsAppListener extends NotificationListenerService {
         }
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn){
-        if(sbn!=null&&PilotLogic.BUSINESS_PACKAGE.equals(sbn.getPackageName()))PilotStore.get(this).removed(sbn.getKey());
+        if(sbn==null||!PilotLogic.BUSINESS_PACKAGE.equals(sbn.getPackageName()))return;
+        PilotStore store=PilotStore.get(this);
+        try {store.removed(sbn.getKey());} catch(RuntimeException e){store.count("errors");}
     }
     private static String personId(Person p){
         if(p==null)return "";
