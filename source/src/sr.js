@@ -156,8 +156,7 @@
       { k: 'cfg', t: 'הגדרות', st: STATUSES[4], d: idx >= 4 },
       { k: 'fin', t: 'ההתקנה הסתיימה', st: STATUSES[5], d: idx >= 5 },
       { k: 'inv', t: 'חשבונית', d: docs.length > 0 },
-      { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 },
-      { k: 'hand', t: 'מסירת פרטים', d: !!c.cpToken }
+      { k: 'pay', t: 'תשלום', d: deal > 0 && paid >= deal - 0.5, p: paid > 0 }
     ];
   }
   var FLACT = { ok: ['לשונית הצעות ותשלומים', '.stab[data-sub="pay"]'], gear: ['פתח רשימת ציוד', '#dGear'], inv: ['הפק חשבונית', '#dInv'], pay: ['לשונית תשלומים', '.stab[data-sub="pay"]'], hand: ['צור קישור ללקוח', '#dPortal'] };
@@ -176,7 +175,7 @@
     st.forEach(function(s, i){
       var isNow = s.st && s.st === c.status;
       g.append(h('button', { type: 'button', role: 'listitem', class: 'fln' + (s.d ? ' dn' : i === cur ? ' cur' : '') + (isNow ? ' now' : ''), 'aria-pressed': s.st ? String(!!isNow) : null, disabled: s.k === 'meet', on: { click: function(){ flClick(c, s); } } },
-        h('span', { class: 'n', text: s.d ? '✓' : String(i + 1) }), h('b', { text: s.t }), h('small', { text: isNow ? 'הסטטוס הנוכחי' : s.d ? 'הושלם' : i === cur ? 'השלב הבא' : (s.p ? 'בתהליך' : 'ממתין') })));
+        h('span', { class: 'n', text: s.d ? '✓' : '' }), h('b', { text: s.t }), h('small', { text: isNow ? 'הסטטוס הנוכחי' : s.d ? 'הושלם' : i === cur ? 'השלב הבא' : (s.p ? 'בתהליך' : 'ממתין') })));
     });
     fe.append(h('label', { text: 'תרשים שלבי העבודה · לחיצה על שלב מעדכנת את סטטוס הלקוח' }), g);
     if (cur >= 0) {
