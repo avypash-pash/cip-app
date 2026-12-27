@@ -2,7 +2,7 @@ import { initializeApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence } from 'firebase/auth';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer, runTransaction } from 'firebase/firestore';
 
 var CFG = window.CIP_FIREBASE;
 var app = initializeApp(CFG);
@@ -43,7 +43,44 @@ var PUSH = {
 };
 function pubRef(t){ return doc(fs, 'publicQuotes/' + t); }
 function pubcRef(t){ return doc(fs, 'publicClients/' + t); }
+/* OneClick: all approved business updates commit together or none does.
+   The caller supplies a pure plan function; all document refs are scoped here. */
+function oneDocId(x){ return typeof x === 'string' && /^[A-Za-z0-9_-]{1,180}$/.test(x) && !['__proto__','constructor','prototype'].includes(x); }
+async function oneCommit(req, derive){
+  if(!cur||!req||typeof derive!=='function')throw new Error('אין חיבור לחשבון');
+  var uid=cur.uid;
+  if(!oneDocId(req.visitId)||!req.visitId.startsWith('cip-field-visit-')||!oneDocId(req.clientId))throw new Error('מזהי הביקור אינם תקינים');
+  var ids=req.taskIds||[];
+  if(!Array.isArray(ids)||ids.length>20||new Set(ids).size!==ids.length||ids.some(x=>!oneDocId(x)))throw new Error('רשימת משימות אינה תקינה');
+  if(req.projectId&&!oneDocId(req.projectId))throw new Error('מזהה הפרויקט אינו תקין');
+  var owner='owners/'+uid+'/', refs={visit:doc(fs,owner+'settings/'+req.visitId),client:doc(fs,owner+'clients/'+req.clientId),tasks:Object.create(null),services:Object.create(null),project:null,followup:null};
+  ids.forEach(function(id){ refs.tasks[id]=doc(fs,owner+'tasks/'+id);if(id.startsWith('sr-')){var sid=id.slice(3);if(!oneDocId(sid))throw new Error('מזהה קריאת שירות אינו תקין');refs.services[sid]=doc(fs,'clientReqs/'+sid);} });
+  if(req.projectId)refs.project=doc(fs,owner+'projects/'+req.projectId);
+  if(req.follow)refs.followup=doc(fs,owner+'tasks/one-follow-'+req.visitId);
+  return runTransaction(fs,async function(tx){
+    function read(ref){return tx.get(ref).then(function(s){return s.exists()?Object.assign({},s.data(),{id:s.id}):null;});}
+    var state={visit:null,client:null,tasks:Object.create(null),services:Object.create(null),project:null,followup:null};
+    var jobs=[read(refs.visit).then(v=>{state.visit=v;}),read(refs.client).then(v=>{state.client=v;})];
+    Object.keys(refs.tasks).forEach(id=>jobs.push(read(refs.tasks[id]).then(v=>{state.tasks[id]=v;})));
+    Object.keys(refs.services).forEach(id=>jobs.push(read(refs.services[id]).then(v=>{state.services[id]=v;})));
+    if(refs.project)jobs.push(read(refs.project).then(v=>{state.project=v;}));
+    if(refs.followup)jobs.push(read(refs.followup).then(v=>{state.followup=v;}));
+    await Promise.all(jobs);
+    if(!cur||cur.uid!==uid)throw new Error('החשבון השתנה');
+    var plan=derive(state);
+    if(plan.already)return {already:true,result:plan.result};
+    if(!plan.visit||!plan.result)throw new Error('תוכנית העדכון אינה תקינה');
+    tx.update(refs.visit,plan.visit);
+    if(plan.client&&Object.keys(plan.client).length)tx.update(refs.client,plan.client);
+    Object.keys(plan.tasks||{}).forEach(function(id){if(!refs.tasks[id])throw new Error('משימה אינה מאושרת');tx.update(refs.tasks[id],plan.tasks[id]);});
+    Object.keys(plan.services||{}).forEach(function(id){if(!refs.services[id])throw new Error('קריאה אינה מאושרת');tx.update(refs.services[id],plan.services[id]);});
+    if(plan.project){if(!refs.project)throw new Error('פרויקט אינו מאושר');tx.update(refs.project,plan.project);}
+    if(plan.followup){if(!refs.followup||state.followup)throw new Error('משימת ההמשך כבר קיימת');tx.set(refs.followup,plan.followup);}
+    return {already:false,result:plan.result};
+  });
+}
 window.FBX = {
+  oneCommit: oneCommit,
   fn: function(name, data){ return httpsCallable(fns, name, { timeout: 120000 })(data || {}).then(function(r){ return r.data; }); },
   push: PUSH,
   pub: {
