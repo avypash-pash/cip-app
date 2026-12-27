@@ -343,7 +343,8 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
         var cm = !r.s && !r.e && /(^|· )(IP |משתמש |מס׳ סידורי )/.test(r.v || '');
         if (cm) {
           var gt = function(re){ var m = String(r.v).match(re); return m ? m[1] : ''; };
-          var cam = el('div', { class: 'cam' }, el('div', { class: 'ch', text: r.k }));
+          c.__n = (c.__n || 0) + 1; var cam = el('div', { class: 'cam' }, el('div', { class: 'ch', text: 'מצלמה ' + c.__n }));
+          if (r.k && !/^מצלמה \d+$/.test(r.k)) cam.append(el('div', { class: 'row' }, el('div', { class: 'k', text: 'שם מצלמה' }), el('div', { class: 'v' }, el('span', { class: 'ltr', style: 'direction:rtl', text: r.k }))));
           [['כתובת IP', gt(/IP (\S+)/)], ['שם משתמש', gt(/משתמש (\S+)/)], ['מס׳ סידורי', gt(/מס׳ סידורי (\S+)/)]].forEach(function(x){ if (x[1]) cam.append(el('div', { class: 'row' }, el('div', { class: 'k', text: x[0] }), el('div', { class: 'v' }, el('span', { class: 'ltr', text: x[1] })))); });
           if (r.p) { var pv = el('div', { class: 'v' }); if (r.pe) pv.append(el('span', { text: '🔒 סיסמה מוגנת בקוד' })); else secret(r.p).forEach(function(x){ pv.append(x); }); cam.append(el('div', { class: 'row' }, el('div', { class: 'k', text: 'סיסמה' }), pv)); }
           c.append(cam); return;

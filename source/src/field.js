@@ -50,6 +50,7 @@
     if(['paid','unpaid','inv'].indexOf(st)<0)amt=null;
     if(amt!==null && (!Number.isFinite(amt) || amt<=0 || amt>100000000))throw new Error('סכום לא תקין');
     if(st==='paid' && amt===null)throw new Error('יש להזין את הסכום ששולם');
+    if(v.pay && (st!==v.st || amt!==v.amt))throw new Error('תשלום שכבר נרשם ניתן לתקן רק בכרטיס הלקוח.');
     return Object.assign({},v,{startAt:start,endAt:end,note:note,st:st,amt:amt,updatedAt:Math.max(now,Number(v.updatedAt||0)+1)});
   }
   /* Separate settings documents per visit/site: no full client document replacement.
@@ -144,6 +145,7 @@
     var link=fieldButton(name,function(){if(S.clients.has(v.clientId))openClient(v.clientId);else toast('כרטיס הלקוח אינו זמין');},'ghost');
     row.append(h('div',{class:'fd-row'},link,h('span',{class:'fd-sub',text:active?'ביקור פתוח':fieldStatus(v.st)||'ללא מצב'})));
     row.append(h('div',{class:'fd-sub',text:'כניסה: '+fieldTime(v.startAt)+(active?'':' · יציאה: '+fieldTime(v.endAt))}));
+    if(active&&typeof oneLocalDraft==='function'&&oneLocalDraft(v))row.append(h('div',{class:'fd-sub',text:'טיוטת יציאה שמורה; הביקור ממתין לסיום בחיבור לשרת.'}));
     if(active)row.append(h('div',{class:'fd-clock','data-fd-start':String(v.startAt),text:fieldClock(Date.now()-v.startAt)}));
     else{
       row.append(h('div',{class:'fd-row'}, h('b',{text:'משך: '+fieldClock(fieldElapsed(v,Date.now()))}),h('span',{class:'fd-sub',text:v.amt!=null?money(v.amt):''})));
@@ -151,7 +153,11 @@
     }
     if(pending)row.append(h('div',{class:'fd-sub',text:'ממתין לסנכרון'}));
     var btn=fieldButton(active?'יציאה מלקוח':'ערוך דיווח',function(){fieldCheckout(v.id);},active?'fd-exit':'ghost');
-    row.append(btn);return row;
+    row.append(btn);
+    if(!active&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){oneContinue(v.id);},'fd-primary'));
+    if(!active&&v.oneApplied){row.append(h('div',{class:'fd-sub',text:'עדכון OneClick נשמר · '+(Array.isArray(v.oneApplied.actions)?v.oneApplied.actions.length:0)+' פעולות'}));
+      if(v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));}
+    return row;
   }
   function fieldRender(container){
     fieldCss();
@@ -216,53 +222,39 @@
   function fieldCheckout(id){
     var v=S.settings.get(id);if(!v||v.kind!==FVIS.kind)return;
     var dlg=fieldDialog(v.endAt==null?'יציאה מלקוח':'עריכת דיווח ביקור');if(!dlg)return;
-    var box=dlg.box, initialEnd=v.endAt==null?Date.now():v.endAt, start=h('input',{type:'datetime-local','aria-label':'שעת כניסה',value:toInput(new Date(v.startAt))}), end=h('input',{type:'datetime-local','aria-label':'שעת יציאה',value:toInput(new Date(initialEnd))}),
+    var localReport=v.endAt==null&&typeof oneLocalDraft==='function'?oneLocalDraft(v):null, box=dlg.box, initialEnd=localReport?localReport.endAt:v.endAt==null?Date.now():v.endAt, initialStart=localReport?localReport.startAt:v.startAt, start=h('input',{type:'datetime-local','aria-label':'שעת כניסה',value:toInput(new Date(initialStart))}), end=h('input',{type:'datetime-local','aria-label':'שעת יציאה',value:toInput(new Date(initialEnd))}),
       note=h('textarea',{rows:4,placeholder:'מה בוצע אצל הלקוח?',maxlength:2000,'aria-label':'מה בוצע אצל הלקוח'}), st=h('select',{'aria-label':'מצב תשלום'}),
       amount=h('input',{type:'number',min:'0.01',max:'100000000',step:'any',inputmode:'decimal','aria-label':'סכום בשקלים',placeholder:'סכום בש״ח'}), amountWrap=h('div',{}), msg=h('div',{class:'fd-sub',role:'status',text:'הכתב בעברית או הקלד. נדרש תיאור העבודה כדי לסגור ביקור.'}), err=h('div',{class:'fd-error',role:'alert'}),
-      clock=h('b',{text:fieldClock(initialEnd-v.startAt)}), mic=fieldButton('הכתב',function(){},'ghost'), submit=fieldButton('שמור וסגור ביקור',commit,'fd-primary');
-    note.value=v.note||'';amount.value=v.amt!=null?String(v.amt):'';
-    st.append(h('option',{value:'',text:'בחר מצב תשלום'}));FST.forEach(function(s){st.append(h('option',{value:s[0],text:s[1]}));});st.value=v.st||'';
+      clock=h('b',{text:fieldClock(initialEnd-initialStart)}), mic=fieldButton('הכתב',function(){},'ghost'), submit=fieldButton('שמור וסגור ביקור',commit,'fd-primary');
+    var pre=localReport||v;note.value=pre.note||'';amount.value=pre.amt!=null?String(pre.amt):'';
+    st.append(h('option',{value:'',text:'בחר מצב תשלום'}));FST.forEach(function(s){st.append(h('option',{value:s[0],text:s[1]}));});st.value=pre.st||'';
     if(v.endAt!=null)submit.textContent='שמור תיקון';
+    if(v.pay){st.disabled=true;amount.disabled=true;}
+    if(v.endAt==null&&typeof oneReview==='function')submit.textContent='המשך לסגירת עבודה';
     amountWrap.append(h('label',{text:'סכום בש״ח (שולם: חובה; חיוב שטרם ידוע: אפשר להשאיר ריק)'}),amount);
     function readTime(input,original){return input.value===toInput(new Date(original))?original:new Date(input.value).getTime();}
-    function paint(){amountWrap.hidden=['paid','unpaid','inv'].indexOf(st.value)<0;var a=readTime(start,v.startAt),b=readTime(end,initialEnd);clock.textContent=Number.isFinite(a)&&Number.isFinite(b)&&b>=a?fieldClock(b-a):'שעות לא תקינות';}
+    function paint(){amountWrap.hidden=['paid','unpaid','inv'].indexOf(st.value)<0;var a=readTime(start,initialStart),b=readTime(end,initialEnd);clock.textContent=Number.isFinite(a)&&Number.isFinite(b)&&b>=a?fieldClock(b-a):'שעות לא תקינות';}
     function checked(){var latest=S.settings.get(id);if(!latest||latest.kind!==FVIS.kind||latest.updatedAt!==v.updatedAt)throw new Error('הביקור השתנה ממכשיר אחר. סגור ופתח מחדש.');return latest;}
     async function commit(){
       if(dlg.busy)return;err.textContent='';if(dlg.stop)dlg.stop();
       var updated;
-      try{updated=fieldFinish(checked(),readTime(start,v.startAt),readTime(end,initialEnd),note.value,st.value,amount.value,Date.now());}
+      try{updated=fieldFinish(checked(),readTime(start,initialStart),readTime(end,initialEnd),note.value,st.value,amount.value,Date.now());}
       catch(e){err.textContent=e.message;return;}
+      if(v.endAt==null&&typeof oneReview==='function'){oneReview(v,updated,dlg);return;}
       dlg.busy=true;submit.disabled=true;
-      try{var status=await fieldStore(updated);dlg.busy=false;dlg.close();toast(status==='pending'?'הדיווח נקלט מקומית, ממתין לסנכרון':'הדיווח נשמר ביומן השטח');evRender();setTimeout(function(){try{fieldPayAsk(updated);}catch(e){}},250);}
+      try{var status=typeof oneSaveReport==='function'?await oneSaveReport(v,updated,'edit'):await fieldStore(updated);dlg.busy=false;dlg.close();toast(status==='pending'?'הדיווח נקלט מקומית, ממתין לסנכרון':'הדיווח נשמר ביומן השטח');evRender();}
       catch(e){err.textContent=e.message;dlg.busy=false;submit.disabled=false;}
     }
     start.addEventListener('change',paint);end.addEventListener('change',paint);st.addEventListener('change',paint);
     fieldSpeech(note,mic,msg,dlg);
-    box.append(h('h4',{text:fieldName(v.clientId)}),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'זהו דיווח בלבד. לא נרשם תשלום בהנהלת החשבונות ולא מופקת חשבונית. פעולות כספיות נעשות בנפרד בכרטיס הלקוח באישורך.'}),err,submit);
+    box.append(h('h4',{text:fieldName(v.clientId)}),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
     paint();
-  }
-  /* אחרי דיווח "שולם" עם סכום: שואלים אם לרשום את התשלום בכרטיס הלקוח. לא נרשם כלום בלי אישור, ורק פעם אחת לכל ביקור */
-  function fieldPayAsk(v){
-    if(!v||v.st!=='paid'||!(v.amt>0)||v.pay||!S.clients.has(v.clientId)||document.getElementById('fdPay'))return;
-    var close=function(){var d=document.getElementById('fdPay');if(d)d.remove();};
-    var box=h('div',{class:'askbox invbox'}), dlg=h('div',{id:'fdPay',class:'askov',role:'dialog','aria-modal':'true','aria-label':'רישום תשלום'},box);
-    box.append(h('h3',{text:'לרשום את התשלום?'}),h('p',{text:fieldName(v.clientId)+' שילם '+money(v.amt)+'. לרשום אותו בכרטיס הלקוח?'}),
-      h('div',{class:'evbtns'},
-        h('button',{class:'btn primary',type:'button',text:'רשום תשלום',on:{click:function(){
-          var c=S.clients.get(v.clientId);if(!c){close();return;}
-          var latest=S.settings.get(v.id)||v;if(latest.pay){close();return;}
-          save('clients',Object.assign({},c,{payments:(c.payments||[]).concat([{id:newId(),amount:v.amt,stage:'',at:new Date().toISOString(),note:'מיומן שטח'}])}));
-          close();toast('התשלום נרשם');
-          fieldStore(Object.assign({},latest,{pay:true,updatedAt:Math.max(Date.now(),Number(latest.updatedAt||0)+1)})).catch(function(){toast('התשלום נרשם, אך לא סומן בדיווח הביקור');});
-        }}}),
-        h('button',{class:'btn ghost',type:'button',text:'לא עכשיו',on:{click:close}})));
-    document.body.append(dlg);
   }
   function fieldHistory(clientId){
     clientId=typeof clientId==='string'?clientId:'';
     var dlg=fieldDialog('היסטוריית ביקורים');if(!dlg)return;
     var q=h('input',{type:'search',placeholder:'סנן לפי שם לקוח',autocomplete:'off','aria-label':'סינון לקוח'}), stats=h('div',{class:'fd-sub'}), list=h('div',{class:'fd-picker'}), more=fieldButton('הצג עוד',function(){limit+=30;paint();},'ghost'), limit=30;
-    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';records.slice(0,limit).forEach(function(v){var row=h('div',{class:'fd-card'},h('b',{text:fieldName(v.clientId)}),h('div',{class:'fd-sub',text:fieldTime(v.startAt)+' · '+(v.endAt==null?'פתוח':fieldClock(fieldElapsed(v,Date.now()))+' · '+fieldStatus(v.st))}),h('div',{class:'fd-note',text:v.note||''}));row.append(fieldButton(v.endAt==null?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},'ghost'));list.append(row);});more.hidden=records.length<=limit;}
+    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';records.slice(0,limit).forEach(function(v){var row=h('div',{class:'fd-card'},h('b',{text:fieldName(v.clientId)}),h('div',{class:'fd-sub',text:fieldTime(v.startAt)+' · '+(v.endAt==null?'פתוח':fieldClock(fieldElapsed(v,Date.now()))+' · '+fieldStatus(v.st))}),h('div',{class:'fd-note',text:v.note||''}));row.append(fieldButton(v.endAt==null?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},'ghost'));if(v.endAt!=null&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){dlg.close();oneContinue(v.id);},'fd-primary'));if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));list.append(row);});more.hidden=records.length<=limit;}
     q.addEventListener('input',function(){limit=30;paint();});dlg.box.append(clientId?h('b',{text:fieldName(clientId)}):q,stats,list,more);paint();
   }
   function fieldClientHistory(c){
