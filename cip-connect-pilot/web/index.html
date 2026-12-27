@@ -35,7 +35,7 @@ h1{font-size:30px;margin:25px 0 5px;letter-spacing:-.5px}h2{font-size:20px;margi
 <aside class="sidebar"><section class="panel side"><h2>תוצאות הבדיקה</h2><div id="diagnostics"></div><p>הספירה מבוססת על התראות בלבד; היא אינה רשימת השיחות המלאה.</p><button class="btn" id="refresh">רענון</button></section>
 <section class="panel side"><h2>פרטיות ובקרה</h2><p id="privacy">בדפדפן מוצגים נתוני הדגמה בלבד. הגישה להתראות תתאפשר באמצעות רכיב Android מקומי.</p><p>אין שליחת הודעות אוטומטית. הסרת התראה אינה הוכחה שנשלח מענה.</p><button class="btn danger hidden" id="clear">ניקוי נתוני הניסיון</button></section></aside>
 </main>
-<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.3.2 Lite · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
+<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.4.0 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
 </div>
 <script>
 (function(){
@@ -59,7 +59,7 @@ function date(v){if(!Number.isFinite(v))return '—';return new Intl.DateTimeFor
 function state(v){return typeof v==='boolean'?v:null;}
 function setSnapshot(input){
  if(!input||!Array.isArray(input.rows))return false;
- const clean={mode:input.mode==='native'?'native':input.mode==='host'?'host':'demo',access:state(input.access),enabled:state(input.enabled),listenerConnected:state(input.listenerConnected),storageReady:state(input.storageReady),stats:input.stats||{},rows:[]};
+ const clean={mode:input.mode==='native'?'native':input.mode==='host'?'host':'demo',access:state(input.access),enabled:state(input.enabled),listenerConnected:state(input.listenerConnected),storageReady:state(input.storageReady),stats:input.stats||{},cloud:typeof input.cloud==="string"?input.cloud:"off",cloudLast:number(input.cloudLast),rows:[]};
  clean.rows=input.rows.slice(0,100).filter(r=>r&&typeof r.name==='string'&&typeof r.body==='string'&&Number.isFinite(r.time))
  .map(r=>({name:r.name.slice(0,80),body:r.body.slice(0,320),time:r.time,outgoing:r.outgoing===true,active:r.active===true,category:typeof r.category==='string'?r.category.slice(0,60):'הודעה'}));
  if(clean.mode==='native'&&clean.storageReady!==true){clean.rows=[];clean.stats={};}
@@ -95,7 +95,7 @@ function renderConnection(){
      help='האחסון או מצב המעקב עדיין לא אומתו. רענן לפני הפעלת הניסיון.';
    }else{
      title=enabled?'מעקב מקומי מופעל':'המעקב בהשהיה';
-     help=enabled?'האפליקציה ממתינה להתראות חדשות. אין סנכרון לענן.':'אפשר להפעיל את הניסיון. רק התראות מזוהות של WhatsApp Business יישמרו במכשיר.';
+     help=enabled?(number(snapshot.stats.received)===0?'טרם הגיעה התראה למאזין. בדוק הודעה חדשה כשוואטסאפ ברקע, ושהיא מוצגת בוילון ההתראות.':number(snapshot.stats.allowed)===0?'התראות הגיעו אך טרם התקבלה ראיה חד-משמעית. פירוט הסיבות מופיע בתוצאות הבדיקה.':'התראות פרטיות נקלטות לפי הראיות הזמינות.'):'אפשר להפעיל את הניסיון. רק התראות מזוהות של WhatsApp Business יישמרו במכשיר.';
    }
    el('connection-title').textContent=title;
    el('connection-text').textContent=permissionText+' · '+listenerText+' · '+storageText+'. '+help;
@@ -103,7 +103,12 @@ function renderConnection(){
    else if(granted&&listening&&storage&&snapshot.enabled===false)controls.append(button('הפעלת ניסיון','primary',()=>invoke('enable')));
    if(snapshot.access===false)controls.append(button('פתיחת הגדרות הרשאה','primary',()=>invoke('permission')));
    if(!granted||!listening||!storage||snapshot.enabled===null)controls.append(button('בדוק שוב','',pull));
-   el('privacy').textContent='ללא אינטרנט, נגישות או גישה לאנשי קשר. קטעי הודעות נשמרים במכשיר בלבד, עד 500 ראיות; ישנות מ-7 ימים נמחקות בשימוש הבא.';
+   const cloud=snapshot.cloud;
+   const cloudLabel=cloud==='ok'?'תקציר אחרון נשלח: '+date(snapshot.cloudLast):cloud==='auth'?'מפתח סנכרון נדחה':cloud==='error'?'סנכרון נכשל':cloud==='pending'?'ממתין לסנכרון':'סנכרון ענן כבוי';
+   el('privacy').textContent=cloudLabel+'. שמות וקטעי הודעות נשמרים במכשיר בלבד. בענן נשלחים מספרי סיכום רק לאחר אישור.';
+   if(cloud==='off')controls.append(button('חיבור ענן','',()=>invoke('cloudConfigure')));
+   else {controls.append(button('סנכרן עכשיו','',()=>invoke('cloudNow')),button('עדכון חיבור','',()=>invoke('cloudConfigure')),button('נתק ענן','',()=>invoke('cloudStop')));}
+
  }else if(mode==='host'){
    el('connection-title').textContent='נתונים שהתקבלו מהמארח';
    el('connection-text').textContent='המידע אינו רשימת הצ׳אטים המלאה. חיבור ענן דורש שרת מאומת והרשאה נפרדת.';
@@ -119,7 +124,7 @@ function renderMetrics(){
  const available=snapshot.mode!=='native'||snapshot.storageReady===true;
  el('m-unknown').textContent=available?snapshot.rows.length-outgoing:'—';el('m-outgoing').textContent=available?outgoing:'—';el('m-all').textContent=available?snapshot.rows.length:'—';
  const d=el('diagnostics');d.replaceChildren();
- [['הודעות נכנסות ייחודיות','incoming'],['הודעות יוצאות שנצפו','outgoing'],['התראות קבוצה שנדחו','groups'],['התראות לא חד-משמעיות','uncertain'],['אירועי קליטה תקינים','allowed'],['שגיאות פענוח','errors']].forEach(([name,key])=>{
+ [['התראות WhatsApp Business שהגיעו למאזין','received'],['הודעות נכנסות ייחודיות','incoming'],['הודעות יוצאות שנצפו','outgoing'],['התראות קבוצה שנדחו','groups'],['התראות לא חד-משמעיות','uncertain'],['אירועי קליטה תקינים','allowed'],['שגיאות פענוח','errors'],['אין סימון אם השיחה פרטית','noGroupFlag'],['התראת סיכום','summary'],['אין פרטי הודעה','noMessages'],['אין זיהוי השולח העצמי','noSelf'],['זהות שיחה לא ברורה','ambiguousSender'],['אין טקסט חדש לאחר הפעלה','noFreshText'],['אין נתוני התראה','noExtras']].forEach(([name,key])=>{
     const row=node('div',undefined,'row');row.append(node('span',name),node('b',available?String(number(snapshot.stats[key])):'—'));d.append(row);
  });
 }

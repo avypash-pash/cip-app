@@ -13,6 +13,7 @@ import java.util.List;
 
 final class PilotStore extends SQLiteOpenHelper {
     static final String PREF="pilot_settings";
+    static final String[] DIAGNOSTICS={"groups","uncertain","allowed","errors","received","noExtras","summary","noGroupFlag","noMessages","noSelf","ambiguousSender","noFreshText"};
     private static volatile PilotStore instance;
     final SharedPreferences prefs;
     // Listener callbacks and the activity are in the same app process. A persisted
@@ -99,7 +100,7 @@ final class PilotStore extends SQLiteOpenHelper {
     synchronized void clearAll(){
         pause(); getWritableDatabase().delete("evidence",null,null);
         getWritableDatabase().execSQL("VACUUM");
-        prefs.edit().remove("groups").remove("uncertain").remove("allowed").remove("errors").remove("start").apply();
+        SharedPreferences.Editor edit=prefs.edit().remove("start");for(String k:DIAGNOSTICS)edit.remove(k);edit.apply();
         touch();
     }
     private static String hash(String s){

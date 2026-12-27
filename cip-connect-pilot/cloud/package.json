@@ -1,0 +1,1 @@
+{"name":"cip-connect-aggregate","version":"0.4.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test protocol.test.mjs"},"engines":{"node":">=22"},"dependencies":{"@google-cloud/firestore":"^7.11.0"}}

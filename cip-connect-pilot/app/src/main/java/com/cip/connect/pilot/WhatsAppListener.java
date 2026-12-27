@@ -19,19 +19,21 @@ public final class WhatsAppListener extends NotificationListenerService {
         // Filter by source BEFORE reading any notification extras. No other apps are recorded.
         if(sbn==null||!PilotLogic.BUSINESS_PACKAGE.equals(sbn.getPackageName()))return;
         PilotStore store=PilotStore.get(this);if(!store.enabled())return;
+        store.count("received");
         try {
-            Notification n=sbn.getNotification();if(n==null||n.extras==null){store.count("uncertain");return;}
+            Notification n=sbn.getNotification();if(n==null||n.extras==null){reject(store,"noExtras");return;}
             Bundle extras=n.extras;
             boolean known=extras.containsKey(Notification.EXTRA_IS_GROUP_CONVERSATION);
             boolean group=extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION,false);
             boolean summary=(n.flags&Notification.FLAG_GROUP_SUMMARY)!=0;
             if(known&&group){store.count("groups");return;}
-            if(!known||summary){store.count("uncertain");return;}
+            if(summary){reject(store,"summary");return;}
+            if(!known){reject(store,"noGroupFlag");return;}
             Parcelable[] raw=extras.getParcelableArray(Notification.EXTRA_MESSAGES);
-            if(raw==null||raw.length==0){store.count("uncertain");return;}
+            if(raw==null||raw.length==0){reject(store,"noMessages");return;}
             List<Notification.MessagingStyle.Message> messages=Notification.MessagingStyle.Message.getMessagesFromBundleArray(raw);
             Person me=extras.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
-            if(me==null){store.count("uncertain");return;}
+            if(me==null){reject(store,"noSelf");return;}
             Map<String,String> remotes=new LinkedHashMap<>();
             List<Item> items=new ArrayList<>();
             long now=System.currentTimeMillis();
@@ -40,7 +42,7 @@ public final class WhatsAppListener extends NotificationListenerService {
                 boolean self=sender==null||sameExplicitPerson(sender,me);
                 if(!self){
                     String name=PilotLogic.shortText(sender.getName(),80);
-                    if(name.isEmpty()){store.count("uncertain");return;}
+                    if(name.isEmpty()){reject(store,"ambiguousSender");return;}
                     String identity=personId(sender);
                     if(identity.isEmpty())identity="name:"+name;
                     remotes.put(identity,name);
@@ -51,9 +53,9 @@ public final class WhatsAppListener extends NotificationListenerService {
                 }
             }
             if(PilotLogic.verdict(sbn.getPackageName(),summary,known,group,!messages.isEmpty(),remotes.size())!=PilotLogic.Verdict.ACCEPT){
-                store.count("uncertain");return;
+                reject(store,"ambiguousSender");return;
             }
-            if(items.isEmpty())return;
+            if(items.isEmpty()){store.count("noFreshText");return;}
             Map.Entry<String,String> remote=remotes.entrySet().iterator().next();
             String shortcut=n.getShortcutId();
             String identity=(shortcut!=null&&!shortcut.isEmpty()?"shortcut:"+shortcut:"notification:"+sbn.getKey())+"|"+remote.getKey();
@@ -69,6 +71,7 @@ public final class WhatsAppListener extends NotificationListenerService {
         PilotStore store=PilotStore.get(this);
         try {store.removed(sbn.getKey());} catch(RuntimeException e){store.count("errors");}
     }
+    private static void reject(PilotStore store,String reason){store.count("uncertain");store.count(reason);}
     private static String personId(Person p){
         if(p==null)return "";
         if(p.getKey()!=null&&!p.getKey().isEmpty())return "key:"+p.getKey();

@@ -1,14 +1,14 @@
 name: C.I.P Connect pilot APK
 on:
   push:
-    branches: ['gpt/connect-lite-032']
+    branches: ['gpt/connect-sync-040']
     paths:
       - 'cip-connect-pilot/**'
       - '.github/workflows/cip-connect-pilot.yml'
 permissions:
   contents: read
 concurrency:
-  group: cip-connect-lite-032
+  group: cip-connect-sync-040
   cancel-in-progress: true
 jobs:
   build:
@@ -45,21 +45,22 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.51.1
           export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium || true)"
           if [ -z "$CHROMIUM_PATH" ]; then npx playwright install --with-deps chromium; fi
+          node --test cloud/protocol.test.mjs
           node tests/dashboard-state.test.cjs
           node tests/dashboard.test.cjs
       - name: Build and verify APK
         run: |
           gradle --no-daemon :app:assembleDebug :app:lintDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-Lite-0.3.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-Lite-0.3.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-Lite-0.3.2.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-Lite-0.3.2.apk
-          sha256sum dist/CIP-Connect-Lite-0.3.2.apk > dist/SHA256SUMS.txt
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-Sync-0.4.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-Sync-0.4.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-Sync-0.4.0.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-Sync-0.4.0.apk
+          sha256sum dist/CIP-Connect-Sync-0.4.0.apk > dist/SHA256SUMS.txt
           cp /tmp/cip-connect-desktop.png /tmp/cip-connect-mobile.png dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: CIP-Connect-Lite-0.3.2
+          name: CIP-Connect-Sync-0.4.0
           path: cip-connect-pilot/dist/
           if-no-files-found: error
           retention-days: 7
