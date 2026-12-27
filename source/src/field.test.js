@@ -41,6 +41,8 @@ const ctx={console,S,repo:null,LS:'field-board-v1',localStorage,window:{},naviga
  money:n=>'₪'+n,toDay:d=>d.toLocaleDateString('sv-SE'),toInput:d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),
  openClient:id=>calls.push(['openClient',id]),setInterval:()=>1,setTimeout,clearTimeout,dwRender(){},
  save:async(k,obj)=>{calls.push([k,obj.id]);S[k].set(obj.id,obj);localStorage.setItem(ctx.LS,JSON.stringify({settings:Array.from(S.settings.values())}));ctx.evRender();},
+ remove:async(k,id)=>{calls.push(['remove',k,id]);S[k].delete(id);localStorage.setItem(ctx.LS,JSON.stringify({settings:Array.from(S.settings.values())}));ctx.evRender();},
+ confirmBtn:(label,fn)=>ctx.h('button',{type:'button',text:label,on:{click:fn}}),
  renderAll:()=>ctx.evRender()
 };
 vm.createContext(ctx);vm.runInContext(ev+'\n'+code,ctx,{filename:'ev.js + field.js'});

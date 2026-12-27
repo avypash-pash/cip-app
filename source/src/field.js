@@ -97,7 +97,8 @@
   function fieldCss(){
     if(document.getElementById('cipFieldCss'))return;
     var style=h('style',{id:'cipFieldCss'});
-    style.textContent='#cipField{--fd-navy:#002e3c;--fd-blue:#006b8b;--fd-rust:#923a25;display:grid;gap:12px;margin:8px 0 16px;color:inherit}'
+    style.textContent='.fd-del{display:grid;gap:6px;margin-top:4px}.fd-del .btn{width:100%}'
+      +'#cipField{--fd-navy:#002e3c;--fd-blue:#006b8b;--fd-rust:#923a25;display:grid;gap:12px;margin:8px 0 16px;color:inherit}'
       +'#cipField .fd-card,.fd-dialog .fd-card,#evAsk .fd-card{border:1px solid var(--line,#d9e4e8);border-radius:14px;padding:13px;display:grid;gap:10px;min-width:0}'
       +'.fd-active{border-color:#006b8b!important}.fd-clock{font-size:2rem;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#006b8b;font-weight:800;direction:ltr;text-align:center}'
       +'.fd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.fd-sub{font-size:.85rem;color:var(--muted,#64747c);line-height:1.5}.fd-note{white-space:pre-wrap;overflow-wrap:anywhere}'
@@ -143,6 +144,22 @@
       }catch(e){rec=null;btn.textContent='הכתב';msg.textContent='לא ניתן להפעיל מיקרופון. אפשר להקליד.';}
     });
   }
+  function fieldDelete(id,after){
+    var v=S.settings.get(id);if(!v||v.kind!==FVIS.kind)return;
+    if(FVIS.pending.has(id)){toast('הביקור ממתין לסנכרון. נסה שוב בעוד רגע.');return;}
+    var dk=typeof oneDraftKey==='function'?oneDraftKey(id):'';
+    remove('settings',id);
+    if(dk&&S.settings.has(dk))remove('settings',dk);
+    toast(v.pay||v.oneApplied?'הדיווח נמחק. תשלום ועדכונים שנרשמו קודם לא בוטלו.':'הדיווח נמחק');
+    evRender();if(typeof after==='function')after();
+  }
+  /* מחיקה בשני לחיצות (כמו מחיקת לקוח). מוחק רק את רישום הביקור, לא תשלום או עדכון שכבר נרשמו */
+  function fieldDeleteNode(v,after){
+    var wrap=h('div',{class:'fd-del'});
+    if(v.pay||v.oneApplied)wrap.append(h('div',{class:'fd-sub',text:'המחיקה מסירה רק את רישום הביקור. תשלום ועדכונים שכבר נרשמו נשארים.'}));
+    wrap.append(confirmBtn(v.endAt==null?'בטל כניסה':'מחק דיווח',function(){fieldDelete(v.id,after);},'ghost'));
+    return wrap;
+  }
   function fieldVisitRow(v){
     var active=v.endAt==null, pending=FVIS.pending.has(v.id), name=fieldName(v.clientId), row=h('div',{class:'fd-card'+(active?' fd-active':'')});
     var link=fieldButton(name,function(){if(S.clients.has(v.clientId))openClient(v.clientId);else toast('כרטיס הלקוח אינו זמין');},'ghost');
@@ -161,6 +178,7 @@
     if(!active&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){oneContinue(v.id);},'fd-primary'));
     if(!active&&v.oneApplied){row.append(h('div',{class:'fd-sub',text:'עדכון OneClick נשמר · '+(Array.isArray(v.oneApplied.actions)?v.oneApplied.actions.length:0)+' פעולות'}));
       if(v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));}
+    row.append(fieldDeleteNode(v));
     return row;
   }
   /* פס כניסה/יציאה אחד לכל המסכים: בית, כרטיס לקוח, ניהול משימות. הכול מאותו מצב ביקור. */
@@ -288,7 +306,7 @@
     clientId=typeof clientId==='string'?clientId:'';
     var dlg=fieldDialog('היסטוריית ביקורים');if(!dlg)return;
     var q=h('input',{type:'search',placeholder:'סנן לפי שם לקוח',autocomplete:'off','aria-label':'סינון לקוח'}), stats=h('div',{class:'fd-sub'}), list=h('div',{class:'fd-picker'}), more=fieldButton('הצג עוד',function(){limit+=30;paint();},'ghost'), limit=30;
-    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';records.slice(0,limit).forEach(function(v){var row=h('div',{class:'fd-card'},h('b',{text:fieldName(v.clientId)}),h('div',{class:'fd-sub',text:fieldTime(v.startAt)+' · '+(v.endAt==null?'פתוח':fieldClock(fieldElapsed(v,Date.now()))+' · '+fieldStatus(v.st))}),h('div',{class:'fd-note',text:v.note||''}));row.append(fieldButton(v.endAt==null?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},'ghost'));if(v.endAt!=null&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){dlg.close();oneContinue(v.id);},'fd-primary'));if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));list.append(row);});more.hidden=records.length<=limit;}
+    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';records.slice(0,limit).forEach(function(v){var row=h('div',{class:'fd-card'},h('b',{text:fieldName(v.clientId)}),h('div',{class:'fd-sub',text:fieldTime(v.startAt)+' · '+(v.endAt==null?'פתוח':fieldClock(fieldElapsed(v,Date.now()))+' · '+fieldStatus(v.st))}),h('div',{class:'fd-note',text:v.note||''}));row.append(fieldButton(v.endAt==null?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},'ghost'));if(v.endAt!=null&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){dlg.close();oneContinue(v.id);},'fd-primary'));if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));row.append(fieldDeleteNode(v,paint));list.append(row);});more.hidden=records.length<=limit;}
     q.addEventListener('input',function(){limit=30;paint();});dlg.box.append(clientId?h('b',{text:fieldName(clientId)}):q,stats,list,more);paint();
   }
   function fieldClientHistory(c){

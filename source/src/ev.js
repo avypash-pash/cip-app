@@ -58,6 +58,13 @@
     document.body.append(dlg);
   }
   function evPayQueue(list){ var n = function(){ var it = list.shift(); if (it) evPayAsk(it.cid, it.vid, n); }; n(); }
+  /* מחיקת דיווח ידני של יומן הסיכום. מוחק רק את הדיווח, לא תשלום שכבר נרשם בכרטיס הלקוח */
+  function evDelVisit(cid, vid){
+    var c = S.clients.get(cid); if (!c) return;
+    save('clients', Object.assign({}, c, { visits: (c.visits || []).filter(function(v){ return v.id !== vid; }) }));
+    toast('הדיווח נמחק');
+    evRender();
+  }
   function evSetSt(cid, vid, st){
     var c = S.clients.get(cid); if (!c) return;
     save('clients', Object.assign({}, c, { visits: (c.visits || []).map(function(v){ return v.id === vid ? Object.assign({}, v, { st: st, upd: Date.now() }) : v; }) }));
@@ -98,7 +105,8 @@
       box.append(h('div', { class: 'evitem' },
         h('div', { class: 'evhead' }, h('button', { type: 'button', text: x.c.name || 'לקוח', on: { click: function(){ openClient(x.c.id); } } }), tag),
         h('div', { class: 'evmeta', text: d + (v.amt ? ' · ' + money(v.amt) : '') + (v.note ? ' · ' + v.note : '') }),
-        evChips(v.st, function(st){ evSetSt(x.c.id, v.id, st); })));
+        evChips(v.st, function(st){ evSetSt(x.c.id, v.id, st); }),
+        confirmBtn('מחק דיווח', function(){ evDelVisit(x.c.id, v.id); }, 'ghost')));
     });
     if (open.length > lim) box.append(h('button', { class: 'btn ghost', type: 'button', text: 'עוד ' + (open.length - lim), on: { click: function(){ EV.all = true; evRender(); } } }));
   }

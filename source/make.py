@@ -82,6 +82,11 @@ rep("m0.liveFiles || {}","m0.liveFilesX || {}")
 rep("liveFiles: live,","liveFilesX: live,")
 rep("(!m.liveFiles || getDirty())","(!m.liveFilesX || getDirty())")
 # 2. split out the main script so it can start after sign-in
+# מק"ט בקטלוג המוצרים: שדה בטופס, בעריכה, ביבוא וביצוא מאקסל (ההתאמה מול חשבוניות ספקים נעשית לפי מק"ט ולא לפי שם)
+rep('      <div><label for="cPrice">מחיר מכירה (₪)</label>','      <div><label for="cSku">מק״ט</label><input id="cSku" class="ltr" maxlength="60" placeholder="למשל: R650" autocomplete="off"></div>\n      <div><label for="cPrice">מחיר מכירה (₪)</label>')
+rep('.catrow,.catadd{display:grid;grid-template-columns:1fr 100px 100px auto;','.catrow,.catadd{display:grid;grid-template-columns:1fr 120px 100px 100px auto;')
+rep('.catrow,.catadd{grid-template-columns:1fr 80px 80px auto}','.catrow,.catadd{grid-template-columns:1fr 1fr 1fr auto}.catrow>:first-child,.catadd>:first-child{grid-column:1/-1}')
+
 m=re.search(r'<script>\n(.*)\n</script>',s,re.S)
 main=m.group(1)
 assert '</script' not in main
@@ -220,6 +225,30 @@ def mrep(old,new):
     global main
     assert main.count(old)==1,('main anchor',old[:70])
     main=main.replace(old,new)
+
+# מק"ט בקטלוג: לוגיקה (שמירה, עריכה, יבוא/יצוא אקסל)
+mrep("""$('#cPrice').value || $('#cCost').value); }, save:""","""$('#cPrice').value || $('#cCost').value || $('#cSku').value.trim()); }, save:""")
+mrep("""  function addProduct(name, price, cost){""","""  function addProduct(name, price, cost, sku){""")
+mrep("""    if (cost !== undefined && cost !== '' && cost !== null && Number(cost) >= 0) upd.cost = Number(cost);
+    save('products',""","""    if (cost !== undefined && cost !== '' && cost !== null && Number(cost) >= 0) upd.cost = Number(cost);
+    var sk = String(sku == null ? '' : sku).trim().slice(0, 60); if (sk) upd.sku = sk;
+    save('products',""")
+mrep("""if (addProduct(nm, pr, cs)) { if (had)""","""if (addProduct(nm, pr, cs, rows[i][3])) { if (had)""")
+mrep("""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value)) { $('#cName').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""","""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value, $('#cSku').value)) { $('#cName').value = ''; $('#cSku').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""")
+mrep("""p.id + '|' + p.name + '|' + p.price + '|' + p.cost; }).join(';');""","""p.id + '|' + p.name + '|' + p.price + '|' + p.cost + '|' + p.sku; }).join(';');""")
+mrep("""placeholder: 'עלות', 'aria-label': 'מחיר עלות' });""","""placeholder: 'עלות', 'aria-label': 'מחיר עלות' });
+      var sk = h('input', { class: 'ltr', value: p.sku || '', maxlength: '60', placeholder: 'מק״ט', 'aria-label': 'מק״ט' });""")
+mrep("""cost = cs.value === '' ? null : Number(cs.value);
+        if (!name""","""cost = cs.value === '' ? null : Number(cs.value), sku = sk.value.trim().slice(0, 60);
+        if (!name""")
+mrep("""cost === (p.cost == null ? null : Number(p.cost))) return;""","""cost === (p.cost == null ? null : Number(p.cost)) && sku === (p.sku || '')) return;""")
+mrep("""        if (cost === null) delete np.cost; else np.cost = cost;
+        save('products', np);""","""        if (cost === null) delete np.cost; else np.cost = cost;
+        if (sku) np.sku = sku; else delete np.sku;
+        save('products', np);""")
+mrep("""n.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""","""n.addEventListener('change', commit); sk.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""")
+mrep("""h('div', { class: 'catrow' }, n, pr, cs, confirmBtn""","""h('div', { class: 'catrow' }, n, sk, pr, cs, confirmBtn""")
+mrep("""var prods = [['מוצר', 'מחיר מכירה', 'מחיר עלות']]; prodList().forEach(function(pr){ prods.push([pr.name, pr.price, pr.cost == null ? '' : pr.cost]); });""","""var prods = [['מוצר', 'מחיר מכירה', 'מחיר עלות', 'מק״ט']]; prodList().forEach(function(pr){ prods.push([pr.name, pr.price, pr.cost == null ? '' : pr.cost, pr.sku || '']); });""")
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור', title: 'קישור לאישור הלקוח', on: { click: function(){ qaOpen(q); } } }),")
 mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
 main=main.replace("$('#qSubmit').textContent = 'הפקה';","$('#qSubmit').textContent = 'הפק';")
