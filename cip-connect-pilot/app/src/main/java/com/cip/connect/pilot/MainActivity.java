@@ -46,28 +46,49 @@ public final class MainActivity extends Activity {
         root.addView(web,new LinearLayout.LayoutParams(-1,-1));setContentView(root);
         web.loadUrl("file:///android_asset/index.html");
     }
-    private boolean access(){
-        NotificationManager nm=getSystemService(NotificationManager.class);
-        return nm!=null&&nm.isNotificationListenerAccessGranted(new ComponentName(this,WhatsAppListener.class));
+    // A null result means the OS check failed, not that the user denied access.
+    private Boolean access(){
+        try {
+            NotificationManager nm=getSystemService(NotificationManager.class);
+            return nm==null?null:nm.isNotificationListenerAccessGranted(new ComponentName(this,WhatsAppListener.class));
+        } catch(RuntimeException e){return null;}
+    }
+    private boolean canEnable(){
+        if(!Boolean.TRUE.equals(access())||!store.connected())return false;
+        try {store.checkStorage();return true;} catch(RuntimeException e){
+            new AlertDialog.Builder(this).setMessage("האחסון המקומי אינו זמין. המעקב לא הופעל. אין צורך למחוק נתונים או לשנות הרשאות.").setPositiveButton("סגור",null).show();
+            return false;
+        }
     }
     private final class LocalBridge {
         @JavascriptInterface public String snapshot(){
+            JSONObject result=new JSONObject();
             try {
-                JSONObject result=new JSONObject();
-                result.put("mode","native");result.put("access",access());result.put("enabled",store.enabled());
-                JSONArray rows=new JSONArray();
-                for(PilotStore.Row row:store.rows()){
-                    if(rows.length()>=100)break;
-                    JSONObject data=new JSONObject();
-                    data.put("name",row.name);data.put("body",row.body);data.put("time",row.time);
-                    data.put("outgoing",row.outgoing);data.put("active",row.active);
-                    data.put("category",PilotLogic.category(row.body));rows.put(data);
+                result.put("mode","native");
+                Boolean granted=access();
+                result.put("access",granted==null?JSONObject.NULL:granted);
+                result.put("listenerConnected",store.connected());
+                result.put("enabled",store.enabled());
+                // A database failure must never overwrite permission/connection state.
+                try {
+                    JSONArray rows=new JSONArray();
+                    for(PilotStore.Row row:store.rows()){
+                        if(rows.length()>=100)break;
+                        JSONObject data=new JSONObject();
+                        data.put("name",row.name);data.put("body",row.body);data.put("time",row.time);
+                        data.put("outgoing",row.outgoing);data.put("active",row.active);
+                        data.put("category",PilotLogic.category(row.body));rows.put(data);
+                    }
+                    JSONObject stats=new JSONObject();
+                    stats.put("incoming",store.events(false));stats.put("outgoing",store.events(true));
+                    for(String k:new String[]{"groups","uncertain","allowed","errors"})stats.put(k,store.countOf(k));
+                    result.put("rows",rows);result.put("stats",stats);result.put("storageReady",true);
+                } catch(Exception e){
+                    // Generic diagnostic only; never disclose exception payload or message content.
+                    result.put("rows",new JSONArray());result.put("stats",new JSONObject());result.put("storageReady",false);
                 }
-                result.put("rows",rows);JSONObject stats=new JSONObject();
-                stats.put("incoming",store.events(false));stats.put("outgoing",store.events(true));
-                for(String k:new String[]{"groups","uncertain","allowed","errors"})stats.put(k,store.countOf(k));
-                result.put("stats",stats);return result.toString();
-            } catch(Exception e){return "{\"mode\":\"native\",\"access\":false,\"enabled\":false,\"rows\":[],\"stats\":{}}";}
+                return result.toString();
+            } catch(Exception e){return "{\"mode\":\"native\",\"access\":null,\"listenerConnected\":null,\"storageReady\":null,\"enabled\":null,\"rows\":[],\"stats\":{}}";}
         }
         @JavascriptInterface public void command(String action){
             if(action==null)return;
@@ -82,16 +103,18 @@ public final class MainActivity extends Activity {
                             catch(RuntimeException e){new AlertDialog.Builder(MainActivity.this).setMessage("הגדרות גישה להתראות אינן זמינות במכשיר.").setPositiveButton("סגור",null).show();}
                         }).show();break;
                     case "enable":
-                        if(!access()||store.enabled())return;
+                        if(store.enabled()||!canEnable())return;
                         new AlertDialog.Builder(MainActivity.this).setTitle("הפעלת מעקב מקומי")
                         .setMessage("יישמרו במכשיר שם, קטעי הודעות וזמן של התראות המזוהות כפרטיות. הנתונים אינם מועברים לענן. אפשר להשהות או למחוק בכל עת. להתחיל?")
-                        .setNegativeButton("ביטול",null).setPositiveButton("הפעל",(d,w)->{if(access())store.enable();}).show();break;
+                        .setNegativeButton("ביטול",null).setPositiveButton("הפעל",(d,w)->{if(canEnable())store.enable();}).show();break;
                     case "pause":
                         store.pause();break;
                     case "clear":
                         new AlertDialog.Builder(MainActivity.this).setTitle("מחיקת נתוני ניסיון")
                         .setMessage("המידע שנקלט באפליקציית הניסיון יימחק והמעקב יושהה. לא יימחק דבר מוואטסאפ.")
-                        .setNegativeButton("ביטול",null).setPositiveButton("מחק",(d,w)->store.clearAll()).show();break;
+                        .setNegativeButton("ביטול",null).setPositiveButton("מחק",(d,w)->{
+                            try {store.clearAll();} catch(RuntimeException e){new AlertDialog.Builder(MainActivity.this).setMessage("לא הצלחנו להשלים את המחיקה. המעקב הושהה.").setPositiveButton("סגור",null).show();}
+                        }).show();break;
                     default: break;
                 }
             });
