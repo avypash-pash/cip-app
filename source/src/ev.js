@@ -82,9 +82,10 @@
     box.textContent = '';
     try { if (typeof fieldRender === 'function') fieldRender(box); } catch (e) { box.append(h('div', { class: 'evmeta', text: 'יומן השטח המתוזמן אינו זמין כרגע' })); }
     var ban = h('div', { class: 'evban' });
-    ban.append(h('div', { class: 'evmeta', text: due ? 'הגיעה שעת הסיכום. לאן הגעת היום?' : 'לאן הגעת, ומה מצב התשלום?' }),
-      h('button', { class: 'btn' + (due ? ' primary' : ''), type: 'button', text: due ? 'סכם את היום' : 'הוסף ביקור', on: { click: evOpen } }));
+    ban.append(h('div', { class: 'evmeta', text: due ? 'הגיעה שעת הסיכום. לאן הגעת היום?' : 'ביקור שלא נרשם בשעון? הוסף אותו כאן' }),
+      h('button', { class: 'btn' + (due ? ' primary' : ''), type: 'button', text: due ? 'סכם את היום' : 'הוסף ביקור ששכחתי לתעד', on: { click: evOpen } }));
     box.append(ban);
+    try { if (typeof fieldBarsRefresh === 'function') fieldBarsRefresh(); } catch (e) {}
     if (!open.length) { box.append(h('div', { class: 'evmeta', text: 'אין פריטים פתוחים' })); return; }
     var cnt = {}; open.forEach(function(x){ cnt[x.v.st] = (cnt[x.v.st] || 0) + 1; });
     box.append(h('div', { class: 'evrow', style: 'margin-bottom:6px' }, ['inv', 'unpaid', 'quote'].filter(function(k){ return cnt[k]; }).map(function(k){
@@ -111,7 +112,8 @@
     var sel = {}, blocks = {};
     var q = h('input', { type: 'search', placeholder: 'חפש לקוח', autocomplete: 'off', 'aria-label': 'חפש לקוח' });
     var pick = h('div', { class: 'evpick' }), chosen = h('div', {});
-    var all = Array.from(S.clients.values()).sort(function(a, b){
+    var timedIds = {}; try { if (typeof fieldRecords === 'function') fieldToday(fieldRecords(), Date.now()).forEach(function(v){ timedIds[v.clientId] = 1; }); } catch (e) {}
+    var all = Array.from(S.clients.values()).filter(function(c){ return !timedIds[c.id]; }).sort(function(a, b){
       var la = Math.max(a.createdAt || 0, ((a.visits || []).slice(-1)[0] || {}).at || 0), lb = Math.max(b.createdAt || 0, ((b.visits || []).slice(-1)[0] || {}).at || 0); return lb - la; });
     function toggle(c, pre){
       if (sel[c.id] && pre) return;
@@ -188,7 +190,8 @@
     });
     var dict = h('div', { class: 'evdict' }, dTxt, h('div', { class: 'evrow' }, dBtn, dRun));
     var timed = typeof fieldEveningInfo === 'function' ? fieldEveningInfo() : null;
-    box.append(h('h3', { text: 'לאן הגעת?' }), timed, dict, q, pick, chosen,
+    var dupNote = Object.keys(timedIds).length ? h('div', { class: 'evmeta', text: 'לקוחות שכבר תועדו היום בשעון הכניסה והיציאה לא מופיעים ברשימה, כדי למנוע דיווח כפול.' }) : null;
+    box.append(h('h3', { text: 'ביקור ששכחתי לתעד' }), timed, dupNote, dict, q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
   }

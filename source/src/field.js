@@ -104,6 +104,9 @@
       +'.fd-dialog{display:grid!important;gap:12px;max-height:88vh;max-height:88dvh;overflow:auto;width:min(96vw,530px)!important;box-sizing:border-box;direction:rtl}'
       +'.fd-dialog input,.fd-dialog textarea,.fd-dialog select{width:100%;max-width:100%;box-sizing:border-box}.fd-dialog textarea{resize:vertical}.fd-picker{display:grid;gap:7px;max-height:210px;overflow:auto}.fd-picker .btn{text-align:right;white-space:normal}'
       +'.fd-choice{border:2px solid #006b8b!important;background:#e6f2f8!important;color:#002e3c!important}.fd-primary{background:#002e3c!important;color:white!important;border-color:#002e3c!important}.fd-exit{background:#923a25!important;color:white!important;border-color:#923a25!important}.fd-secondary{color:#006b8b!important}.fd-error{color:#923a25;font-weight:700;line-height:1.45}.fd-check{display:flex;gap:8px;align-items:flex-start}.fd-check input{width:auto!important}.fd-dialog .btn,#cipField .btn{min-height:44px}.fd-dialog label{font-weight:600}.fd-dialog [disabled],#cipField [disabled]{opacity:.55;cursor:not-allowed}'
+      +'.fd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line,#d9e4e8);background:var(--surface,#fff)}'
+      +'.fd-bar.on{border-color:#006b8b;background:#e6f2f8;color:#002e3c}.fd-bar.warn{border-color:#c98a12;background:#fff3d6;color:#5a3a00}'
+      +'.fd-barinfo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fd-bar .fd-clock{font-size:1.25rem;text-align:start}.fd-bar .fd-sub{flex-basis:100%;margin:0}.fd-bar .btn{min-height:44px}'
       +'@media(max-width:350px){.fd-grid{grid-template-columns:1fr}}';
     document.head.append(style);
   }
@@ -145,6 +148,7 @@
     var link=fieldButton(name,function(){if(S.clients.has(v.clientId))openClient(v.clientId);else toast('כרטיס הלקוח אינו זמין');},'ghost');
     row.append(h('div',{class:'fd-row'},link,h('span',{class:'fd-sub',text:active?'ביקור פתוח':fieldStatus(v.st)||'ללא מצב'})));
     row.append(h('div',{class:'fd-sub',text:'כניסה: '+fieldTime(v.startAt)+(active?'':' · יציאה: '+fieldTime(v.endAt))}));
+    if(active){var cc=S.clients.get(v.clientId);if(cc){var info=[cc.status,cc.phone].filter(Boolean).join(' · ');if(info)row.append(h('div',{class:'fd-sub',text:info}));}}
     if(active&&typeof oneLocalDraft==='function'&&oneLocalDraft(v))row.append(h('div',{class:'fd-sub',text:'טיוטת יציאה שמורה; הביקור ממתין לסיום בחיבור לשרת.'}));
     if(active)row.append(h('div',{class:'fd-clock','data-fd-start':String(v.startAt),text:fieldClock(Date.now()-v.startAt)}));
     else{
@@ -158,6 +162,35 @@
     if(!active&&v.oneApplied){row.append(h('div',{class:'fd-sub',text:'עדכון OneClick נשמר · '+(Array.isArray(v.oneApplied.actions)?v.oneApplied.actions.length:0)+' פעולות'}));
       if(v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));}
     return row;
+  }
+  /* פס כניסה/יציאה אחד לכל המסכים: בית, כרטיס לקוח, ניהול משימות. הכול מאותו מצב ביקור. */
+  function fieldBarPaint(el){
+    var cid=el.dataset.fdBar||'', act=fieldActive()[0]||null, pend=Array.from(FVIS.pending.values()).filter(function(v){return v.kind===FVIS.kind&&v.endAt==null;})[0]||null, vis=act||pend;
+    el.textContent='';el.className='fd-bar';
+    if(vis){
+      var same=!cid||vis.clientId===cid;
+      el.classList.add('on');
+      el.append(h('div',{class:'fd-barinfo'},h('b',{text:same&&cid?'בביקור אצל הלקוח הזה':'בביקור אצל '+fieldName(vis.clientId)}),h('span',{class:'fd-clock','data-fd-start':String(vis.startAt),text:fieldClock(Date.now()-vis.startAt)})),
+        fieldButton('יציאה מלקוח',function(){fieldCheckout(vis.id);},'fd-exit'));
+      if(!same)el.append(h('div',{class:'fd-sub',text:'את הלקוח הזה לא רשמת. אם הגעת אליו, צא קודם מהביקור הפתוח.'}));
+    }else{
+      el.classList.add(cid?'warn':'idle');
+      el.append(h('div',{class:'fd-barinfo'},h('b',{text:cid?'לא רשום ביקור אצל '+fieldName(cid):'לא בביקור'})),
+        fieldButton(cid?'כניסה ללקוח הזה':'כניסה ללקוח',function(){fieldCheckin(cid||undefined);},'fd-primary'));
+    }
+  }
+  function fieldBarNode(cid){var el=h('div',{class:'fd-bar','data-fd-bar':cid||'',dir:'rtl'});fieldBarPaint(el);return el;}
+  function fieldBarsRefresh(){
+    try{fieldCss();if(!FVIS.tick)FVIS.tick=setInterval(fieldTick,1000);
+      var t=document.getElementById('v-tasks');
+      if(t&&!t.querySelector('[data-fd-bar=""]'))t.prepend(fieldBarNode(''));
+      document.querySelectorAll('[data-fd-bar]').forEach(fieldBarPaint);
+    }catch(e){}
+  }
+  function fieldClientBar(c){
+    var v=document.getElementById('dView');if(!v||!c)return;fieldCss();
+    v.querySelectorAll('[data-fd-bar]').forEach(function(x){x.remove();});
+    var head=v.querySelector('.dhead');if(head)head.before(fieldBarNode(c.id));
   }
   function fieldRender(container){
     fieldCss();
@@ -176,7 +209,7 @@
     if(older.length){panel.append(h('b',{text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));older.slice(0,8).forEach(function(v){panel.append(fieldVisitRow(v));});}
     container.append(panel);
   }
-  function fieldCheckin(){
+  function fieldCheckin(pre){
     if(fieldActive().length || Array.from(FVIS.pending.values()).some(function(v){return v.kind===FVIS.kind&&v.endAt==null;})){toast('יש ביקור פתוח. סגור אותו תחילה.');return;}
     var dlg=fieldDialog('כניסה ללקוח');if(!dlg)return;
     var box=dlg.box, q=h('input',{type:'search',placeholder:'חפש או הכתב שם לקוח',autocomplete:'off','aria-label':'שם לקוח',maxlength:160}), msg=h('div',{class:'fd-sub',role:'status',text:'אפשר להציע לקוח לפי המיקום הנוכחי. לא יופעל מעקב ברקע.'}), err=h('div',{class:'fd-error',role:'alert'}),
@@ -217,6 +250,7 @@
     q.addEventListener('input',function(){cid='';selected.textContent='בחר לקוח מהרשימה';paint();});
     fieldSpeech(q,mic,msg,dlg,function(){cid='';selected.textContent='בחר לקוח מהרשימה';paint();});
     box.append(h('div',{class:'fd-grid'},geo,mic),msg,q,picker,selected,h('label',{class:'fd-check'},keep,h('span',{text:'שמור או עדכן את מיקום הלקוח שבחרתי לצורך הצעה בביקור הבא (רשות).'})),h('div',{class:'fd-sub',text:'שם הלקוח יישמר באמצעות בחירה מפורשת. גם אם המיקום זוהה, לעולם לא נבחר לקוח אוטומטית.'}),err,submit);
+    if(typeof pre==='string'&&S.clients.has(pre)){cid=pre;selected.textContent='נבחר: '+fieldName(cid);}
     paint();locate();
   }
   function fieldCheckout(id){

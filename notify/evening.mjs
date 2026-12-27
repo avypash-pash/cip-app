@@ -2,6 +2,22 @@
 // אין כאן סודות: המפתח מגיע ממשתנה סביבה. לא מדפיסים תוכן ללוג.
 import { localParts } from './digest.mjs';
 
+/* סיכום מהביקורים שכבר תועדו היום (יומן שטח מתוזמן). בלי נתונים: הנוסח הרגיל. */
+export function eveningBody(visits, date) {
+  const TZ = 'Asia/Jerusalem', day = t => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(t));
+  const today = visits.filter(v => v && typeof v.startAt === 'number' && day(v.startAt) === date);
+  if (!today.length) return 'לאן הגעת היום, ומה מצב התשלום?';
+  const open = today.filter(v => v.endAt == null).length;
+  const closed = today.filter(v => v.endAt != null);
+  const ms = closed.reduce((n, v) => n + Math.max(0, v.endAt - v.startAt), 0), m = Math.round(ms / 60000);
+  const wait = closed.filter(v => ['unpaid', 'inv', 'quote'].includes(v.st)).length;
+  const parts = [`ביקרת אצל ${new Set(today.map(v => v.clientId)).size} לקוחות`];
+  if (m > 0) parts.push(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')} שעות עבודה`);
+  if (open) parts.push(`${open} ביקורים פתוחים`);
+  if (wait) parts.push(`${wait} ממתינים לתשלום, חשבונית או הצעה`);
+  return parts.join(' · ') + '. פתח להשלמת סיכום.';
+}
+
 const SEND_HOUR = 20;
 
 async function main() {
@@ -20,10 +36,12 @@ async function main() {
   }
   const toks = await db.collection(`owners/${uid}/push`).get();
   if (toks.empty) { console.log('אין מכשירים רשומים'); return; }
+  let body = 'לאן הגעת היום, ומה מצב התשלום?';
+  try { const vs = await db.collection(`owners/${uid}/settings`).where('kind', '==', 'cip-field-visit-v1').get(); body = eveningBody(vs.docs.map(d => d.data()), date); } catch (e) { console.log('לא נקראו ביקורים'); }
   let sent = 0, dead = 0;
   for (const doc of toks.docs) {
     try {
-      await admin.messaging().send({ token: doc.data().token, data: { title: 'סיכום יום', body: 'לאן הגעת היום, ומה מצב התשלום?', tag: 'cip-evening', url: './' }, webpush: { headers: { Urgency: 'high', TTL: '14400' } } });
+      await admin.messaging().send({ token: doc.data().token, data: { title: 'סיכום יום', body, tag: 'cip-evening', url: './' }, webpush: { headers: { Urgency: 'high', TTL: '14400' } } });
       sent++;
     } catch (e) {
       const c = String(e && e.code || '');
