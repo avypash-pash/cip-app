@@ -35,7 +35,7 @@ h1{font-size:30px;margin:25px 0 5px;letter-spacing:-.5px}h2{font-size:20px;margi
 <aside class="sidebar"><section class="panel side"><h2>תוצאות הבדיקה</h2><div id="diagnostics"></div><p>הספירה מבוססת על התראות בלבד; היא אינה רשימת השיחות המלאה.</p><button class="btn" id="refresh">רענון</button></section>
 <section class="panel side"><h2>פרטיות ובקרה</h2><p id="privacy">בדפדפן מוצגים נתוני הדגמה בלבד. הגישה להתראות תתאפשר באמצעות רכיב Android מקומי.</p><p>אין שליחת הודעות אוטומטית. הסרת התראה אינה הוכחה שנשלח מענה.</p><button class="btn danger hidden" id="clear">ניקוי נתוני הניסיון</button></section></aside>
 </main>
-<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.3.0 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
+<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.3.1 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
 </div>
 <script>
 (function(){
@@ -56,16 +56,18 @@ function number(v){return Number.isFinite(v)&&v>=0?Math.floor(v):0;}
 function button(label,cls,action){const b=node('button',label,'btn'+(cls?' '+cls:''));b.type='button';b.addEventListener('click',action);return b;}
 function invoke(action){if(native){try{window.CIPNative.command(action);}catch(e){}}}
 function date(v){if(!Number.isFinite(v))return '—';return new Intl.DateTimeFormat('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(v));}
+function state(v){return typeof v==='boolean'?v:null;}
 function setSnapshot(input){
  if(!input||!Array.isArray(input.rows))return false;
- const clean={mode:input.mode==='native'?'native':input.mode==='host'?'host':'demo',access:!!input.access,enabled:!!input.enabled,stats:input.stats||{},rows:[]};
+ const clean={mode:input.mode==='native'?'native':input.mode==='host'?'host':'demo',access:state(input.access),enabled:state(input.enabled),listenerConnected:state(input.listenerConnected),storageReady:state(input.storageReady),stats:input.stats||{},rows:[]};
  clean.rows=input.rows.slice(0,100).filter(r=>r&&typeof r.name==='string'&&typeof r.body==='string'&&Number.isFinite(r.time))
  .map(r=>({name:r.name.slice(0,80),body:r.body.slice(0,320),time:r.time,outgoing:r.outgoing===true,active:r.active===true,category:typeof r.category==='string'?r.category.slice(0,60):'הודעה'}));
+ if(clean.mode==='native'&&clean.storageReady!==true){clean.rows=[];clean.stats={};}
  const next=JSON.stringify(clean);if(next===signature)return true;signature=next;snapshot=clean;render();return true;
 }
 function pull(){
- if(native){try{const s=JSON.parse(window.CIPNative.snapshot());if(!setSnapshot(s))throw new Error('invalid');}
- catch(e){signature='';setSnapshot({mode:'native',access:false,enabled:false,rows:[],stats:{}});el('connection-title').textContent='הנתונים המקומיים לא זמינים';el('connection-text').textContent='נסה לרענן או לפתוח את האפליקציה מחדש.';}}
+ if(native){try{const s=JSON.parse(window.CIPNative.snapshot());if(!s||s.mode!=='native'||!setSnapshot(s))throw new Error('invalid');}
+ catch(e){setSnapshot({mode:'native',access:null,enabled:null,listenerConnected:null,storageReady:null,rows:[],stats:{}});}}
  else render();
 }
 function renderConnection(){
@@ -73,10 +75,34 @@ function renderConnection(){
  const controls=el('controls');controls.replaceChildren();
  el('clear').classList.toggle('hidden',mode!=='native');
  if(mode==='native'){
-   const state=snapshot.access&&snapshot.enabled;
-   el('connection-title').textContent=state?'מעקב מקומי מופעל':snapshot.access?'המעקב בהשהיה':'טרם ניתנה הרשאה';
-   el('connection-text').textContent=state?'האפליקציה ממתינה להתראות חדשות. אין סנכרון לענן.':'יש לתת הרשאת גישה להתראות ולהפעיל את הניסיון. רק התראות מזוהות של WhatsApp Business יישמרו במכשיר.';
-   controls.append(button(!snapshot.access?'פתיחת הגדרות הרשאה':snapshot.enabled?'השהיית המעקב':'הפעלת ניסיון',snapshot.enabled?'':'primary',()=>invoke(!snapshot.access?'permission':snapshot.enabled?'pause':'enable')));
+   const granted=snapshot.access===true, listening=snapshot.listenerConnected===true,
+     storage=snapshot.storageReady===true, enabled=snapshot.enabled===true;
+   const permissionText=granted?'הרשאה אושרה':snapshot.access===false?'הרשאה לא אושרה':'לא ניתן לבדוק הרשאה';
+   const listenerText=listening?'מאזין מחובר':snapshot.listenerConnected===false?'מאזין לא מחובר':'מצב מאזין לא ידוע';
+   const storageText=storage?'אחסון תקין':snapshot.storageReady===false?'תקלה באחסון המקומי':'מצב אחסון לא ידוע';
+   let title,help;
+   if(snapshot.access!==true){
+     title=snapshot.access===false?'טרם ניתנה הרשאה':'לא ניתן לבדוק את ההרשאה';
+     help=snapshot.access===false?'בדוק את הגישה להתראות בהגדרות Android. אם קיימת הגבלה של מנהל המכשיר, פנה אליו.':'רענן את המצב או פתח את האפליקציה מחדש. אין להסיק מכך שההרשאה בוטלה.';
+   }else if(snapshot.storageReady===false){
+     title='הרשאה אושרה — תקלה באחסון';
+     help='הבעיה אינה במתג ההרשאה. רענן את המצב. אם התקלה נמשכת, פנה לתמיכה; אין למחוק את נתוני האפליקציה.';
+   }else if(!listening){
+     title='הרשאה אושרה — ממתין לחיבור';
+     help='מערכת Android עדיין לא דיווחה שהמאזין מחובר. המתן ורענן; אם הבעיה נמשכת, פנה למנהל המכשיר.';
+   }else if(!storage||snapshot.enabled===null){
+     title='הרשאה אושרה — המצב בבדיקה';
+     help='האחסון או מצב המעקב עדיין לא אומתו. רענן לפני הפעלת הניסיון.';
+   }else{
+     title=enabled?'מעקב מקומי מופעל':'המעקב בהשהיה';
+     help=enabled?'האפליקציה ממתינה להתראות חדשות. אין סנכרון לענן.':'אפשר להפעיל את הניסיון. רק התראות מזוהות של WhatsApp Business יישמרו במכשיר.';
+   }
+   el('connection-title').textContent=title;
+   el('connection-text').textContent=permissionText+' · '+listenerText+' · '+storageText+'. '+help;
+   if(enabled)controls.append(button('השהיית המעקב','',()=>invoke('pause')));
+   else if(granted&&listening&&storage&&snapshot.enabled===false)controls.append(button('הפעלת ניסיון','primary',()=>invoke('enable')));
+   if(snapshot.access===false)controls.append(button('פתיחת הגדרות הרשאה','primary',()=>invoke('permission')));
+   if(!granted||!listening||!storage||snapshot.enabled===null)controls.append(button('בדוק שוב','',pull));
    el('privacy').textContent='ללא אינטרנט, נגישות או גישה לאנשי קשר. קטעי הודעות נשמרים במכשיר בלבד, עד 500 ראיות; ישנות מ-7 ימים נמחקות בשימוש הבא.';
  }else if(mode==='host'){
    el('connection-title').textContent='נתונים שהתקבלו מהמארח';
@@ -90,19 +116,21 @@ function renderConnection(){
 }
 function renderMetrics(){
  const outgoing=snapshot.rows.filter(r=>r.outgoing).length;
- el('m-unknown').textContent=snapshot.rows.length-outgoing;el('m-outgoing').textContent=outgoing;el('m-all').textContent=snapshot.rows.length;
+ const available=snapshot.mode!=='native'||snapshot.storageReady===true;
+ el('m-unknown').textContent=available?snapshot.rows.length-outgoing:'—';el('m-outgoing').textContent=available?outgoing:'—';el('m-all').textContent=available?snapshot.rows.length:'—';
  const d=el('diagnostics');d.replaceChildren();
  [['הודעות נכנסות ייחודיות','incoming'],['הודעות יוצאות שנצפו','outgoing'],['התראות קבוצה שנדחו','groups'],['התראות לא חד-משמעיות','uncertain'],['אירועי קליטה תקינים','allowed'],['שגיאות פענוח','errors']].forEach(([name,key])=>{
-    const row=node('div',undefined,'row');row.append(node('span',name),node('b',String(number(snapshot.stats[key]))));d.append(row);
+    const row=node('div',undefined,'row');row.append(node('span',name),node('b',available?String(number(snapshot.stats[key])):'—'));d.append(row);
  });
 }
 function renderList(){
  const term=el('search').value.trim().toLocaleLowerCase('he');const category=el('category').value;const sort=el('sort').value;
  const rows=snapshot.rows.filter(r=>(filter==='all'||(filter==='outgoing')===r.outgoing)&&(!category||r.category===category)&&(!term||(r.name+' '+r.body).toLocaleLowerCase('he').includes(term))).sort((a,b)=>sort==='new'?b.time-a.time:a.time-b.time);
- el('count').textContent=rows.length+' מתוך '+snapshot.rows.length;
+ const available=snapshot.mode!=='native'||snapshot.storageReady===true;
+ el('count').textContent=available?rows.length+' מתוך '+snapshot.rows.length:'לא זמין';
  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
  const list=el('list');list.replaceChildren();
- if(!rows.length){const empty=node('div',undefined,'empty');empty.append(node('b','אין שיחות להצגה'),node('span',snapshot.rows.length?'נסה לשנות את הסינון.':'התראות חדשות שיזוהו כשיחה פרטית יופיעו כאן.'));list.append(empty);return;}
+ if(!rows.length){const empty=node('div',undefined,'empty');empty.append(node('b',available?'אין שיחות להצגה':'הנתונים המקומיים אינם זמינים'),node('span',!available?'בדוק את מצב החיבור והאחסון למעלה.':snapshot.rows.length?'נסה לשנות את הסינון.':'התראות חדשות שיזוהו כשיחה פרטית יופיעו כאן.'));list.append(empty);return;}
  rows.forEach(r=>{
    const wrap=node('article',undefined,'item'),avatar=node('div',r.name.trim().slice(0,1)||'?', 'avatar');avatar.setAttribute('aria-hidden','true');
    const body=node('div'),title=node('div',undefined,'item-title');title.append(node('b',r.name),node('time',date(r.time),'time'));
