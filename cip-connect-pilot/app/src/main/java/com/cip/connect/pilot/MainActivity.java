@@ -128,22 +128,39 @@ public final class MainActivity extends Activity {
             });
         }
     }
+    private android.widget.EditText cloudInput(LinearLayout form,String hint,String value,int type){
+        android.widget.EditText field=new android.widget.EditText(this);
+        field.setSingleLine(true);field.setHint(hint);field.setInputType(type);field.setText(value);form.addView(field);return field;
+    }
     private void cloudDialog(){
         LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(20*getResources().getDisplayMetrics().density);form.setPadding(pad,0,pad,0);
-        android.widget.EditText url=new android.widget.EditText(this);url.setSingleLine(true);
-        url.setHint("https://…/upload");url.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);
-        url.setText(CloudSync.endpoint(this));form.addView(url);
-        android.widget.EditText token=new android.widget.EditText(this);token.setSingleLine(true);
-        token.setHint("מפתח כתיבה ייעודי");token.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(token);
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("חיבור לענן — תקציר מספרי בלבד")
-            .setMessage("סנכרון אוטומטי בערך כל 15 דקות כאשר Android מאפשר. לא יישלחו שמות, טקסט, מספרי טלפון או מזהי שיחות. הזן רק את השרת הפרטי שאישרת ואת מפתח הכתיבה שלו.")
+        int textType=android.text.InputType.TYPE_CLASS_TEXT;
+        android.widget.EditText project=cloudInput(form,"Firebase Project ID",FirebaseWire.PROJECT_ID,textType);
+        project.setEnabled(false);
+        android.widget.EditText key=cloudInput(form,"Firebase Web API Key",CloudSync.apiKey(this),textType);
+        android.widget.EditText email=cloudInput(form,"מייל משתמש Device","",textType|android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        android.widget.EditText password=cloudInput(form,"סיסמת משתמש Device","",textType|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("חיבור Firebase · תקציר מספרי")
+            .setMessage("הזן רק את הפרויקט החדש CIP-Connect. סנכרון בערך כל 15 דקות, בכפוף ל-Android. שמות, תוכן, טלפונים ומזהי שיחות לא יוצאים מהמכשיר. הסיסמה נשלחת ל-Firebase בלבד ואינה נשמרת.")
             .setView(form).setNegativeButton("ביטול",null).setPositiveButton("אשר והפעל",null).create();
+        java.util.concurrent.atomic.AtomicBoolean canceled=new java.util.concurrent.atomic.AtomicBoolean(false);
+        dialog.setOnDismissListener(d->canceled.set(true));
         dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-            String e=url.getText().toString().trim(),t=token.getText().toString().trim();
-            if(!CloudSync.valid(e,t)){token.setError("נדרשת כתובת HTTPS עם /upload ומפתח 64 תווי hex");return;}
-            try{CloudSync.configure(this,e,t);token.setText("");dialog.dismiss();}
-            catch(Exception ex){token.setError("לא ניתן לשמור חיבור מאובטח");}
+            String p=project.getText().toString().trim(), k=key.getText().toString().trim(), e=email.getText().toString().trim(),pw=password.getText().toString();
+            if(!FirebaseWire.valid(p,k)){project.setError("נדרשים Project ID של CIP-Connect ו-Web API Key");return;}
+            if(e.isEmpty()||pw.isEmpty()){password.setError("יש להזין כניסת Device");return;}
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
+            new Thread(()->{
+                FirebaseWire.Session session=null;try{session=FirebaseWire.signIn(p,k,e,pw);}catch(Exception ignored){}
+                FirebaseWire.Session result=session;
+                runOnUiThread(()->{
+                    if(canceled.get()||isDestroyed()||isFinishing())return;
+                    if(result==null){password.setError("החיבור נדחה. בדוק חשבון Device והגדרות Firebase");dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);return;}
+                    try{CloudSync.configure(this,p,k,result);password.setText("");dialog.dismiss();}
+                    catch(Exception ex){password.setError("שמירת החיבור נכשלה");dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);}
+                });
+            },"cip-firebase-signin").start();
         }));dialog.show();
     }
     @Override protected void onDestroy(){

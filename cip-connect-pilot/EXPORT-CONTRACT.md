@@ -1,3 +1,2 @@
-# תקציר ענן 0.4.0
-החיבור דורש הסכמה נפרדת במכשיר ושרת HTTPS עצמאי; טרם פרוס או הופעל.
-POST /upload עם Bearer write token: {version:1,observedAt:epochMillis,status:{access,listener,storage,enabled},counts:{incoming,outgoing,unknownChats,outgoingChats,received,groups,uncertain,allowed,errors}}. כאשר אחד ממצבי המערכת אינו true, counts=null. כל שדה נוסף נדחה. אין שמות, תוכן, טלפונים, מזהים או hashes. GET /snapshot דורש מפתח קריאה שונה ומקור דפדפן מאושר. פלט whatsappSummary פג לאחר 45 דקות. לא מסיקים "לא ענית" מהתראה.
+# Firestore Spark
+connectAggregate/latest: {version:1, observedAt:epochMillis, updatedAt:server timestamp,status:{access,listener,storage,enabled},counts:{incoming,outgoing,unknownChats,outgoingChats,received,groups,uncertain,allowed,errors}|null}. כיבוי כל מצב => counts=null. אין שמות, טקסט, טלפונים או מזהים. רק Device כותב, רק Board קורא, אין list/delete. תצוגה עד 45 דקות בלבד. הכתיבה דורשת timestamp של השרת באותו commit.

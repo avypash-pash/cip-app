@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function exact(m, keys) {
+      return m is map && m.keys().hasAll(keys) && m.keys().hasOnly(keys);
+    }
+    function count(n) {
+      return n is int && n >= 0 && n <= 2147483647;
+    }
+    function valid(d) {
+      return exact(d, ['version','observedAt','updatedAt','status','counts'])
+        && d.version is int && d.version == 1
+        && d.observedAt is int
+        && d.observedAt >= request.time.toMillis() - 300000
+        && d.observedAt <= request.time.toMillis() + 300000
+        && d.updatedAt == request.time
+        && exact(d.status, ['access','listener','storage','enabled'])
+        && d.status.access is bool && d.status.listener is bool
+        && d.status.storage is bool && d.status.enabled is bool
+        && ((d.status.access && d.status.listener && d.status.storage && d.status.enabled)
+          ? (exact(d.counts, ['incoming','outgoing','unknownChats','outgoingChats',
+                              'received','groups','uncertain','allowed','errors'])
+             && count(d.counts.incoming) && count(d.counts.outgoing)
+             && count(d.counts.unknownChats) && count(d.counts.outgoingChats)
+             && count(d.counts.received) && count(d.counts.groups)
+             && count(d.counts.uncertain) && count(d.counts.allowed)
+             && count(d.counts.errors))
+          : d.counts == null);
+    }
+    match /connectAggregate/latest {
+      allow get: if request.auth != null
+        && request.auth.uid == '9jX6Ppig5UhZpK5ZKE47zJJbtx22';
+      allow create: if request.auth != null
+        && request.auth.uid == 'rSNM6gC7LGgNUU3hHjcT3XFVYvm2'
+        && valid(request.resource.data);
+      allow update: if request.auth != null
+        && request.auth.uid == 'rSNM6gC7LGgNUU3hHjcT3XFVYvm2'
+        && valid(request.resource.data)
+        && request.resource.data.observedAt > resource.data.observedAt;
+    }
+  }
+}

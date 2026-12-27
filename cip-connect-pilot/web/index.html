@@ -35,7 +35,7 @@ h1{font-size:30px;margin:25px 0 5px;letter-spacing:-.5px}h2{font-size:20px;margi
 <aside class="sidebar"><section class="panel side"><h2>תוצאות הבדיקה</h2><div id="diagnostics"></div><p>הספירה מבוססת על התראות בלבד; היא אינה רשימת השיחות המלאה.</p><button class="btn" id="refresh">רענון</button></section>
 <section class="panel side"><h2>פרטיות ובקרה</h2><p id="privacy">בדפדפן מוצגים נתוני הדגמה בלבד. הגישה להתראות תתאפשר באמצעות רכיב Android מקומי.</p><p>אין שליחת הודעות אוטומטית. הסרת התראה אינה הוכחה שנשלח מענה.</p><button class="btn danger hidden" id="clear">ניקוי נתוני הניסיון</button></section></aside>
 </main>
-<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.4.0 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
+<footer class="foot">C.I.P מחשבים תקשורת ואבטחה · גרסת ניסיון 0.4.1 · קליטת נתונים תלויה בהתראות שהטלפון מציג.</footer>
 </div>
 <script>
 (function(){
@@ -104,7 +104,7 @@ function renderConnection(){
    if(snapshot.access===false)controls.append(button('פתיחת הגדרות הרשאה','primary',()=>invoke('permission')));
    if(!granted||!listening||!storage||snapshot.enabled===null)controls.append(button('בדוק שוב','',pull));
    const cloud=snapshot.cloud;
-   const cloudLabel=cloud==='ok'?'תקציר אחרון נשלח: '+date(snapshot.cloudLast):cloud==='auth'?'מפתח סנכרון נדחה':cloud==='error'?'סנכרון נכשל':cloud==='pending'?'ממתין לסנכרון':'סנכרון ענן כבוי';
+   const cloudLabel=cloud==='ok'?'תקציר אחרון נשלח: '+date(snapshot.cloudLast):cloud==='auth'?'חיבור Firebase נדחה':cloud==='error'?'סנכרון נכשל':cloud==='pending'?'ממתין לסנכרון':'סנכרון ענן כבוי';
    el('privacy').textContent=cloudLabel+'. שמות וקטעי הודעות נשמרים במכשיר בלבד. בענן נשלחים מספרי סיכום רק לאחר אישור.';
    if(cloud==='off')controls.append(button('חיבור ענן','',()=>invoke('cloudConfigure')));
    else {controls.append(button('סנכרן עכשיו','',()=>invoke('cloudNow')),button('עדכון חיבור','',()=>invoke('cloudConfigure')),button('נתק ענן','',()=>invoke('cloudStop')));}

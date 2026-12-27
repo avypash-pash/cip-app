@@ -1,0 +1,1 @@
+{"name":"cip-connect-spark-rules-tests","private":true,"type":"module","scripts":{"test":"firebase emulators:exec --project demo-cip-connect --only firestore 'node --test rules.test.mjs'"},"devDependencies":{"firebase-tools":"13.35.1","@firebase/rules-unit-testing":"3.0.4","firebase":"10.14.1"}}

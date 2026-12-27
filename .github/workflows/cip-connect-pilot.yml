@@ -1,14 +1,14 @@
 name: C.I.P Connect pilot APK
 on:
   push:
-    branches: ['gpt/connect-sync-040']
+    branches: ['gpt/connect-spark-041']
     paths:
       - 'cip-connect-pilot/**'
       - '.github/workflows/cip-connect-pilot.yml'
 permissions:
   contents: read
 concurrency:
-  group: cip-connect-sync-040
+  group: cip-connect-spark-041
   cancel-in-progress: true
 jobs:
   build:
@@ -52,15 +52,35 @@ jobs:
         run: |
           gradle --no-daemon :app:assembleDebug :app:lintDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-Sync-0.4.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-Sync-0.4.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-Sync-0.4.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-Sync-0.4.0.apk
-          sha256sum dist/CIP-Connect-Sync-0.4.0.apk > dist/SHA256SUMS.txt
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-Spark-0.4.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-Spark-0.4.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-Spark-0.4.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-Spark-0.4.1.apk
+          sha256sum dist/CIP-Connect-Spark-0.4.1.apk > dist/SHA256SUMS.txt
           cp /tmp/cip-connect-desktop.png /tmp/cip-connect-mobile.png dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: CIP-Connect-Sync-0.4.0
+          name: CIP-Connect-Spark-0.4.1
           path: cip-connect-pilot/dist/
           if-no-files-found: error
           retention-days: 7
+
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cip-connect-pilot/firebase
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npm test

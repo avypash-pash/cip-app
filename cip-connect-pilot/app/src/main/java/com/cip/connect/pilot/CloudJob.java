@@ -5,9 +5,6 @@ import android.app.job.JobParameters;
 import android.app.job.JobService;
 import android.content.ComponentName;
 import org.json.JSONObject;
-import java.net.URL;
-import javax.net.ssl.HttpsURLConnection;
-import java.nio.charset.StandardCharsets;
 
 /** Only fixed aggregate counters are transmitted. No chat, text, name, phone or ID. */
 public final class CloudJob extends JobService {
@@ -15,29 +12,26 @@ public final class CloudJob extends JobService {
     @Override public boolean onStartJob(JobParameters params){
         int id=params.getJobId();
         Thread worker=new Thread(()->{
-            boolean retry=false; HttpsURLConnection conn=null;
+            boolean retry=false;
+            String generation=CloudSync.generation(this);
             try{
-                if(!CloudSync.configured(this))return;
-                String endpoint=CloudSync.endpoint(this),token=CloudSync.token(this);
-                if(!CloudSync.valid(endpoint,token))throw new IllegalStateException("invalid configuration");
-                JSONObject summary=summary();
-                if(Thread.currentThread().isInterrupted()||!CloudSync.configured(this)||!endpoint.equals(CloudSync.endpoint(this)))return;
-                conn=(HttpsURLConnection)new URL(endpoint).openConnection();
-                conn.setInstanceFollowRedirects(false);conn.setConnectTimeout(10000);conn.setReadTimeout(10000);
-                conn.setRequestMethod("POST");conn.setRequestProperty("Authorization","Bearer "+token);
-                conn.setRequestProperty("Content-Type","application/json");conn.setDoOutput(true);
-                byte[] bytes=summary.toString().getBytes(StandardCharsets.UTF_8);conn.setFixedLengthStreamingMode(bytes.length);
-                try(java.io.OutputStream out=conn.getOutputStream()){out.write(bytes);}
-                int code=conn.getResponseCode();
-                if(!Thread.currentThread().isInterrupted()&&CloudSync.configured(this)&&endpoint.equals(CloudSync.endpoint(this))){
-                    if(code==200)CloudSync.prefs(this).edit().putString("state","ok").putLong("last",System.currentTimeMillis()).apply();
-                    else if(code==401||code==403)CloudSync.prefs(this).edit().putString("state","auth").apply();
-                    else {CloudSync.prefs(this).edit().putString("state","error").apply();retry=code>=500;}
+                synchronized(CloudJob.class){
+                    if(Thread.currentThread().isInterrupted()||!CloudSync.current(this,generation))return;
+                    String project=CloudSync.project(this),key=CloudSync.apiKey(this);
+                    FirebaseWire.Session session=FirebaseWire.refresh(project,key,CloudSync.token(this,generation));
+                    if(Thread.currentThread().isInterrupted()||!CloudSync.rotate(this,generation,session.refreshToken))return;
+                    JSONObject data=summary();
+                    if(Thread.currentThread().isInterrupted()||!CloudSync.current(this,generation))return;
+                    FirebaseWire.upload(project,session.idToken,data);
+                    if(!Thread.currentThread().isInterrupted())CloudSync.report(this,generation,"ok",true);
                 }
-            }catch(Exception e){if(!Thread.currentThread().isInterrupted()&&CloudSync.configured(this)){CloudSync.prefs(this).edit().putString("state","error").apply();retry=true;}}
-            finally{if(conn!=null)conn.disconnect();if(running.remove(id,Thread.currentThread()))jobFinished(params,retry);}
+            }catch(FirebaseWire.Failure e){
+                if(!Thread.currentThread().isInterrupted())CloudSync.report(this,generation,e.status==400||e.status==401||e.status==403?"auth":"error",false);
+                retry=e.status==429||e.status>=500;
+            }catch(Exception e){if(!Thread.currentThread().isInterrupted()){CloudSync.report(this,generation,"error",false);retry=true;}}
+            finally{if(running.remove(id,Thread.currentThread()))jobFinished(params,retry);}
         },"cip-aggregate-sync");
-        // Android can run the periodic and manual job concurrently. Backend rejects older timestamps.
+        // Android can run the periodic and manual job concurrently. Firebase Rules reject older timestamps.
         running.put(id,worker);worker.start();return true;
     }
     @Override public boolean onStopJob(JobParameters params){
