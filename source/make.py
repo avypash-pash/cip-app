@@ -417,18 +417,19 @@ upd=('<script>(function(){window.CIP_BUILD="%s";var B=window.CIP_BUILD;'
 from integrate_smart import integrate_smart
 open('/home/claude/sa/dist/index.html','w',encoding='utf-8').write(integrate_smart(sk+out+upd+'<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>'))
 print('ok',len(sk+out))
+_legal=open('/home/claude/sa/src/legal.js',encoding='utf-8').read()
 # public quote-approval page (q.html)
 _q=open('/home/claude/sa/src/q.html',encoding='utf-8').read()
 if len(sys.argv)<2:
     _qp=open('/home/claude/sa/dist/qpub.js',encoding='utf-8').read().replace('</script','<\\/script')
 else:
     _qp="window.QPUBX={get:function(t){var p=JSON.parse(localStorage.getItem('fake-pub')||'{}');return Promise.resolve(p[t]||null)},update:function(t,o){var p=JSON.parse(localStorage.getItem('fake-pub')||'{}');if(!p[t])return Promise.reject(new Error('x'));if((p[t].status||'open')!=='open')return Promise.reject(new Error('denied'));Object.assign(p[t],o);localStorage.setItem('fake-pub',JSON.stringify(p));return Promise.resolve()}};"
-_q=_q.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp)
+_q=_q.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp).replace('/*LEGAL*/',_legal)
 open('/home/claude/sa/dist/q.html','w',encoding='utf-8').write(_q)
 
 _c=open('/home/claude/sa/src/c.html',encoding='utf-8').read()
 if len(sys.argv)>=2:
     _qp+=";"+open('/home/claude/sa/test/portalsim.js',encoding='utf-8').read()+";window.QPUBX.portal=function(n,d){return window.__portalSim(n,d,false)}"
     _qp+=";window.QPUBX.getc=function(t){var p=JSON.parse(localStorage.getItem('fake-pubc')||'{}');return Promise.resolve(p[t]||null)};window.QPUBX.req=function(o){var m=JSON.parse(localStorage.getItem('fake-reqs')||'{}');var id='r'+Date.now();m[id]=o;localStorage.setItem('fake-reqs',JSON.stringify(m));return Promise.resolve(id)};window.QPUBX.reqCancel=function(id){var m=JSON.parse(localStorage.getItem('fake-reqs')||'{}');if(m[id])m[id].status='withdrawn';localStorage.setItem('fake-reqs',JSON.stringify(m));return Promise.resolve()};"
-_c=_c.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp)
+_c=_c.replace('/*CFG*/',cfg).replace('/*QPUB*/',_qp).replace('/*LEGAL*/',_legal)
 open('/home/claude/sa/dist/c.html','w',encoding='utf-8').write(_c)
