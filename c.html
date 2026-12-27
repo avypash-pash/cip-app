@@ -41,6 +41,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 #prt{display:none}
 .rq textarea,.rq input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;color:var(--ink)}
 .rq textarea{min-height:96px;resize:vertical}
+.rq .kw{display:flex;gap:10px;margin-top:6px}.rq .kb{flex:1;font:inherit;font-weight:700;cursor:pointer;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}.rq .kb[aria-pressed=true]{background:var(--navy,#0f2a4a);border-color:var(--navy,#0f2a4a);color:#fff}
 .rq .sm2{font:inherit;font-weight:700;cursor:pointer;min-height:48px;width:100%;margin-top:12px;border-radius:14px;border:0;background:var(--red);color:#fff}
 .tk{font-weight:700;letter-spacing:-2px;color:#8a97a3}.tk.b{color:#1d7be0}
 .rr{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}.rr:first-of-type{border-top:0}
@@ -49,15 +50,14 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tr span{border-radius:10px;padding:6px 2px;text-align:center;font-size:.8rem;border:1.5px solid var(--line);color:var(--mut)}.tr span.d{border-color:#2f8f5b;color:#17603a}.tr span.c{border-color:#c98a12;color:#7a4f00;font-weight:700}
 .rp{background:#eef5fb;border-radius:12px;padding:10px 12px}
 .rr .del{font:inherit;cursor:pointer;min-height:40px;border-radius:12px;border:1.5px solid var(--red);background:#fff;color:var(--red);font-weight:600}
-.fl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 16px;margin-top:10px}
-.fs{position:relative;display:flex;gap:7px;align-items:center;min-height:42px;padding:6px 9px;border:1.5px solid var(--line);border-radius:11px;background:#f7f9fb;color:var(--mut);font-size:.84rem;line-height:1.2}
-.fs .mk{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #c3ccd5;background:#fff;display:grid;place-items:center;font-size:.7rem;font-weight:700;color:#fff}
-.fs .tx{min-width:0;overflow-wrap:anywhere}
-.fs:not(:last-child)::after{content:"\2039";position:absolute;inset-inline-end:-14px;top:50%;transform:translateY(-52%);width:12px;text-align:center;color:#a9b4bf;font-size:1.25rem;font-weight:700}
-.fs:nth-child(3n)::after{display:none}
-.fs.d{background:#eaf6ef;border-color:#9fd2b4;color:#17603a}.fs.d .mk{background:#2f8f5b;border-color:#2f8f5b}
-.fs.c{background:#fff4dc;border-color:#c98a12;color:#7a4f00;font-weight:700}.fs.c .mk{border-color:#c98a12}.fs.c .mk::after{content:"";width:8px;height:8px;border-radius:50%;background:#c98a12}
-@media(max-width:380px){.fl{grid-template-columns:repeat(2,minmax(0,1fr))}.fs:nth-child(3n)::after{display:block}.fs:nth-child(2n)::after{display:none}}
+.fl{display:flex;flex-wrap:wrap;row-gap:8px;margin-top:12px;padding-inline-end:12px}
+.fs{position:relative;display:flex;gap:6px;align-items:center;height:42px;padding:0 22px 0 26px;background:#e9edf1;color:#5b6b7c;font-size:.85rem;line-height:1.1;white-space:nowrap;clip-path:polygon(0 50%,15px 0,100% 0,calc(100% - 15px) 50%,100% 100%,15px 100%)}
+.fs+.fs{margin-inline-start:-11px}
+.fs .mk{flex:none;width:16px;height:16px;border-radius:50%;border:1.5px solid #a9b4bf;background:#fff;display:grid;place-items:center;font-size:.66rem;font-weight:700;color:#fff}
+.fs .tx{min-width:0}
+.fs.d{background:#cfe9db;color:#17603a}.fs.d .mk{background:#2f8f5b;border-color:#2f8f5b}
+.fs.c{background:#ffe2a0;color:#6b4300;font-weight:700}.fs.c .mk{border-color:#c98a12}.fs.c .mk::after{content:"";width:7px;height:7px;border-radius:50%;background:#c98a12}
+.fnote{margin-top:10px;color:#17603a;font-weight:600;font-size:.9rem}
 #gate{position:fixed;inset:0;z-index:50;overflow:auto;background:linear-gradient(180deg,#0b3552 0,#124466 38%,#f4f7fb 38%);display:flex;flex-direction:column;align-items:center;padding:max(28px,env(safe-area-inset-top,0px)) 18px 28px}
 #gate .gtop{color:#fff;text-align:center;margin:clamp(30px,9vh,90px) 0 20px}
 #gate .gtop b{display:block;font-size:1.4rem}#gate .gtop span{opacity:.8;font-size:.98rem}
@@ -1226,8 +1226,15 @@ firebase/app/dist/esm/index.esm.js:
 
   function flowCard(d){
     if (!d.flow || !d.flow.length) return null;
-    var cur = -1; d.flow.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
-    return el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }), el('div', { class: 'fl' }, d.flow.map(function(s, i){ return el('div', { class: 'fs ' + (s.d ? 'd' : i === cur ? 'c' : '') }, el('span', { class: 'mk', text: s.d ? '✓' : '' }), el('span', { class: 'tx', text: s.t })); })));
+    /* "מסירת פרטים" מתעדכן לבד ולכן לא מוצג; "חשבונית" מוצגת כשורת וי נפרדת ולא כשלב */
+    var steps = d.flow.filter(function(s){ return s.t !== 'מסירת פרטים' && s.t !== 'חשבונית'; });
+    var inv = d.flow.filter(function(s){ return s.t === 'חשבונית' && s.d; })[0];
+    if (!steps.length && !inv) return null;
+    var cur = -1; steps.forEach(function(s, i){ if (cur < 0 && !s.d) cur = i; });
+    var card = el('div', { class: 'card' }, el('h2', { text: 'שלבי העבודה' }));
+    if (steps.length) card.append(el('div', { class: 'fl' }, steps.map(function(s, i){ return el('div', { class: 'fs ' + (s.d ? 'd' : i === cur ? 'c' : '') }, el('span', { class: 'mk', text: s.d ? '✓' : '' }), el('span', { class: 'tx', text: s.t })); })));
+    if (inv) card.append(el('div', { class: 'fnote', text: '✓ חשבונית נשלחה' }));
+    return card;
   }
 
   var RQ_ST = ['התקבלה', 'בטיפול', 'נתאם איתך ביקור', 'טופלה'];
@@ -1265,20 +1272,23 @@ firebase/app/dist/esm/index.esm.js:
     if (sentFlag) return el('div', { class: 'card' }, el('h2', { text: 'הפנייה נשלחה' }), el('div', { class: 'empty', text: 'קיבלנו את הדיווח ונחזור אליך בהקדם. את הסטטוס אפשר לראות למעלה, בכרטיס "הפניות שלי".' }));
     var key = 'cip-rq-' + t, box = el('div', { class: 'card rq' }, el('h2', { text: 'דיווח על תקלה או בקשת שירות' }));
     var desc = el('textarea', { maxlength: '500', placeholder: 'מה קרה? למשל: מצלמה בחצר לא מציגה תמונה', 'aria-label': 'תיאור התקלה' }), ph = el('input', { type: 'tel', inputmode: 'tel', placeholder: 'טלפון לחזרה (לא חובה)', 'aria-label': 'טלפון' }), msg = el('div', { class: 'empty', text: '' });
+    var kind = '', kb = [['תקלה', 'זו תקלה'], ['בקשה חדשה', 'בקשה חדשה']].map(function(k){ var bt = el('button', { type: 'button', class: 'kb', text: k[1], 'aria-pressed': 'false' }); bt.addEventListener('click', function(){ kind = k[0]; kb.forEach(function(x){ x.setAttribute('aria-pressed', x === bt ? 'true' : 'false'); }); msg.textContent = ''; }); return bt; });
+    var kw = el('div', { class: 'kw', role: 'group', 'aria-label': 'סוג הפנייה' }, kb);
     var go = el('button', { type: 'button', class: 'sm2', text: 'שלח לטכנאי' });
     go.addEventListener('click', function(){
+      if (!kind) { msg.textContent = 'בחר: תקלה או בקשה חדשה.'; return; }
       var v = desc.value.trim(); if (v.length < 3) { msg.textContent = 'כתוב בכמה מילים מה קרה.'; return; }
       var last = 0; try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
       if (Date.now() - last < 60000) { msg.textContent = 'הפנייה נשלחה הרגע. אפשר לשלוח עוד אחת בעוד דקה.'; return; }
       go.disabled = true; msg.textContent = 'שולח…';
       var at = Date.now();
-      window.QPUBX.req({ token: t, desc: v.slice(0, 500), phone: ph.value.trim().slice(0, 30), name: String(d0.clientName || '').slice(0, 80), at: at, status: 'new' }).then(function(rid){
+      window.QPUBX.req({ token: t, desc: ('[' + kind + '] ' + v).slice(0, 520), phone: ph.value.trim().slice(0, 30), name: String(d0.clientName || '').slice(0, 80), at: at, status: 'new' }).then(function(rid){
         try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
-        if (rid) { var a = rqLocal(); a.push({ id: rid, at: at, d: v.slice(0, 500) }); rqLocalSet(a); }
+        if (rid) { var a = rqLocal(); a.push({ id: rid, at: at, d: ('[' + kind + '] ' + v).slice(0, 520) }); rqLocalSet(a); }
         sentFlag = true; render(d0);
       }, function(){ go.disabled = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או התקשר ישירות.'; });
     });
-    box.append(desc, ph, go, msg); return box;
+    box.append(kw, desc, ph, go, msg); return box;
   }
   var d0 = {};
   function unb64(b){ var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
