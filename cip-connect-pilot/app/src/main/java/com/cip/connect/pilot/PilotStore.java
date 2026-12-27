@@ -15,6 +15,9 @@ final class PilotStore extends SQLiteOpenHelper {
     static final String PREF="pilot_settings";
     private static volatile PilotStore instance;
     final SharedPreferences prefs;
+    // Listener callbacks and the activity are in the same app process. A persisted
+    // flag is stale after a process kill; start disconnected on each process start.
+    private volatile boolean listenerConnected;
     static PilotStore get(Context c) {
         if(instance==null) synchronized(PilotStore.class){if(instance==null)instance=new PilotStore(c.getApplicationContext());}
         return instance;
@@ -24,7 +27,12 @@ final class PilotStore extends SQLiteOpenHelper {
     }
     @Override public void onConfigure(SQLiteDatabase db) {
         super.onConfigure(db);
-        db.execSQL("PRAGMA secure_delete=ON");
+        // This PRAGMA returns a result row. execSQL is for non-query statements.
+        try(Cursor c=db.rawQuery("PRAGMA secure_delete=ON",null)){
+            if(!c.moveToFirst()||c.getInt(0)!=1){
+                throw new IllegalStateException("secure_delete unavailable");
+            }
+        }
     }
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE evidence(id TEXT PRIMARY KEY, chat TEXT NOT NULL, notice TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, time INTEGER NOT NULL, outgoing INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1)");
@@ -44,9 +52,10 @@ final class PilotStore extends SQLiteOpenHelper {
     }
     synchronized void touch(){prefs.edit().putLong("changed",System.currentTimeMillis()).apply();}
     synchronized void connected(boolean connected){
-        prefs.edit().putBoolean("connected",connected).apply();touch();
+        listenerConnected=connected;
     }
-    boolean connected(){return prefs.getBoolean("connected",false);}
+    boolean connected(){return listenerConnected;}
+    synchronized void checkStorage(){cleanup();}
     int countOf(String k){return prefs.getInt(k,0);}
     long changed(){return prefs.getLong("changed",0);}
     synchronized void save(String chatKey,String noticeKey,String name,String body,long time,boolean outgoing) {
