@@ -23,6 +23,7 @@ h1{margin:16px 0 0;font-size:1.45rem}
 h2{margin:0 0 6px;font-size:1.15rem}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
+.cam{margin-top:12px;padding:4px 14px 2px;background:#f5f8fb;border:1px solid var(--line);border-radius:14px}.cam .ch{font-weight:800;padding:10px 0 4px;color:var(--navy)}.cam .row:last-child{border-bottom:0}.ltr{direction:ltr;unicode-bidi:isolate}
 .k{color:var(--mut)}
 .v{direction:ltr;text-align:left;unicode-bidi:isolate;overflow-wrap:anywhere;display:flex;gap:8px;justify-content:flex-start;align-items:center;flex-wrap:wrap}
 .v.t{direction:rtl;text-align:right;unicode-bidi:normal}
@@ -339,6 +340,14 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     (d.sections || []).forEach(function(s){
       var c = el('div', { class: 'card' }, el('h2', { text: s.title || '' }));
       (s.rows || []).forEach(function(r){
+        var cm = !r.s && !r.e && /(^|· )(IP |משתמש |מס׳ סידורי )/.test(r.v || '');
+        if (cm) {
+          var gt = function(re){ var m = String(r.v).match(re); return m ? m[1] : ''; };
+          var cam = el('div', { class: 'cam' }, el('div', { class: 'ch', text: r.k }));
+          [['כתובת IP', gt(/IP (\S+)/)], ['שם משתמש', gt(/משתמש (\S+)/)], ['מס׳ סידורי', gt(/מס׳ סידורי (\S+)/)]].forEach(function(x){ if (x[1]) cam.append(el('div', { class: 'row' }, el('div', { class: 'k', text: x[0] }), el('div', { class: 'v' }, el('span', { class: 'ltr', text: x[1] })))); });
+          if (r.p) { var pv = el('div', { class: 'v' }); if (r.pe) pv.append(el('span', { text: '🔒 סיסמה מוגנת בקוד' })); else secret(r.p).forEach(function(x){ pv.append(x); }); cam.append(el('div', { class: 'row' }, el('div', { class: 'k', text: 'סיסמה' }), pv)); }
+          c.append(cam); return;
+        }
         var v = el('div', { class: 'v' });
         if (r.s && r.e) v.append(el('span', { text: '🔒 מוגן בקוד' }));
         else if (r.s) secret(r.v).forEach(function(x){ v.append(x); });
