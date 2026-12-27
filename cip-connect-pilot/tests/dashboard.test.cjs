@@ -26,7 +26,8 @@ const path=require('node:path');
   const nativePage=await browser.newPage({viewport:{width:400,height:850}});
   await nativePage.addInitScript(()=>{
     window.commands=[];
-    window.CIPNative={snapshot:()=>JSON.stringify({mode:'native',access:true,enabled:true,rows:[{name:'לקוח מבחן',body:'<img src=x onerror=alert(1)>',time:Date.now()-2000,outgoing:false,active:false,category:'הודעה'}],stats:{incoming:1,groups:5}}),command:x=>window.commands.push(x)};
+    window.nativeStatus={mode:'native',access:true,listenerConnected:true,storageReady:true,enabled:true,rows:[{name:'לקוח מבחן',body:'<img src=x onerror=alert(1)>',time:Date.now()-2000,outgoing:false,active:false,category:'הודעה'}],stats:{incoming:1,groups:5}};
+    window.CIPNative={snapshot:()=>JSON.stringify(window.nativeStatus),command:x=>window.commands.push(x)};
   });
   await nativePage.goto(url);assert.equal(await nativePage.locator('#mode').textContent(),'מקומי בטלפון');
   assert.equal(await nativePage.locator('.message').textContent(),'<img src=x onerror=alert(1)>');
@@ -34,6 +35,33 @@ const path=require('node:path');
   assert.match(await nativePage.locator('.evidence-note').textContent(),/לא ניתן לקבוע/);
   await nativePage.getByRole('button',{name:'השהיית המעקב'}).click();
   assert.deepEqual(await nativePage.evaluate(()=>window.commands),['pause']);
+  const status=async changes=>{
+    await nativePage.evaluate(changes=>Object.assign(window.nativeStatus,changes),changes);
+    await nativePage.locator('#refresh').click();
+  };
+  // DB failure must preserve a granted permission and hide fictitious zero metrics.
+  await status({access:true,listenerConnected:true,storageReady:false,enabled:false});
+  assert.match(await nativePage.locator('#connection-title').textContent(),/הרשאה אושרה.*תקלה באחסון/);
+  assert.equal(await nativePage.locator('#m-all').textContent(),'—');
+  assert.equal(await nativePage.getByRole('button',{name:'פתיחת הגדרות הרשאה'}).count(),0);
+  assert.equal(await nativePage.getByRole('button',{name:'הפעלת ניסיון'}).count(),0);
+  await status({access:true,listenerConnected:false,storageReady:true,enabled:false});
+  assert.match(await nativePage.locator('#connection-title').textContent(),/הרשאה אושרה.*ממתין לחיבור/);
+  assert.equal(await nativePage.getByRole('button',{name:'הפעלת ניסיון'}).count(),0);
+  await status({access:null,listenerConnected:null,storageReady:null,enabled:null});
+  assert.match(await nativePage.locator('#connection-title').textContent(),/לא ניתן לבדוק/);
+  assert.equal(await nativePage.locator('#m-all').textContent(),'—');
+  await status({access:false,listenerConnected:false,storageReady:true,enabled:false});
+  assert.match(await nativePage.locator('#connection-title').textContent(),/טרם ניתנה הרשאה/);
+  await nativePage.getByRole('button',{name:'פתיחת הגדרות הרשאה'}).click();
+  await status({access:true,listenerConnected:true,storageReady:true,enabled:false});
+  await nativePage.getByRole('button',{name:'הפעלת ניסיון'}).click();
+  assert.deepEqual(await nativePage.evaluate(()=>window.commands),['pause','permission','enable']);
+  // A broken bridge must not display a denied permission or demo data.
+  await nativePage.evaluate(()=>{window.CIPNative.snapshot=()=>{throw Error('bridge');};});
+  await nativePage.locator('#refresh').click();
+  assert.match(await nativePage.locator('#connection-title').textContent(),/לא ניתן לבדוק/);
+  assert.equal(await nativePage.locator('.item').count(),0);
   assert.equal(errors.length,0);assert.equal(network.length,0);
   await browser.close();
   console.log('HTML: desktop, mobile, filters, sorting, native adapter, safe text, offline network checks passed.');
