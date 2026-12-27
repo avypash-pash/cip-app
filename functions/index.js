@@ -307,3 +307,7 @@ exports.portalSetPw = onCall({ region: REGION, maxInstances: 5, cors: true }, as
   if (!r.ok) portalFail(r);
   return { ok: true, secrets: r.secrets, content: portalContent(r.content) };
 });
+
+
+// Standalone private boardroom reader; no change to existing exports.
+exports.boardRead = require('./boardroom-read').registerBoardRead({ admin, owner: OWNER_UID, region: REGION, claudeSecret: CLAUDE_KEY, model: CLAUDE.quick });
