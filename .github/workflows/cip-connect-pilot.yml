@@ -1,14 +1,14 @@
 name: C.I.P Connect pilot APK
 on:
   push:
-    branches: ['cip-connect-pilot']
+    branches: ['gpt/connect-permission-031']
     paths:
       - 'cip-connect-pilot/**'
       - '.github/workflows/cip-connect-pilot.yml'
 permissions:
   contents: read
 concurrency:
-  group: cip-connect-pilot
+  group: cip-connect-permission-031
   cancel-in-progress: true
 jobs:
   build:
@@ -45,20 +45,21 @@ jobs:
           npm install --no-save --ignore-scripts playwright@1.51.1
           export CHROMIUM_PATH="$(command -v google-chrome || command -v chromium || true)"
           if [ -z "$CHROMIUM_PATH" ]; then npx playwright install --with-deps chromium; fi
+          node tests/dashboard-state.test.cjs
           node tests/dashboard.test.cjs
       - name: Build and verify APK
         run: |
           gradle --no-daemon :app:assembleDebug :app:lintDebug
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-pilot-0.3.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-pilot-0.3.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-pilot-0.3.0.apk
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-pilot-0.3.0.apk
-          sha256sum dist/CIP-Connect-pilot-0.3.0.apk > dist/SHA256SUMS.txt
+          cp app/build/outputs/apk/debug/app-debug.apk dist/CIP-Connect-pilot-0.3.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs dist/CIP-Connect-pilot-0.3.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging dist/CIP-Connect-pilot-0.3.1.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions dist/CIP-Connect-pilot-0.3.1.apk
+          sha256sum dist/CIP-Connect-pilot-0.3.1.apk > dist/SHA256SUMS.txt
           cp /tmp/cip-connect-desktop.png /tmp/cip-connect-mobile.png dist/
       - uses: actions/upload-artifact@v4
         with:
-          name: CIP-Connect-pilot-0.3.0
+          name: CIP-Connect-pilot-0.3.1
           path: cip-connect-pilot/dist/
           if-no-files-found: error
           retention-days: 7
