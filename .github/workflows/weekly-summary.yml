@@ -1,0 +1,28 @@
+name: סיכום שבועי
+on:
+  schedule:
+    # יום שישי 10:00 ו־11:00 UTC = 12:00-14:00 בישראל. הסקריפט שולח פעם אחת בלבד, בין 12:00 ל־16:00 שעון ישראל.
+    - cron: '0 10 * * 5'
+    - cron: '0 11 * * 5'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'שלח עכשיו גם מחוץ ליום שישי (לבדיקה)'
+        type: boolean
+        default: false
+concurrency: weekly
+jobs:
+  weekly:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix notify --no-audit --no-fund
+      - run: node --test notify/weekly.test.mjs
+      - run: node notify/weekly.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: yCNMVCO9LpUBhpIspd65M7vdCRd2
+          FORCE: ${{ inputs.force && '1' || '0' }}
