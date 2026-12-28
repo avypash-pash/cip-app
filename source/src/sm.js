@@ -12,14 +12,14 @@
         bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m && m[1] === 'בדיקה' ? ' · בדיקה' : ''), ok(t)]; } },
         bSrv: { ic: 'refresh', lab: function(){ return ['בדיקת שרת מאובטח']; } },
         bPush: { ic: 'bell', lab: function(){ return ['התראות יומיות']; } },
-        bBackup: { ic: 'download' }, bRestore: { ic: 'restore' },
+        bBackup: { ic: 'download' }, bRestore: { ic: 'restore' }, bBin: { ic: 'trash' },
         bBkPw: { ic: 'lock', lab: function(t){ return ['סיסמת גיבוי', ok(t)]; } },
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
       if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bAKey']],
-        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
+        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
         var f = SM[b.id]; if (!f || b.querySelector(':scope > .smt')) return;
         var raw = (b.textContent || '').trim(), r = f.lab ? f.lab(raw) : [raw];

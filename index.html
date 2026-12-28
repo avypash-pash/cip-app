@@ -261,7 +261,7 @@ fieldset.sysf>legend{font-family:var(--f-head);padding:0 6px;color:var(--blue)}
 .qpick{display:flex;gap:8px;margin-bottom:12px;max-width:520px}
 .qpick select{flex:1;min-width:0}
 #catalog{margin-bottom:14px}
-.catrow,.catadd{display:grid;grid-template-columns:1fr 120px 100px 100px auto;gap:8px;align-items:end;margin-bottom:6px}
+.catrow,.catadd{display:grid;grid-template-columns:1fr 120px 76px 100px 100px auto;gap:8px;align-items:end;margin-bottom:6px}
 .catrow{align-items:center}
 #catalog .row{display:flex;gap:10px;margin-top:12px}
 .qtot{display:flex;gap:6px 18px;flex-wrap:wrap;align-items:center;margin:10px 0}
@@ -676,7 +676,7 @@ label{color:var(--accent)}
 .pjadd{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .pjadd select{flex:1 1 160px;min-width:0}
 .thlist li{display:flex;justify-content:space-between;gap:8px;align-items:center}
-@media(max-width:560px){.pjcard .pjtop{grid-template-columns:1fr}.pjnums{grid-template-columns:repeat(2,1fr)}.catrow,.catadd{grid-template-columns:1fr 1fr 1fr auto}.catrow>:first-child,.catadd>:first-child{grid-column:1/-1}}
+@media(max-width:560px){.pjcard .pjtop{grid-template-columns:1fr}.pjnums{grid-template-columns:repeat(2,1fr)}.catrow,.catadd{grid-template-columns:repeat(4,minmax(0,1fr))}.catrow>:first-child,.catadd>:first-child,.catrow>:last-child,.catadd>:last-child{grid-column:1/-1}}
 .pjnc[hidden],#pjNewWrap[hidden]{display:none!important}
 #thProj li,#thLog li{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
 #thProj li b,#thLog li b{margin-inline-start:auto}
@@ -813,6 +813,7 @@ details.more[open]>summary{margin-bottom:12px}
           <button class="btn sm" id="bLock" type="button">כניסה וסיסמה</button>
           <button class="btn sm" id="bBackup" type="button">גיבוי</button>
           <button class="btn sm" id="bRestore" type="button">שחזור</button>
+          <button class="btn sm" id="bBin" type="button">סל מחזור</button>
           <button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>
           <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>
           <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>
@@ -857,6 +858,7 @@ details.more[open]>summary{margin-bottom:12px}
     <form class="catadd" id="catForm" autocomplete="off">
       <div><label for="cName">שם מוצר</label><input id="cName" placeholder="למשל: מצלמת IP 4MP"></div>
       <div><label for="cSku">מק״ט</label><input id="cSku" class="ltr" maxlength="60" placeholder="למשל: R650" autocomplete="off"></div>
+      <div><label for="cPack">יח׳ באריזה</label><input id="cPack" class="ltr" inputmode="numeric" maxlength="4" placeholder="1" autocomplete="off"></div>
       <div><label for="cPrice">מחיר מכירה (₪)</label><input id="cPrice" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
       <div><label for="cCost">מחיר עלות (₪)</label><input id="cCost" type="number" min="0" step="any" inputmode="decimal" class="ltr"></div>
       <button class="btn primary" type="submit">הוסף</button>
@@ -3374,6 +3376,7 @@ firebase/app/dist/esm/index.esm.js:
     lsSave(); return Promise.resolve();
   }
   function remove(kind, id){
+    try { if (typeof binPut === 'function') binPut(kind, id); } catch (e) {}
     S[kind].delete(id);
     renderAll();
     if (kind !== 'settings') scheduleDrive();
@@ -3915,6 +3918,7 @@ firebase/app/dist/esm/index.esm.js:
     if (!mine.length) dt.append(h('li', { class: 'empty', text: 'אין משימות מקושרות. אפשר לקשר משימה ללקוח בלשונית משימות.' }));
     mine.forEach(function(t){ dt.append(taskRow(t, now)); });
     try { if (typeof rfRender === 'function') rfRender(dt, mine, c.id); } catch (e) {}
+    try { if (typeof rfSuggest === 'function') rfSuggest(dt, mine, c.id); } catch (e) {}
     try { if (typeof fieldClientHistory === 'function') fieldClientHistory(c); } catch (e) {}
     try { if (typeof fieldClientBar === 'function') fieldClientBar(c); } catch (e) {}
   }
@@ -4110,7 +4114,7 @@ firebase/app/dist/esm/index.esm.js:
     return [
       { sel: '#editor', name: 'כרטיס הלקוח', dirty: function(){ return EDIT.dirty; }, save: function(){ var f = $('#editor'); if (!$('#eName').value.trim()) { toast('חסר שם לקוח'); $('#eName').focus(); return false; } f.requestSubmit(); return true; }, discard: function(){ closeEditor(); } },
       { sel: '#settings', fl: 1, name: 'פרטי העסק', dirty: function(){ return GD['#settings']; }, save: sub('#settings'), discard: function(){ $('#settings').hidden = true; GD['#settings'] = false; } },
-      { sel: '#catForm', fl: 1, name: 'המוצר החדש', dirty: function(){ return !!($('#cName').value.trim() || $('#cPrice').value || $('#cCost').value || $('#cSku').value.trim()); }, save: function(){ if (!$('#cName').value.trim() || $('#cPrice').value === '') { toast('הזן שם ומחיר'); return false; } $('#catForm').requestSubmit(); return true; }, discard: rst('#catForm') },
+      { sel: '#catForm', fl: 1, name: 'המוצר החדש', dirty: function(){ return !!($('#cName').value.trim() || $('#cPrice').value || $('#cCost').value || $('#cSku').value.trim() || $('#cPack').value.trim()); }, save: function(){ if (!$('#cName').value.trim() || $('#cPrice').value === '') { toast('הזן שם ומחיר'); return false; } $('#catForm').requestSubmit(); return true; }, discard: rst('#catForm') },
       { sel: '#taskForm', name: 'המשימה החדשה', dirty: function(){ return GD['#taskForm']; }, save: sub('#taskForm'), discard: rst('#taskForm', function(){ $('#newTaskBox').hidden = true; }) },
       { sel: '#quoteForm', name: 'הצעת המחיר', dirty: function(){ return GD['#quoteForm']; }, save: sub('#quoteForm'), discard: function(){ GD['#quoteForm'] = false; QS.dirty = false; try { resetQuote(); } catch (e) {} } },
       { sel: '#debtForm', name: 'החוב', dirty: function(){ return GD['#debtForm']; }, save: sub('#debtForm'), discard: rst('#debtForm') },
@@ -4919,7 +4923,7 @@ firebase/app/dist/esm/index.esm.js:
             if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'זה ימחק את מה שיש באתר ויטען את הגיבוי. לחץ שוב לאישור'; return; }
             box.hidden = true; toast('מנקה ומשחזר…');
             var kinds = ['clients', 'tasks', 'products', 'quotes', 'debts', 'projects', 'tithe'];
-            for (var ki = 0; ki < kinds.length; ki++) { var ids = Array.from(S[kinds[ki]].keys()); for (var ii = 0; ii < ids.length; ii++) await remove(kinds[ki], ids[ii]); }
+            for (var ki = 0; ki < kinds.length; ki++) { var ids = Array.from(S[kinds[ki]].keys()); for (var ii = 0; ii < ids.length; ii++) BIN.off = true; try { await remove(kinds[ki], ids[ii]); } finally { BIN.off = false; } }
             for (var i = 0; i < cl.length; i++) await save('clients', cl[i]);
             for (var j = 0; j < tk.length; j++) await save('tasks', tk[j]);
             for (var k = 0; k < st.length; k++) await save('settings', st[k]);
@@ -6352,6 +6356,17 @@ firebase/app/dist/esm/index.esm.js:
     if (nn) for (i = 0; i < all.length; i++) { p = all[i]; if (impNorm(p.name) === nn) return p; }
     return null;
   }
+  /* יחידות באריזה: עלות ליחידה = מחיר השורה לחלק לגודל האריזה. אם בקובץ אין גודל אריזה אבל במוצר יש,
+     נבחר את הפירוש (מחיר יחידה או מחיר אריזה) הקרוב יותר לעלות הקיימת */
+  function impUnit(it, ex){
+    var packN = it.pack || 0, unitCost = it.cost;
+    if (packN > 1) unitCost = it.cost / packN;
+    else if (ex && Number(ex.pack) > 1 && ex.cost != null && Number(ex.cost) > 0) {
+      var perUnit = it.cost / Number(ex.pack);
+      if (Math.abs(perUnit - Number(ex.cost)) < Math.abs(it.cost - Number(ex.cost))) { unitCost = perUnit; packN = Number(ex.pack); }
+    }
+    return Object.assign({}, it, { cost: Math.round(unitCost * 100) / 100, pack: packN });
+  }
   function impParse(txt){
     var j; try { j = JSON.parse(txt); } catch (e) { return null; }
     if (!j || j.type !== 'cip-invoice-import' || Number(j.version) !== 1 || !Array.isArray(j.items)) return null;
@@ -6359,7 +6374,8 @@ firebase/app/dist/esm/index.esm.js:
     j.items.slice(0, 500).forEach(function(x){
       if (!x) return; var name = impStr(x.name), sku = impStr(x.sku, 60), cost = impNum(x.cost);
       if (!name && !sku) return; if (cost === null) return;
-      items.push({ sku: sku, name: name || sku, qty: impNum(x.qty) || 1, cost: cost });
+      var pk = Math.floor(impNum(x.packSize != null ? x.packSize : (x.unitsPerPack != null ? x.unitsPerPack : x.pack)) || 0);
+      items.push({ sku: sku, name: name || sku, qty: impNum(x.qty) || 1, cost: cost, pack: pk > 1 && pk <= 1000 ? pk : 0 });
     });
     return { supplier: impStr(j.supplier, 60), invoice: impStr(j.invoice, 60), date: impStr(j.date, 20), total: impNum(j.total), items: items };
   }
@@ -6396,6 +6412,7 @@ firebase/app/dist/esm/index.esm.js:
         keys[key] = 1; res.files++;
         inv.items.forEach(function(it){
           var ex = impMatch(it, created);
+          it = impUnit(it, ex);
           if (ex) {
             var oldC = ex.cost == null ? null : Number(ex.cost);
             if (oldC === null || Math.abs(oldC - it.cost) > 0.005) {
@@ -6408,6 +6425,7 @@ firebase/app/dist/esm/index.esm.js:
             return;
           }
           var np2 = { id: newId(), name: it.name, price: 0, cost: it.cost, sku: it.sku, needsPrice: true, supplier: inv.supplier, lastInvoice: inv.supplier + ' ' + inv.invoice, createdAt: Date.now() };
+          if (it.pack > 1) np2.pack = it.pack;
           created.push(np2); save('products', np2); res.added.push(np2.id);
         });
       }
@@ -6461,6 +6479,25 @@ firebase/app/dist/esm/index.esm.js:
     if (window.GDRV && window.GDRV.has()) go();
     else if (seen) document.addEventListener('click', function f(){ document.removeEventListener('click', f, true); go(); }, true);
   })();
+  /* תיקון חד־פעמי לבקשת המשתמש (28.12.2026): עלות רמקול R650 היא 179.50 ליחידה (359 הוא מחיר הזוג), באריזה של 2.
+     רץ פעם אחת בלבד, רק אם נמצא מוצר אחד בדיוק עם מק״ט R650 ועלות 359, ולא נוגע בשום דבר אחר */
+  function impFixR650(){
+    try {
+      var FIX = 'cip-fix-r650-v1';
+      if (typeof loaded !== 'undefined' && !loaded) return;
+      if (S.settings.has(FIX)) return;
+      var hits = Array.from(S.products.values()).filter(function(p){ return impNorm(p.sku) === 'r650'; });
+      if (hits.length !== 1) return;
+      var p = hits[0];
+      if (Number(p.cost) === 359) {
+        var np = Object.assign({}, p, { cost: 179.5, pack: 2, costLast: { from: 359, to: 179.5, pct: -50, supplier: p.supplier || '', invoice: 'תיקון ידני: מחיר זוג', at: Date.now() } });
+        save('products', np);
+        toast('עלות הרמקול R650 עודכנה ל-179.50 ליחידה');
+      }
+      if (Number(p.cost) === 359 || Number(p.cost) === 179.5) save('settings', { id: FIX, kind: 'cip-fix-v1', at: Date.now() });
+    } catch (e) {}
+  }
+  setTimeout(impFixR650, 14000);
   /* ---------- טיוטות הצעה מסיכום פגישה (סוכן ב-Claude כותב קובץ quote-*.json לדרייב) ---------- */
   var QD = {};
   /* every draft is its own settings doc "qd-<file id>", so nothing can overwrite another; state: new / opened / done */
@@ -7209,14 +7246,14 @@ firebase/app/dist/esm/index.esm.js:
         bEZ: { ic: 'doc', lab: function(t){ var m = t.match(/\(([^)]+)\)/); return ['EasyCount' + (m && m[1] === 'בדיקה' ? ' · בדיקה' : ''), ok(t)]; } },
         bSrv: { ic: 'refresh', lab: function(){ return ['בדיקת שרת מאובטח']; } },
         bPush: { ic: 'bell', lab: function(){ return ['התראות יומיות']; } },
-        bBackup: { ic: 'download' }, bRestore: { ic: 'restore' },
+        bBackup: { ic: 'download' }, bRestore: { ic: 'restore' }, bBin: { ic: 'trash' },
         bBkPw: { ic: 'lock', lab: function(t){ return ['סיסמת גיבוי', ok(t)]; } },
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
       if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bSmart', 'bAKey']],
-        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
+        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
         var f = SM[b.id]; if (!f || b.querySelector(':scope > .smt')) return;
         var raw = (b.textContent || '').trim(), r = f.lab ? f.lab(raw) : [raw];
@@ -8305,6 +8342,96 @@ function rfRender(list,tasks,clientId){
   list.prepend(box);
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaultKey,rfCollect:rfCollect,rfRender:rfRender};
+  /* ---------- סל מחזור: כל מחיקה נשמרת 30 יום ואפשר לשחזר אותה ---------- */
+  var BIN = { kind: 'cip-bin-v1', days: 30, maxBytes: 600000, kinds: { clients: 'לקוח', tasks: 'משימה', products: 'מוצר', quotes: 'הצעה', debts: 'חוב', projects: 'פרויקט', settings: 'ביקור שטח' }, purged: false, off: false };
+  function binOk(kind, obj){
+    if (!BIN.kinds[kind] || !obj) return false;
+    if (kind === 'settings') return obj.kind === 'cip-field-visit-v1';
+    return true;
+  }
+  function binLabel(e){
+    var o = e.obj || {}, k = e.from;
+    if (k === 'clients') return o.name || 'לקוח';
+    if (k === 'tasks') return o.title || 'משימה';
+    if (k === 'products') return o.name || 'מוצר';
+    if (k === 'quotes') { var c = o.clientId && S.clients.get(o.clientId); return (c && c.name ? c.name : 'הצעה') + (o.number ? ' · ' + o.number : ''); }
+    if (k === 'debts') return o.name || o.title || o.who || 'חוב';
+    if (k === 'projects') return o.name || o.title || 'פרויקט';
+    if (k === 'settings') return typeof fieldName === 'function' ? fieldName(o.clientId) : 'ביקור';
+    return 'פריט';
+  }
+  /* נקרא לפני כל מחיקה. לא זורק שגיאה ולא חוסם את המחיקה */
+  function binPut(kind, id){
+    try {
+      if (BIN.off) return;
+      var obj = S[kind] && S[kind].get(id);
+      if (!binOk(kind, obj)) return;
+      var copy = JSON.parse(JSON.stringify(obj));
+      if (JSON.stringify(copy).length > BIN.maxBytes) return;
+      var rec = { id: 'cip-bin-' + kind + '-' + id, kind: BIN.kind, from: kind, obj: copy, at: Date.now() };
+      S.settings.set(rec.id, rec);
+      if (repo) repo.settings.doc(rec.id).set(rec).catch(function(){});
+      else lsSave();
+    } catch (e) {}
+  }
+  function binList(){
+    return Array.from(S.settings.values()).filter(function(x){ return x && x.kind === BIN.kind && x.obj; }).sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
+  }
+  function binDrop(id){ remove('settings', id); }
+  function binPurge(){
+    var cut = Date.now() - BIN.days * 864e5;
+    binList().forEach(function(e){ if ((e.at || 0) < cut) binDrop(e.id); });
+    Array.from(S.settings.values()).forEach(function(x){ if (x && x.kind === BIN.kind && !x.obj) binDrop(x.id); });
+  }
+  function binRestore(e){
+    var o = JSON.parse(JSON.stringify(e.obj));
+    if (!binOk(e.from, o)) { toast('לא ניתן לשחזר פריט זה'); return; }
+    if (e.from !== 'settings' && S[e.from] && S[e.from].has(o.id)) { toast('פריט עם אותו מזהה כבר קיים'); return; }
+    save(e.from, o); binDrop(e.id);
+    toast('שוחזר: ' + binLabel(e));
+  }
+  function binOpen(){
+    if (typeof fieldDialog !== 'function') return;
+    var dlg = fieldDialog('סל מחזור'); if (!dlg) return;
+    var box = h('div', { class: 'bin-list' });
+    dlg.box.append(h('div', { class: 'fd-sub', text: 'מחיקות נשמרות כאן ' + BIN.days + ' ימים ואז נמחקות סופית.' }), box);
+    function paint(){
+      box.textContent = '';
+      var items = binList();
+      if (!items.length) { box.append(h('div', { class: 'fd-sub', text: 'הסל ריק' })); return; }
+      items.forEach(function(e){
+        var left = Math.max(0, BIN.days - Math.floor((Date.now() - (e.at || 0)) / 864e5));
+        box.append(h('div', { class: 'fd-card' },
+          h('div', { class: 'fd-row' }, h('b', { text: binLabel(e) }), h('span', { class: 'fd-tag', text: BIN.kinds[e.from] || 'פריט' })),
+          h('div', { class: 'fd-sub', text: 'נמחק ' + new Date(e.at || 0).toLocaleDateString('he-IL') + ' · יימחק סופית בעוד ' + left + ' ימים' }),
+          h('div', { class: 'fd-actions' },
+            h('button', { class: 'btn fd-primary', type: 'button', text: 'שחזר', on: { click: function(){ binRestore(e); paint(); } } }),
+            confirmBtn('מחק סופית', function(){ binDrop(e.id); paint(); }, 'ghost'))));
+      });
+    }
+    paint();
+  }
+  (function(){
+    var b = document.getElementById('bBin');
+    if (b && !b.dataset.binOn) { b.dataset.binOn = '1'; b.addEventListener('click', function(){ try { var m = document.getElementById('menu'); if (m) m.open = false; } catch (e) {} binOpen(); }); }
+    setTimeout(function(){ try { if (!BIN.purged && typeof loaded !== 'undefined' && loaded) { BIN.purged = true; binPurge(); } } catch (e) {} }, 12000);
+  })();
+  /* ---------- תקלות חוזרות: המלצה לפתוח הצעת מחיר ללקוח (לא שולח ולא מפיק כלום) ---------- */
+  function rfSuggest(list, tasks, clientId){
+    try {
+      if (!list || typeof rfCollect !== 'function') return;
+      var box = list.firstElementChild;
+      if (!box || !/חשד לתקלות חוזרות/.test(box.textContent || '') || box.querySelector('.rf-suggest')) return;
+      var found = rfCollect(tasks, clientId); if (!found.groups.length) return;
+      var c = S.clients.get(clientId); if (!c) return;
+      if (typeof fieldCss === 'function') fieldCss();
+      var top = found.groups[0], n = top.entries.length;
+      box.append(h('div', { class: 'rf-suggest fd-card' },
+        h('b', { text: 'המלצה' }),
+        h('div', { class: 'fd-sub', text: 'התקלה "' + top.title + '" חזרה ' + n + ' פעמים. במקום עוד קריאת שירות, שווה לבדוק את שורש התקלה ולשקול להציע ללקוח החלפה או שדרוג של הציוד.' }),
+        h('div', { class: 'fd-actions' }, h('button', { class: 'btn fd-primary', type: 'button', text: 'פתח הצעת מחיר ללקוח', on: { click: function(){ openQuote(c); } } }))));
+    } catch (e) {}
+  }
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -9817,13 +9944,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   /* ---------- product catalog ---------- */
   var catSig = null, catSkip = false;
   function prodList(){ return Array.from(S.products.values()).sort(function(a, b){ return (a.name || '').localeCompare(b.name || '', 'he'); }); }
-  function addProduct(name, price, cost, sku){
+  function addProduct(name, price, cost, sku, pack){
     name = (name || '').trim(); price = Number(price);
     if (!name || !(price >= 0)) return false;
     var ex = prodList().filter(function(p){ return p.name === name; })[0];
     var upd = { name: name, price: price };
     if (cost !== undefined && cost !== '' && cost !== null && Number(cost) >= 0) upd.cost = Number(cost);
     var sk = String(sku == null ? '' : sku).trim().slice(0, 60); if (sk) upd.sku = sk;
+    var pk = Math.floor(Number(pack)); if (pk > 1 && pk <= 1000) upd.pack = pk;
     save('products', Object.assign({}, ex || { id: newId(), createdAt: Date.now() }, upd));
     return true;
   }
@@ -9931,7 +10059,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 
   function renderCatalog(force){
     var list = prodList();
-    var sig = list.map(function(p){ return p.id + '|' + p.name + '|' + p.price + '|' + p.cost + '|' + p.sku; }).join(';');
+    var sig = list.map(function(p){ return p.id + '|' + p.name + '|' + p.price + '|' + p.cost + '|' + p.sku + '|' + p.pack; }).join(';');
     if (sig === catSig && !force) return;
     catSig = sig;
     var dlst = $('#prodList'), pick = $('#qProd'), cur = pick.value;
@@ -9953,18 +10081,20 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       if (p.needsPrice) { pr.style.borderColor = '#d9534f'; pr.placeholder = 'צריך מחיר'; }
       if (p.costLast) { cs.title = 'עודכנה מחשבונית ספק ' + (p.costLast.supplier || '') + ': ' + (p.costLast.from == null ? '' : p.costLast.from + ' ← ') + p.costLast.to; }
       var sk = h('input', { class: 'ltr', value: p.sku || '', maxlength: '60', placeholder: 'מק״ט', 'aria-label': 'מק״ט' });
+      var pk = h('input', { class: 'ltr', value: p.pack > 1 ? String(p.pack) : '', inputmode: 'numeric', maxlength: '4', placeholder: 'באריזה', 'aria-label': 'יחידות באריזה' });
       var commit = function(){
-        var name = n.value.trim(), price = Number(pr.value), cost = cs.value === '' ? null : Number(cs.value), sku = sk.value.trim().slice(0, 60);
+        var name = n.value.trim(), price = Number(pr.value), cost = cs.value === '' ? null : Number(cs.value), sku = sk.value.trim().slice(0, 60), pack = Math.floor(Number(pk.value)) > 1 ? Math.min(1000, Math.floor(Number(pk.value))) : 0;
         if (!name || pr.value === '' || !(price >= 0) || (cost !== null && !(cost >= 0))) { toast('שם ומחיר נדרשים'); renderCatalog(true); return; }
-        if (name === p.name && price === Number(p.price) && cost === (p.cost == null ? null : Number(p.cost)) && sku === (p.sku || '')) return;
+        if (name === p.name && price === Number(p.price) && cost === (p.cost == null ? null : Number(p.cost)) && sku === (p.sku || '') && pack === (p.pack > 1 ? Number(p.pack) : 0)) return;
         catSkip = true;
         var np = Object.assign({}, p, { name: name, price: price }); if (price > 0) delete np.needsPrice;
         if (cost === null) delete np.cost; else np.cost = cost;
         if (sku) np.sku = sku; else delete np.sku;
+        if (pack) np.pack = pack; else delete np.pack;
         save('products', np);
       };
-      n.addEventListener('change', commit); sk.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);
-      box.append(h('div', { class: 'catrow' }, n, sk, pr, cs, confirmBtn('מחק', function(){ remove('products', p.id); })));
+      n.addEventListener('change', commit); sk.addEventListener('change', commit); pk.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);
+      box.append(h('div', { class: 'catrow' }, n, sk, pk, pr, cs, confirmBtn('מחק', function(){ remove('products', p.id); })));
     });
   }
   $('#bCatalog').addEventListener('click', function(){
@@ -9976,7 +10106,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   $('#catForm').addEventListener('submit', function(e){
     e.preventDefault();
     if (!$('#cName').value.trim() || $('#cPrice').value === '') { toast('הזן שם ומחיר'); return; }
-    if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value, $('#cSku').value)) { $('#cName').value = ''; $('#cSku').value = ''; $('#cPrice').value = ''; $('#cCost').value = ''; $('#cName').focus(); }
+    if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value, $('#cSku').value, $('#cPack').value)) { $('#cName').value = ''; $('#cSku').value = ''; $('#cPack').value = ''; $('#cPrice').value = ''; $('#cCost').value = ''; $('#cName').focus(); }
   });
   $('#qAddProd').addEventListener('click', function(){
     var p = S.products.get($('#qProd').value);
@@ -10906,4 +11036,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261228-1441";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261228-2210";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -42,6 +42,17 @@
     if (nn) for (i = 0; i < all.length; i++) { p = all[i]; if (impNorm(p.name) === nn) return p; }
     return null;
   }
+  /* יחידות באריזה: עלות ליחידה = מחיר השורה לחלק לגודל האריזה. אם בקובץ אין גודל אריזה אבל במוצר יש,
+     נבחר את הפירוש (מחיר יחידה או מחיר אריזה) הקרוב יותר לעלות הקיימת */
+  function impUnit(it, ex){
+    var packN = it.pack || 0, unitCost = it.cost;
+    if (packN > 1) unitCost = it.cost / packN;
+    else if (ex && Number(ex.pack) > 1 && ex.cost != null && Number(ex.cost) > 0) {
+      var perUnit = it.cost / Number(ex.pack);
+      if (Math.abs(perUnit - Number(ex.cost)) < Math.abs(it.cost - Number(ex.cost))) { unitCost = perUnit; packN = Number(ex.pack); }
+    }
+    return Object.assign({}, it, { cost: Math.round(unitCost * 100) / 100, pack: packN });
+  }
   function impParse(txt){
     var j; try { j = JSON.parse(txt); } catch (e) { return null; }
     if (!j || j.type !== 'cip-invoice-import' || Number(j.version) !== 1 || !Array.isArray(j.items)) return null;
@@ -49,7 +60,8 @@
     j.items.slice(0, 500).forEach(function(x){
       if (!x) return; var name = impStr(x.name), sku = impStr(x.sku, 60), cost = impNum(x.cost);
       if (!name && !sku) return; if (cost === null) return;
-      items.push({ sku: sku, name: name || sku, qty: impNum(x.qty) || 1, cost: cost });
+      var pk = Math.floor(impNum(x.packSize != null ? x.packSize : (x.unitsPerPack != null ? x.unitsPerPack : x.pack)) || 0);
+      items.push({ sku: sku, name: name || sku, qty: impNum(x.qty) || 1, cost: cost, pack: pk > 1 && pk <= 1000 ? pk : 0 });
     });
     return { supplier: impStr(j.supplier, 60), invoice: impStr(j.invoice, 60), date: impStr(j.date, 20), total: impNum(j.total), items: items };
   }
@@ -86,6 +98,7 @@
         keys[key] = 1; res.files++;
         inv.items.forEach(function(it){
           var ex = impMatch(it, created);
+          it = impUnit(it, ex);
           if (ex) {
             var oldC = ex.cost == null ? null : Number(ex.cost);
             if (oldC === null || Math.abs(oldC - it.cost) > 0.005) {
@@ -98,6 +111,7 @@
             return;
           }
           var np2 = { id: newId(), name: it.name, price: 0, cost: it.cost, sku: it.sku, needsPrice: true, supplier: inv.supplier, lastInvoice: inv.supplier + ' ' + inv.invoice, createdAt: Date.now() };
+          if (it.pack > 1) np2.pack = it.pack;
           created.push(np2); save('products', np2); res.added.push(np2.id);
         });
       }
@@ -151,3 +165,22 @@
     if (window.GDRV && window.GDRV.has()) go();
     else if (seen) document.addEventListener('click', function f(){ document.removeEventListener('click', f, true); go(); }, true);
   })();
+  /* תיקון חד־פעמי לבקשת המשתמש (28.12.2026): עלות רמקול R650 היא 179.50 ליחידה (359 הוא מחיר הזוג), באריזה של 2.
+     רץ פעם אחת בלבד, רק אם נמצא מוצר אחד בדיוק עם מק״ט R650 ועלות 359, ולא נוגע בשום דבר אחר */
+  function impFixR650(){
+    try {
+      var FIX = 'cip-fix-r650-v1';
+      if (typeof loaded !== 'undefined' && !loaded) return;
+      if (S.settings.has(FIX)) return;
+      var hits = Array.from(S.products.values()).filter(function(p){ return impNorm(p.sku) === 'r650'; });
+      if (hits.length !== 1) return;
+      var p = hits[0];
+      if (Number(p.cost) === 359) {
+        var np = Object.assign({}, p, { cost: 179.5, pack: 2, costLast: { from: 359, to: 179.5, pct: -50, supplier: p.supplier || '', invoice: 'תיקון ידני: מחיר זוג', at: Date.now() } });
+        save('products', np);
+        toast('עלות הרמקול R650 עודכנה ל-179.50 ליחידה');
+      }
+      if (Number(p.cost) === 359 || Number(p.cost) === 179.5) save('settings', { id: FIX, kind: 'cip-fix-v1', at: Date.now() });
+    } catch (e) {}
+  }
+  setTimeout(impFixR650, 14000);

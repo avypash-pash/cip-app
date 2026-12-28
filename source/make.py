@@ -44,7 +44,7 @@ rep("""          h('button', { class: 'btn', type: 'button', text: 'ביטול',
             if (!b.dataset.ok) { b.dataset.ok = '1'; b.textContent = 'זה ימחק את מה שיש באתר ויטען את הגיבוי. לחץ שוב לאישור'; return; }
             box.hidden = true; toast('מנקה ומשחזר…');
             var kinds = ['clients', 'tasks', 'products', 'quotes', 'debts', 'projects', 'tithe'];
-            for (var ki = 0; ki < kinds.length; ki++) { var ids = Array.from(S[kinds[ki]].keys()); for (var ii = 0; ii < ids.length; ii++) await remove(kinds[ki], ids[ii]); }
+            for (var ki = 0; ki < kinds.length; ki++) { var ids = Array.from(S[kinds[ki]].keys()); for (var ii = 0; ii < ids.length; ii++) BIN.off = true; try { await remove(kinds[ki], ids[ii]); } finally { BIN.off = false; } }
             for (var i = 0; i < cl.length; i++) await save('clients', cl[i]);
             for (var j = 0; j < tk.length; j++) await save('tasks', tk[j]);
             for (var k = 0; k < st.length; k++) await save('settings', st[k]);
@@ -83,10 +83,11 @@ rep("liveFiles: live,","liveFilesX: live,")
 rep("(!m.liveFiles || getDirty())","(!m.liveFilesX || getDirty())")
 # 2. split out the main script so it can start after sign-in
 # מק"ט בקטלוג המוצרים: שדה בטופס, בעריכה, ביבוא וביצוא מאקסל (ההתאמה מול חשבוניות ספקים נעשית לפי מק"ט ולא לפי שם)
-rep('      <div><label for="cPrice">מחיר מכירה (₪)</label>','      <div><label for="cSku">מק״ט</label><input id="cSku" class="ltr" maxlength="60" placeholder="למשל: R650" autocomplete="off"></div>\n      <div><label for="cPrice">מחיר מכירה (₪)</label>')
-rep('.catrow,.catadd{display:grid;grid-template-columns:1fr 100px 100px auto;','.catrow,.catadd{display:grid;grid-template-columns:1fr 120px 100px 100px auto;')
-rep('.catrow,.catadd{grid-template-columns:1fr 80px 80px auto}','.catrow,.catadd{grid-template-columns:1fr 1fr 1fr auto}.catrow>:first-child,.catadd>:first-child{grid-column:1/-1}')
+rep('      <div><label for="cPrice">מחיר מכירה (₪)</label>','      <div><label for="cSku">מק״ט</label><input id="cSku" class="ltr" maxlength="60" placeholder="למשל: R650" autocomplete="off"></div>\n      <div><label for="cPack">יח׳ באריזה</label><input id="cPack" class="ltr" inputmode="numeric" maxlength="4" placeholder="1" autocomplete="off"></div>\n      <div><label for="cPrice">מחיר מכירה (₪)</label>')
+rep('.catrow,.catadd{display:grid;grid-template-columns:1fr 100px 100px auto;','.catrow,.catadd{display:grid;grid-template-columns:1fr 120px 76px 100px 100px auto;')
+rep('.catrow,.catadd{grid-template-columns:1fr 80px 80px auto}','.catrow,.catadd{grid-template-columns:repeat(4,minmax(0,1fr))}.catrow>:first-child,.catadd>:first-child,.catrow>:last-child,.catadd>:last-child{grid-column:1/-1}')
 
+rep('          <button class="btn sm" id="bRestore" type="button">שחזור</button>\n','          <button class="btn sm" id="bRestore" type="button">שחזור</button>\n          <button class="btn sm" id="bBin" type="button">סל מחזור</button>\n')
 m=re.search(r'<script>\n(.*)\n</script>',s,re.S)
 main=m.group(1)
 assert '</script' not in main
@@ -210,7 +211,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()+open('/home/claude/sa/src/bin.js',encoding='utf-8').read()+open('/home/claude/sa/src/rf-quote.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
@@ -227,27 +228,30 @@ def mrep(old,new):
     main=main.replace(old,new)
 
 # מק"ט בקטלוג: לוגיקה (שמירה, עריכה, יבוא/יצוא אקסל)
-mrep("""$('#cPrice').value || $('#cCost').value); }, save:""","""$('#cPrice').value || $('#cCost').value || $('#cSku').value.trim()); }, save:""")
-mrep("""  function addProduct(name, price, cost){""","""  function addProduct(name, price, cost, sku){""")
+mrep("""$('#cPrice').value || $('#cCost').value); }, save:""","""$('#cPrice').value || $('#cCost').value || $('#cSku').value.trim() || $('#cPack').value.trim()); }, save:""")
+mrep("""  function addProduct(name, price, cost){""","""  function addProduct(name, price, cost, sku, pack){""")
 mrep("""    if (cost !== undefined && cost !== '' && cost !== null && Number(cost) >= 0) upd.cost = Number(cost);
     save('products',""","""    if (cost !== undefined && cost !== '' && cost !== null && Number(cost) >= 0) upd.cost = Number(cost);
     var sk = String(sku == null ? '' : sku).trim().slice(0, 60); if (sk) upd.sku = sk;
+    var pk = Math.floor(Number(pack)); if (pk > 1 && pk <= 1000) upd.pack = pk;
     save('products',""")
 mrep("""if (addProduct(nm, pr, cs)) { if (had)""","""if (addProduct(nm, pr, cs, rows[i][3])) { if (had)""")
-mrep("""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value)) { $('#cName').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""","""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value, $('#cSku').value)) { $('#cName').value = ''; $('#cSku').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""")
-mrep("""p.id + '|' + p.name + '|' + p.price + '|' + p.cost; }).join(';');""","""p.id + '|' + p.name + '|' + p.price + '|' + p.cost + '|' + p.sku; }).join(';');""")
+mrep("""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value)) { $('#cName').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""","""if (addProduct($('#cName').value, $('#cPrice').value, $('#cCost').value, $('#cSku').value, $('#cPack').value)) { $('#cName').value = ''; $('#cSku').value = ''; $('#cPack').value = ''; $('#cPrice').value = ''; $('#cCost').value = '';""")
+mrep("""p.id + '|' + p.name + '|' + p.price + '|' + p.cost; }).join(';');""","""p.id + '|' + p.name + '|' + p.price + '|' + p.cost + '|' + p.sku + '|' + p.pack; }).join(';');""")
 mrep("""placeholder: 'עלות', 'aria-label': 'מחיר עלות' });""","""placeholder: 'עלות', 'aria-label': 'מחיר עלות' });
-      var sk = h('input', { class: 'ltr', value: p.sku || '', maxlength: '60', placeholder: 'מק״ט', 'aria-label': 'מק״ט' });""")
+      var sk = h('input', { class: 'ltr', value: p.sku || '', maxlength: '60', placeholder: 'מק״ט', 'aria-label': 'מק״ט' });
+      var pk = h('input', { class: 'ltr', value: p.pack > 1 ? String(p.pack) : '', inputmode: 'numeric', maxlength: '4', placeholder: 'באריזה', 'aria-label': 'יחידות באריזה' });""")
 mrep("""cost = cs.value === '' ? null : Number(cs.value);
-        if (!name""","""cost = cs.value === '' ? null : Number(cs.value), sku = sk.value.trim().slice(0, 60);
+        if (!name""","""cost = cs.value === '' ? null : Number(cs.value), sku = sk.value.trim().slice(0, 60), pack = Math.floor(Number(pk.value)) > 1 ? Math.min(1000, Math.floor(Number(pk.value))) : 0;
         if (!name""")
-mrep("""cost === (p.cost == null ? null : Number(p.cost))) return;""","""cost === (p.cost == null ? null : Number(p.cost)) && sku === (p.sku || '')) return;""")
+mrep("""cost === (p.cost == null ? null : Number(p.cost))) return;""","""cost === (p.cost == null ? null : Number(p.cost)) && sku === (p.sku || '') && pack === (p.pack > 1 ? Number(p.pack) : 0)) return;""")
 mrep("""        if (cost === null) delete np.cost; else np.cost = cost;
         save('products', np);""","""        if (cost === null) delete np.cost; else np.cost = cost;
         if (sku) np.sku = sku; else delete np.sku;
+        if (pack) np.pack = pack; else delete np.pack;
         save('products', np);""")
-mrep("""n.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""","""n.addEventListener('change', commit); sk.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""")
-mrep("""h('div', { class: 'catrow' }, n, pr, cs, confirmBtn""","""h('div', { class: 'catrow' }, n, sk, pr, cs, confirmBtn""")
+mrep("""n.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""","""n.addEventListener('change', commit); sk.addEventListener('change', commit); pk.addEventListener('change', commit); pr.addEventListener('change', commit); cs.addEventListener('change', commit);""")
+mrep("""h('div', { class: 'catrow' }, n, pr, cs, confirmBtn""","""h('div', { class: 'catrow' }, n, sk, pk, pr, cs, confirmBtn""")
 mrep("""var prods = [['מוצר', 'מחיר מכירה', 'מחיר עלות']]; prodList().forEach(function(pr){ prods.push([pr.name, pr.price, pr.cost == null ? '' : pr.cost]); });""","""var prods = [['מוצר', 'מחיר מכירה', 'מחיר עלות', 'מק״ט']]; prodList().forEach(function(pr){ prods.push([pr.name, pr.price, pr.cost == null ? '' : pr.cost, pr.sku || '']); });""")
 mrep("        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),","        h('a', { class: 'btn sm', href: waLink(q), target: '_blank', rel: 'noopener', text: 'וואטסאפ', on: { click: function(){ markSent(q); } } }),\n        h('button', { class: 'btn sm', type: 'button', text: 'קישור', title: 'קישור לאישור הלקוח', on: { click: function(){ qaOpen(q); } } }),")
 mrep("  async function produceQuote(q){\n    await pdfQuote(q);\n    if (!q.sentAt) { q = Object.assign({}, q, { sentAt: Date.now() }); save('quotes', q); }\n    if (mcp) await quoteToDrive(q);\n  }","  async function produceQuote(q){ ezQuote(q); }")
@@ -313,7 +317,8 @@ assert head.count(_a)==1
 head=head.replace(_a,'          <div id="dNotes"></div>\n          <style>#dSysEdit{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(85px + env(safe-area-inset-bottom,0px));z-index:36;width:56px;height:56px;min-height:0;padding:0;border-radius:50%;border:0;background:#e0661a;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 22px rgba(224,102,26,.45)}#dSysEdit svg{width:26px;height:26px}</style><button class="btn" type="button" id="dSysEdit" title="ערוך מערכות" aria-label="ערוך מערכות">ערוך מערכות</button>\n          </div>\n          <div data-pane="pay" hidden>')
 head=head.replace(_hm,'    <div class="panel wide" id="hmEVp" style="margin-top:14px"><h3>יומן שטח</h3><div id="hmEV"></div></div>\n'+'    <div class="panel wide" style="margin-top:14px"><h3>סיכום</h3><div id="hmDW"></div></div>\n'+_hm)
 mrep("    renderBring(); setTimeout(advisorAuto, 2500);","    renderBring(); try { dwRender(); } catch (e) {} try { evRender(); } catch (e) {} setTimeout(advisorAuto, 2500);")
-mrep("    mine.forEach(function(t){ dt.append(taskRow(t, now)); });","    mine.forEach(function(t){ dt.append(taskRow(t, now)); });\n    try { if (typeof rfRender === 'function') rfRender(dt, mine, c.id); } catch (e) {}\n    try { if (typeof fieldClientHistory === 'function') fieldClientHistory(c); } catch (e) {}\n    try { if (typeof fieldClientBar === 'function') fieldClientBar(c); } catch (e) {}")
+mrep("    mine.forEach(function(t){ dt.append(taskRow(t, now)); });","    mine.forEach(function(t){ dt.append(taskRow(t, now)); });\n    try { if (typeof rfRender === 'function') rfRender(dt, mine, c.id); } catch (e) {}\n    try { if (typeof rfSuggest === 'function') rfSuggest(dt, mine, c.id); } catch (e) {}\n    try { if (typeof fieldClientHistory === 'function') fieldClientHistory(c); } catch (e) {}\n    try { if (typeof fieldClientBar === 'function') fieldClientBar(c); } catch (e) {}")
+mrep("  function remove(kind, id){\n    S[kind].delete(id);","  function remove(kind, id){\n    try { if (typeof binPut === 'function') binPut(kind, id); } catch (e) {}\n    S[kind].delete(id);")
 mrep("  function save(kind, obj){\n    S[kind].set(obj.id, obj);","  function save(kind, obj){\n    if (kind === 'clients') obj = warAuto(obj);\n    S[kind].set(obj.id, obj);")
 mrep("save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now() }));","save('quotes', Object.assign({}, cur, { status: 'approved', clientId: c.id, sentAt: cur.sentAt || Date.now(), approvedAt: cur.approvedAt || Date.now() }));")
 mrep("    $('#eWar').value = c && c.warMonths ? String(c.warMonths) : '';","    $('#eWar').value = c && c.warMonths ? String(c.warMonths) : (!c || c.warMonths == null ? '24' : '');")
