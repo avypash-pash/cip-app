@@ -7331,6 +7331,7 @@ firebase/app/dist/esm/index.esm.js:
       setInterval(function(){ try { evRender(); } catch (e) {} }, 60000);
       document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tab-home')) setTimeout(function(){ try { evRender(); dwRender(); } catch (e2) {} }, 60); });
     }
+    try { evListRefresh(); } catch (e) {}
     var due = evDue(), home = document.getElementById('v-home');
     /* יומן השטח תמיד בראש מסך הבית, מיד מתחת לכפתור C.I.P Smart */
     if (home && panel.parentNode === home) {
@@ -7349,19 +7350,31 @@ firebase/app/dist/esm/index.esm.js:
     var cnt = {}; open.forEach(function(x){ cnt[x.v.st] = (cnt[x.v.st] || 0) + 1; });
     box.append(h('div', { class: 'evrow', style: 'margin-bottom:6px' }, ['inv', 'unpaid', 'quote'].filter(function(k){ return cnt[k]; }).map(function(k){
       var col = EVST.filter(function(s){ return s[0] === k; })[0][2]; var t = h('span', { class: 'evtag', text: evName(k) + ' · ' + cnt[k] }); t.style.background = col; return t; })));
-    var lim = EV.all ? open.length : 8;
-    open.slice(0, lim).forEach(function(x){
+    box.append(h('button', { class: 'btn ghost', type: 'button', text: 'פתח רשימה (' + open.length + ')', on: { click: evListOpen } }));
+  }
+  /* רשימת הדיווחים הפתוחים של היומן הידני, בחלון נפרד ולא במסך הראשי */
+  function evListPaint(box){
+    var open = evVisits().filter(function(x){ return x.v.st === 'inv' || x.v.st === 'unpaid' || x.v.st === 'quote'; }).sort(function(a, b){ return b.v.at - a.v.at; });
+    box.textContent = '';
+    if (!open.length) { box.append(h('div', { class: 'evmeta', text: 'אין פריטים פתוחים' })); return; }
+    open.forEach(function(x){
       var v = x.v, col = EVST.filter(function(s){ return s[0] === v.st; })[0][2];
       var tag = h('span', { class: 'evtag', text: evName(v.st) }); tag.style.background = col;
       var d = new Date(v.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
       box.append(h('div', { class: 'evitem' },
-        h('div', { class: 'evhead' }, h('button', { type: 'button', text: x.c.name || 'לקוח', on: { click: function(){ openClient(x.c.id); } } }), tag),
+        h('div', { class: 'evhead' }, h('button', { type: 'button', text: x.c.name || 'לקוח', on: { click: function(){ var dl = document.getElementById('fdDialog'); if (dl) dl.remove(); openClient(x.c.id); } } }), tag),
         h('div', { class: 'evmeta', text: d + (v.amt ? ' · ' + money(v.amt) : '') + (v.note ? ' · ' + v.note : '') }),
         evChips(v.st, function(st){ evSetSt(x.c.id, v.id, st); }),
         confirmBtn('מחק דיווח', function(){ evDelVisit(x.c.id, v.id); }, 'ghost')));
     });
-    if (open.length > lim) box.append(h('button', { class: 'btn ghost', type: 'button', text: 'עוד ' + (open.length - lim), on: { click: function(){ EV.all = true; evRender(); } } }));
   }
+  function evListOpen(){
+    if (typeof fieldDialog !== 'function') return;
+    var dlg = fieldDialog('דיווחים פתוחים'); if (!dlg) return;
+    var box = h('div', { id: 'evListBox', class: 'fd-picker', style: 'max-height:none' });
+    dlg.box.append(box); evListPaint(box);
+  }
+  function evListRefresh(){ var b = document.getElementById('evListBox'); if (b) evListPaint(b); }
   function evOpen(){
     if (document.getElementById('evAsk')) return;
     evCss();
@@ -7555,7 +7568,7 @@ firebase/app/dist/esm/index.esm.js:
     if(document.getElementById('cipFieldCss'))return;
     var style=h('style',{id:'cipFieldCss'});
     style.textContent='.fd-del{display:grid;gap:6px;margin-top:4px}.fd-del .btn{width:100%}'
-      +'#cipField{--fd-navy:#002e3c;--fd-blue:#006b8b;--fd-rust:#923a25;display:grid;gap:12px;margin:8px 0 16px;color:inherit}'
+      +'#cipField{--fd-navy:#002e3c;--fd-blue:#006b8b;--fd-rust:#923a25;display:grid;gap:8px;margin:8px 0 16px;color:inherit}'
       +'#cipField .fd-card,.fd-dialog .fd-card,#evAsk .fd-card{border:1px solid var(--line,#d9e4e8);border-radius:14px;padding:13px;display:grid;gap:10px;min-width:0}'
       +'.fd-active{border-color:#006b8b!important}.fd-clock{font-size:2rem;letter-spacing:.03em;font-variant-numeric:tabular-nums;color:#006b8b;font-weight:800;direction:ltr;text-align:center}'
       +'.fd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}.fd-sub{font-size:.85rem;color:var(--muted,#64747c);line-height:1.5}.fd-note{white-space:pre-wrap;overflow-wrap:anywhere}'
@@ -7565,7 +7578,13 @@ firebase/app/dist/esm/index.esm.js:
       +'.fd-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:10px 14px;border-radius:14px;border:1.5px solid var(--line,#d9e4e8);background:var(--surface,#fff)}'
       +'.fd-bar.on{border-color:#006b8b;background:#e6f2f8;color:#002e3c}.fd-bar.warn{border-color:#c98a12;background:#fff3d6;color:#5a3a00}'
       +'.fd-barinfo{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fd-bar .fd-clock{font-size:1.25rem;text-align:start}.fd-bar .fd-sub{flex-basis:100%;margin:0}.fd-bar .btn{min-height:44px}'
-      +'@media(max-width:350px){.fd-grid{grid-template-columns:1fr}}';
+      +'.fd-mini{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:46px;padding:8px 12px;border:1px solid var(--line,#d9e4e8);border-radius:12px;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;box-sizing:border-box}.fd-mini b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fd-mini .fd-sub{flex:0 0 auto;direction:ltr;unicode-bidi:plaintext}.fd-tag{flex:0 0 auto;font-size:.78rem;padding:3px 9px;border-radius:999px;background:#e6f2f8;color:#002e3c;white-space:nowrap}'
+      +'.fd-hist{max-height:none!important;overflow:visible!important}.fd-day{font-weight:700;font-size:.9rem;color:#002e3c;margin:8px 2px 0;padding-top:2px}'
+      +'.fd-detail{display:grid;gap:12px}.fd-hero{display:flex;align-items:center;justify-content:space-between;gap:10px}.fd-hname{font-size:1.2rem;overflow-wrap:anywhere}'
+      +'.fd-kv{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;padding:12px;border:1px solid var(--line,#d9e4e8);border-radius:12px}.fd-k{font-size:.82rem;color:var(--muted,#64747c)}.fd-v{font-weight:700;text-align:end;font-variant-numeric:tabular-nums}'
+      +'.fd-notebox{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:12px;border-radius:12px;background:var(--bg,#f3f7f9);border:1px solid var(--line,#d9e4e8);max-height:34vh;overflow:auto}'
+      +'.fd-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.fd-actions .btn{width:100%}'
+      +'@media(max-width:350px){.fd-grid,.fd-actions{grid-template-columns:1fr}}';
     document.head.append(style);
   }
   function fieldTick(){
@@ -7673,15 +7692,17 @@ firebase/app/dist/esm/index.esm.js:
     var records=fieldRecords(), active=records.filter(function(v){return v.endAt==null;}), now=Date.now(), today=fieldToday(records,now), closed=today.filter(function(v){return v.endAt!=null;}), older=records.filter(function(v){return fieldOpenBalance(v)&&today.indexOf(v)<0;});
     var panel=h('div',{id:'cipField',dir:'rtl'});
     var start=fieldButton('כניסה ללקוח',fieldCheckin,'fd-primary');start.disabled=active.length>0||Array.from(FVIS.pending.values()).some(function(v){return v.kind===FVIS.kind&&v.endAt==null;});
-    panel.append(h('div',{class:'fd-grid'},start,fieldButton('היסטוריית ביקורים',fieldHistory,'ghost')));
+    panel.append(h('div',{class:'fd-grid'},start,fieldButton('סיכומי ביקורים',function(){fieldHistory();},'ghost')));
     if(active.length>1)panel.append(h('div',{class:'fd-error',text:'נמצאו מספר ביקורים פתוחים. סגור כל ביקור לפי השעות בפועל.'}));
     active.forEach(function(v){panel.append(fieldVisitRow(v));});
-    panel.append(h('div',{class:'fd-card'},
-      h('div',{class:'fd-row'},h('b',{text:'ביקורים היום'}),h('span',{class:'fd-sub',text:closed.length+' סגורים · '+active.length+' פתוחים'})),
-      h('div',{class:'fd-row'},h('b',{text:'זמן עבודה מדווח היום'}),h('b',{text:fieldClock(fieldDayTotal(closed,now))})),
-      h('div',{class:'fd-sub',text:'משך לפי דיווחי כניסה ויציאה, לא לפי מעקב מיקום.'})));
-    closed.forEach(function(v){panel.append(fieldVisitRow(v));});
-    if(older.length){panel.append(h('b',{text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));older.slice(0,8).forEach(function(v){panel.append(fieldVisitRow(v));});}
+    panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
+    closed.slice(0,3).forEach(function(v){panel.append(fieldMini(v));});
+    if(closed.length>3)panel.append(fieldButton('עוד '+(closed.length-3)+' ביקורים היום',function(){fieldHistory();},'ghost'));
+    if(older.length){
+      panel.append(h('div',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));
+      older.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
+      if(older.length>2)panel.append(fieldButton('עוד '+(older.length-2)+' ביקורים',function(){fieldHistory();},'ghost'));
+    }
     container.append(panel);
   }
   function fieldCheckin(pre){
@@ -7759,11 +7780,53 @@ firebase/app/dist/esm/index.esm.js:
     box.append(h('h4',{text:fieldName(v.clientId)}),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
     paint();
   }
+  /* מסך סיכום ביקור אחד: כותרת, נתונים, סיכום הטכנאי ופעולות. נפתח בלחיצה על שורה ברשימה */
+  function fieldDetailBody(v,dlg,after,back){
+    var active=v.endAt==null, wrap=h('div',{class:'fd-detail'});
+    wrap.append(h('div',{class:'fd-hero'},h('b',{class:'fd-hname',text:fieldName(v.clientId)}),h('span',{class:'fd-tag',text:active?'פתוח':(fieldStatus(v.st)||'ללא מצב')})));
+    var kv=h('div',{class:'fd-kv'});
+    function put(k,val){kv.append(h('div',{class:'fd-k',text:k}),h('div',{class:'fd-v',text:val}));}
+    put('כניסה',fieldTime(v.startAt));
+    if(!active){put('יציאה',fieldTime(v.endAt));put('משך',fieldClock(fieldElapsed(v,Date.now())));}
+    if(v.amt!=null&&v.amt!=='')put('סכום',money(v.amt));
+    wrap.append(kv);
+    wrap.append(h('div',{class:'fd-k',text:'סיכום הביקור'}),h('div',{class:'fd-notebox',text:v.note||'לא נכתב סיכום'}));
+    if(v.oneApplied)wrap.append(h('div',{class:'fd-sub',text:'עדכון OneClick נשמר · '+(Array.isArray(v.oneApplied.actions)?v.oneApplied.actions.length:0)+' פעולות'}));
+    if(v.pay)wrap.append(h('div',{class:'fd-sub',text:'תשלום נרשם לביקור זה'}));
+    var acts=h('div',{class:'fd-actions'});
+    acts.append(fieldButton(active?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},active?'fd-exit':'fd-primary'));
+    if(!active&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')acts.append(fieldButton('השלם OneClick',function(){dlg.close();oneContinue(v.id);},'fd-primary'));
+    if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')acts.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));
+    if(S.clients.has(v.clientId))acts.append(fieldButton('כרטיס לקוח',function(){dlg.close();openClient(v.clientId);},'ghost'));
+    if(typeof back==='function')acts.append(fieldButton('חזרה לרשימה',function(){dlg.close();back();},'ghost'));
+    wrap.append(acts,fieldDeleteNode(v,after));
+    return wrap;
+  }
+  function fieldDetail(v,back){
+    var dlg=fieldDialog('סיכום ביקור');if(!dlg)return;
+    dlg.box.append(fieldDetailBody(v,dlg,function(){dlg.close();if(typeof back==='function')back();},back));
+  }
+  /* שורה אחת לביקור: שם, שעה, משך וסטטוס. withDate מוסיף תאריך (ברשימת הסיכומים) */
+  function fieldMini(v,withDate,back){
+    var active=v.endAt==null, when=withDate?fieldTime(v.startAt):fieldTime(v.startAt).replace(/^.*,\s*/,'');
+    return h('button',{class:'fd-mini',type:'button','aria-label':'פתח סיכום ביקור: '+fieldName(v.clientId),on:{click:function(){
+      var d=document.getElementById('fdDialog');if(d&&back){d.remove();}
+      fieldDetail(v,back);}}},
+      h('b',{text:fieldName(v.clientId)}),
+      h('span',{class:'fd-sub',text:when+(active?'':' · '+fieldClock(fieldElapsed(v,Date.now())))}),
+      h('span',{class:'fd-tag',text:active?'פתוח':(fieldStatus(v.st)||'ללא מצב')}));
+  }
+  function fieldDayLabel(ms){
+    var d=new Date(ms), t=new Date(), y=new Date(t.getFullYear(),t.getMonth(),t.getDate()-1);
+    if(d.toDateString()===t.toDateString())return 'היום';
+    if(d.toDateString()===y.toDateString())return 'אתמול';
+    return d.toLocaleDateString('he-IL',{weekday:'long',day:'numeric',month:'numeric'});
+  }
   function fieldHistory(clientId){
     clientId=typeof clientId==='string'?clientId:'';
-    var dlg=fieldDialog('היסטוריית ביקורים');if(!dlg)return;
-    var q=h('input',{type:'search',placeholder:'סנן לפי שם לקוח',autocomplete:'off','aria-label':'סינון לקוח'}), stats=h('div',{class:'fd-sub'}), list=h('div',{class:'fd-picker'}), more=fieldButton('הצג עוד',function(){limit+=30;paint();},'ghost'), limit=30;
-    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';records.slice(0,limit).forEach(function(v){var row=h('div',{class:'fd-card'},h('b',{text:fieldName(v.clientId)}),h('div',{class:'fd-sub',text:fieldTime(v.startAt)+' · '+(v.endAt==null?'פתוח':fieldClock(fieldElapsed(v,Date.now()))+' · '+fieldStatus(v.st))}),h('div',{class:'fd-note',text:v.note||''}));row.append(fieldButton(v.endAt==null?'יציאה מלקוח':'ערוך דיווח',function(){dlg.close();fieldCheckout(v.id);},'ghost'));if(v.endAt!=null&&v.oneEligible===true&&!v.oneApplied&&!v.pay&&typeof oneContinue==='function')row.append(fieldButton('השלם OneClick',function(){dlg.close();oneContinue(v.id);},'fd-primary'));if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')row.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));row.append(fieldDeleteNode(v,paint));list.append(row);});more.hidden=records.length<=limit;}
+    var dlg=fieldDialog('סיכומי ביקורים');if(!dlg)return;
+    var q=h('input',{type:'search',placeholder:'סנן לפי שם לקוח',autocomplete:'off','aria-label':'סינון לקוח'}), stats=h('div',{class:'fd-sub'}), list=h('div',{class:'fd-picker fd-hist'}), more=fieldButton('הצג עוד',function(){limit+=30;paint();},'ghost'), limit=30;
+    function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';var lastDay='';records.slice(0,limit).forEach(function(v){var lb=fieldDayLabel(v.startAt);if(lb!==lastDay){lastDay=lb;list.append(h('div',{class:'fd-day',text:lb}));}list.append(fieldMini(v,false,function(){fieldHistory(clientId);}));});if(!records.length)list.append(h('div',{class:'fd-sub',text:'אין ביקורים להצגה'}));more.hidden=records.length<=limit;}
     q.addEventListener('input',function(){limit=30;paint();});dlg.box.append(clientId?h('b',{text:fieldName(clientId)}):q,stats,list,more);paint();
   }
   function fieldClientHistory(c){
@@ -10843,4 +10906,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261228-1431";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261228-1441";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -79,6 +79,7 @@
       setInterval(function(){ try { evRender(); } catch (e) {} }, 60000);
       document.addEventListener('click', function(e){ if (e.target.closest && e.target.closest('#tab-home')) setTimeout(function(){ try { evRender(); dwRender(); } catch (e2) {} }, 60); });
     }
+    try { evListRefresh(); } catch (e) {}
     var due = evDue(), home = document.getElementById('v-home');
     /* יומן השטח תמיד בראש מסך הבית, מיד מתחת לכפתור C.I.P Smart */
     if (home && panel.parentNode === home) {
@@ -97,19 +98,31 @@
     var cnt = {}; open.forEach(function(x){ cnt[x.v.st] = (cnt[x.v.st] || 0) + 1; });
     box.append(h('div', { class: 'evrow', style: 'margin-bottom:6px' }, ['inv', 'unpaid', 'quote'].filter(function(k){ return cnt[k]; }).map(function(k){
       var col = EVST.filter(function(s){ return s[0] === k; })[0][2]; var t = h('span', { class: 'evtag', text: evName(k) + ' · ' + cnt[k] }); t.style.background = col; return t; })));
-    var lim = EV.all ? open.length : 8;
-    open.slice(0, lim).forEach(function(x){
+    box.append(h('button', { class: 'btn ghost', type: 'button', text: 'פתח רשימה (' + open.length + ')', on: { click: evListOpen } }));
+  }
+  /* רשימת הדיווחים הפתוחים של היומן הידני, בחלון נפרד ולא במסך הראשי */
+  function evListPaint(box){
+    var open = evVisits().filter(function(x){ return x.v.st === 'inv' || x.v.st === 'unpaid' || x.v.st === 'quote'; }).sort(function(a, b){ return b.v.at - a.v.at; });
+    box.textContent = '';
+    if (!open.length) { box.append(h('div', { class: 'evmeta', text: 'אין פריטים פתוחים' })); return; }
+    open.forEach(function(x){
       var v = x.v, col = EVST.filter(function(s){ return s[0] === v.st; })[0][2];
       var tag = h('span', { class: 'evtag', text: evName(v.st) }); tag.style.background = col;
       var d = new Date(v.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
       box.append(h('div', { class: 'evitem' },
-        h('div', { class: 'evhead' }, h('button', { type: 'button', text: x.c.name || 'לקוח', on: { click: function(){ openClient(x.c.id); } } }), tag),
+        h('div', { class: 'evhead' }, h('button', { type: 'button', text: x.c.name || 'לקוח', on: { click: function(){ var dl = document.getElementById('fdDialog'); if (dl) dl.remove(); openClient(x.c.id); } } }), tag),
         h('div', { class: 'evmeta', text: d + (v.amt ? ' · ' + money(v.amt) : '') + (v.note ? ' · ' + v.note : '') }),
         evChips(v.st, function(st){ evSetSt(x.c.id, v.id, st); }),
         confirmBtn('מחק דיווח', function(){ evDelVisit(x.c.id, v.id); }, 'ghost')));
     });
-    if (open.length > lim) box.append(h('button', { class: 'btn ghost', type: 'button', text: 'עוד ' + (open.length - lim), on: { click: function(){ EV.all = true; evRender(); } } }));
   }
+  function evListOpen(){
+    if (typeof fieldDialog !== 'function') return;
+    var dlg = fieldDialog('דיווחים פתוחים'); if (!dlg) return;
+    var box = h('div', { id: 'evListBox', class: 'fd-picker', style: 'max-height:none' });
+    dlg.box.append(box); evListPaint(box);
+  }
+  function evListRefresh(){ var b = document.getElementById('evListBox'); if (b) evListPaint(b); }
   function evOpen(){
     if (document.getElementById('evAsk')) return;
     evCss();
