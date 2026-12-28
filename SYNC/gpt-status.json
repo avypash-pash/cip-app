@@ -1,0 +1,12 @@
+{
+  "state": "working",
+  "topic": "זיהוי תקלות חוזרות לפני ביקור",
+  "branch": "gpt/repeated-service-faults-6ca8d2c4",
+  "files": [
+    "SYNC/gpt-status.json",
+    "source/src/recurring-faults.js",
+    "source/make.py",
+    "source/tests/recurring-faults.test.cjs"
+  ],
+  "updatedAt": "2026-12-28T14:16:34.263Z"
+}
