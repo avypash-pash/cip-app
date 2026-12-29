@@ -240,7 +240,8 @@ mrep("    var cs = h('select', { on: { change: function(e){ d.clientId = e.targe
 mrep("        h('button', { class: 'btn sm ghost', type: 'button', text: 'ערוך', on: { click: function(){ DB.edit = d.id; DB.draft = {","        (!paid) ? h('button', { class: 'btn sm', type: 'button', text: d.promiseAt ? 'הבטיח ב־' + new Date(d.promiseAt + 'T12:00:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' }) : 'הבטיח לשלם', on: { click: function(){ promiseDialog(d, renderDebts); } } }) : null,\n        h('button', { class: 'btn sm ghost', type: 'button', text: 'ערוך', on: { click: function(){ DB.edit = d.id; DB.draft = {")
 # שדה "להביא" במשימות
 mrep("due: $('#tDue').value || '', repeat: $('#tRepeat').value || '', status:","due: $('#tDue').value || '', bring: ($('#tBring').value || '').trim().slice(0, 200), repeat: $('#tRepeat').value || '', status:")
-mrep("$('#tStat').value = ''; $('#tTitle').value = '';","$('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = '';")
+mrep("$('#tStat').value = ''; $('#tTitle').value = '';","$('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = ''; $('#tClient').value = ''; $('#tCName').value = ''; $('#tSaveClient').checked = true;")
+mrep("$('#cancelTask').addEventListener('click', function(){ $('#newTaskBox').hidden = true; });","$('#cancelTask').addEventListener('click', function(){ $('#newTaskBox').hidden = true; $('#tClient').value = ''; $('#tCName').value = ''; });")
 mrep("inp('הערה', 'text', 'note', 'full'),","inp('הערה', 'text', 'note', 'full'),\n        inp('להביא', 'text', 'bring', 'full'),")
 mrep("note: t.note || '', clientId: t.clientId || '', due: t.due || ''","note: t.note || '', bring: t.bring || '', clientId: t.clientId || '', due: t.due || ''")
 mrep("note: (d.note || '').trim(),","note: (d.note || '').trim(), bring: (d.bring || '').trim().slice(0, 200),")

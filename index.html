@@ -4664,10 +4664,10 @@ firebase/app/dist/esm/index.esm.js:
     $('#tCName').value = '';
     save('tasks', { id: newId(), title: title, clientId: cid, clientName: cnameOnly, due: $('#tDue').value || '', bring: ($('#tBring').value || '').trim().slice(0, 200), repeat: $('#tRepeat').value || '', status: $('#tStat').value || '', done: isDoneStatus($('#tStat').value), doneAt: isDoneStatus($('#tStat').value) ? Date.now() : null, createdAt: Date.now() });
     stToClient({ clientId: cid }, $('#tStat').value);
-    $('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = ''; $('#tDue').value = ''; $('#tRepeat').value = ''; $('#newTaskBox').hidden = true;
+    $('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = ''; $('#tClient').value = ''; $('#tCName').value = ''; $('#tSaveClient').checked = true; $('#tDue').value = ''; $('#tRepeat').value = ''; $('#newTaskBox').hidden = true;
   });
   $('#newTask').addEventListener('click', function(){ var b = $('#newTaskBox'); b.hidden = !b.hidden; if (!b.hidden) $('#tTitle').focus(); });
-  $('#cancelTask').addEventListener('click', function(){ $('#newTaskBox').hidden = true; });
+  $('#cancelTask').addEventListener('click', function(){ $('#newTaskBox').hidden = true; $('#tClient').value = ''; $('#tCName').value = ''; });
   document.querySelectorAll('[data-q]').forEach(function(b){
     b.addEventListener('click', function(){
       var d = new Date(), k = b.dataset.q;
@@ -11397,4 +11397,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-1029";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-1757";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
