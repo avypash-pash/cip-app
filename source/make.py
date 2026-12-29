@@ -88,6 +88,7 @@ rep('.catrow,.catadd{display:grid;grid-template-columns:1fr 100px 100px auto;','
 rep('.catrow,.catadd{grid-template-columns:1fr 80px 80px auto}','.catrow,.catadd{grid-template-columns:repeat(4,minmax(0,1fr))}.catrow>:first-child,.catadd>:first-child,.catrow>:last-child,.catadd>:last-child{grid-column:1/-1}')
 
 rep('          <button class="btn sm" id="bRestore" type="button">שחזור</button>\n','          <button class="btn sm" id="bRestore" type="button">שחזור</button>\n          <button class="btn sm" id="bBin" type="button">סל מחזור</button>\n')
+rep('    <button class="btn" type="button" id="newTask" style="margin-bottom:14px">משימה חדשה</button>\n','    <button class="btn" type="button" id="newTask" style="margin-bottom:14px">משימה חדשה</button>\n    <button class="btn" type="button" id="pasteMsg" style="margin-bottom:14px;width:100%">הדבק הודעה</button>\n')
 m=re.search(r'<script>\n(.*)\n</script>',s,re.S)
 main=m.group(1)
 assert '</script' not in main

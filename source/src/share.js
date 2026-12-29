@@ -22,14 +22,19 @@
     if (typeof fieldDialog !== 'function') return false;
     var dlg = fieldDialog('הודעה שהתקבלה'); if (!dlg) return false;
     var body = [d.text, d.url].filter(Boolean).join('\n').trim() || d.title || '';
-    var first = (body.split(/\r?\n/).filter(function(x){ return x.trim(); })[0] || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    var title = h('input', { type: 'text', maxlength: '120', value: first ? 'קריאת שירות: ' + first : 'קריאת שירות: ', 'aria-label': 'כותרת המשימה' });
+    function autoTitle(txt){ var f = (String(txt || '').split(/\r?\n/).filter(function(x){ return x.trim(); })[0] || '').replace(/\s+/g, ' ').trim().slice(0, 80); return 'קריאת שירות: ' + f; }
+    var title = h('input', { type: 'text', maxlength: '120', value: autoTitle(body), 'aria-label': 'כותרת המשימה' }), titleTouched = false;
+    title.addEventListener('input', function(){ titleTouched = true; });
     var note = h('textarea', { rows: '5', maxlength: '4000', 'aria-label': 'ההודעה המלאה' }); note.value = body;
     var sel = h('select', { 'aria-label': 'לקוח' }, h('option', { value: '', text: 'בחר לקוח' }));
     Array.from(S.clients.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(c){ sel.append(h('option', { value: c.id, text: c.name || 'לקוח' })); });
     var guess = shareClientGuess(body); if (guess) sel.value = guess.id;
     var due = h('select', { 'aria-label': 'מועד' }, h('option', { value: '', text: 'ללא מועד' }), h('option', { value: 'today', text: 'היום' }), h('option', { value: 'tomorrow', text: 'מחר' }));
-    var msg = h('div', { class: 'fd-sub', text: guess ? 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.' : 'בחר לקוח כדי לקשר את המשימה אליו. אפשר גם בלי.' });
+    var msg = h('div', { class: 'fd-sub', text: d.hint || (guess ? 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.' : 'בחר לקוח כדי לקשר את המשימה אליו. אפשר גם בלי.') });
+    note.addEventListener('input', function(){
+      if (!titleTouched) title.value = autoTitle(note.value);
+      if (!sel.value) { var g = shareClientGuess(note.value); if (g) { sel.value = g.id; sel.dispatchEvent(new Event('change', { bubbles: true })); msg.textContent = 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.'; } }
+    });
     var save1 = fieldButton('שמור משימה', function(){
       var tt = title.value.trim(); if (!tt) { msg.textContent = 'חסרה כותרת'; return; }
       var dv = '';
@@ -38,7 +43,18 @@
       toast('המשימה נשמרה'); dlg.close();
     }, 'fd-primary');
     dlg.box.append(msg, h('label', { text: 'כותרת' }), title, h('label', { text: 'לקוח' }), sel, h('label', { text: 'מועד' }), due, h('label', { text: 'ההודעה' }), note, save1);
+    if (!body) setTimeout(function(){ try { note.focus(); } catch (e) {} }, 60);
     return true;
+  }
+  function sharePaste(){
+    var done = function(t, hint){ shareOpen({ text: String(t || '').slice(0, 4000), title: '', url: '', hint: hint || '' }); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function(t){ done(t, t && t.trim() ? '' : 'הלוח ריק. הדבק את ההודעה בתיבה שלמטה.'); }, function(){ done('', 'אין הרשאה לקרוא את הלוח. לחץ לחיצה ארוכה בתיבת ההודעה ובחר הדבק.'); });
+        return;
+      }
+    } catch (e) {}
+    done('', 'לחץ לחיצה ארוכה בתיבת ההודעה ובחר הדבק.');
   }
   function shareTry(){
     var raw = null; try { raw = sessionStorage.getItem(SHR.key); } catch (e) {}
@@ -53,3 +69,4 @@
     return true;
   }
   (function(){ var t = setInterval(function(){ try { if (shareTry()) clearInterval(t); } catch (e) { clearInterval(t); } }, 700); })();
+  (function(){ var pb = document.getElementById('pasteMsg'); if (pb && !pb.dataset.on) { pb.dataset.on = '1'; pb.addEventListener('click', sharePaste); } })();

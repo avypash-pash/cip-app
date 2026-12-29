@@ -871,6 +871,7 @@ details.more[open]>summary{margin-bottom:12px}
 
   <section id="v-tasks">
     <button class="btn" type="button" id="newTask" style="margin-bottom:14px">משימה חדשה</button>
+    <button class="btn" type="button" id="pasteMsg" style="margin-bottom:14px;width:100%">הדבק הודעה</button>
     <div id="newTaskBox" hidden>
     <form class="taskform panel" id="taskForm" autocomplete="off">
       <div class="t1"><label for="tTitle">שם המשימה</label><input id="tTitle" required placeholder="למשל: להחליף מקליט אצל כהן"></div>
@@ -8456,14 +8457,19 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     if (typeof fieldDialog !== 'function') return false;
     var dlg = fieldDialog('הודעה שהתקבלה'); if (!dlg) return false;
     var body = [d.text, d.url].filter(Boolean).join('\n').trim() || d.title || '';
-    var first = (body.split(/\r?\n/).filter(function(x){ return x.trim(); })[0] || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-    var title = h('input', { type: 'text', maxlength: '120', value: first ? 'קריאת שירות: ' + first : 'קריאת שירות: ', 'aria-label': 'כותרת המשימה' });
+    function autoTitle(txt){ var f = (String(txt || '').split(/\r?\n/).filter(function(x){ return x.trim(); })[0] || '').replace(/\s+/g, ' ').trim().slice(0, 80); return 'קריאת שירות: ' + f; }
+    var title = h('input', { type: 'text', maxlength: '120', value: autoTitle(body), 'aria-label': 'כותרת המשימה' }), titleTouched = false;
+    title.addEventListener('input', function(){ titleTouched = true; });
     var note = h('textarea', { rows: '5', maxlength: '4000', 'aria-label': 'ההודעה המלאה' }); note.value = body;
     var sel = h('select', { 'aria-label': 'לקוח' }, h('option', { value: '', text: 'בחר לקוח' }));
     Array.from(S.clients.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(c){ sel.append(h('option', { value: c.id, text: c.name || 'לקוח' })); });
     var guess = shareClientGuess(body); if (guess) sel.value = guess.id;
     var due = h('select', { 'aria-label': 'מועד' }, h('option', { value: '', text: 'ללא מועד' }), h('option', { value: 'today', text: 'היום' }), h('option', { value: 'tomorrow', text: 'מחר' }));
-    var msg = h('div', { class: 'fd-sub', text: guess ? 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.' : 'בחר לקוח כדי לקשר את המשימה אליו. אפשר גם בלי.' });
+    var msg = h('div', { class: 'fd-sub', text: d.hint || (guess ? 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.' : 'בחר לקוח כדי לקשר את המשימה אליו. אפשר גם בלי.') });
+    note.addEventListener('input', function(){
+      if (!titleTouched) title.value = autoTitle(note.value);
+      if (!sel.value) { var g = shareClientGuess(note.value); if (g) { sel.value = g.id; sel.dispatchEvent(new Event('change', { bubbles: true })); msg.textContent = 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.'; } }
+    });
     var save1 = fieldButton('שמור משימה', function(){
       var tt = title.value.trim(); if (!tt) { msg.textContent = 'חסרה כותרת'; return; }
       var dv = '';
@@ -8472,7 +8478,18 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       toast('המשימה נשמרה'); dlg.close();
     }, 'fd-primary');
     dlg.box.append(msg, h('label', { text: 'כותרת' }), title, h('label', { text: 'לקוח' }), sel, h('label', { text: 'מועד' }), due, h('label', { text: 'ההודעה' }), note, save1);
+    if (!body) setTimeout(function(){ try { note.focus(); } catch (e) {} }, 60);
     return true;
+  }
+  function sharePaste(){
+    var done = function(t, hint){ shareOpen({ text: String(t || '').slice(0, 4000), title: '', url: '', hint: hint || '' }); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function(t){ done(t, t && t.trim() ? '' : 'הלוח ריק. הדבק את ההודעה בתיבה שלמטה.'); }, function(){ done('', 'אין הרשאה לקרוא את הלוח. לחץ לחיצה ארוכה בתיבת ההודעה ובחר הדבק.'); });
+        return;
+      }
+    } catch (e) {}
+    done('', 'לחץ לחיצה ארוכה בתיבת ההודעה ובחר הדבק.');
   }
   function shareTry(){
     var raw = null; try { raw = sessionStorage.getItem(SHR.key); } catch (e) {}
@@ -8487,6 +8504,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     return true;
   }
   (function(){ var t = setInterval(function(){ try { if (shareTry()) clearInterval(t); } catch (e) { clearInterval(t); } }, 700); })();
+  (function(){ var pb = document.getElementById('pasteMsg'); if (pb && !pb.dataset.on) { pb.dataset.on = '1'; pb.addEventListener('click', sharePaste); } })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -11091,4 +11109,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261228-2254";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-0419";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
