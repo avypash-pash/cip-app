@@ -16,7 +16,7 @@
         bBkPw: { ic: 'lock', lab: function(t){ return ['סיסמת גיבוי', ok(t)]; } },
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
         bAud: { ic: 'check', lab: function(){ return ['יומן אבטחה']; } },
-        bVc: { ic: 'lock', lab: function(t){ return ['הצפנת סיסמאות בענן', /✓/.test(t) ? 'on' : /נעולה/.test(t) ? 'off' : 'off']; } },
+        bVc: { ic: 'lock', lab: function(t){ return [(window.VCX ? VCX.label() : 'הצפנת סיסמאות בענן'), /✓/.test(t) ? 'on' : 'off']; } },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
       if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };

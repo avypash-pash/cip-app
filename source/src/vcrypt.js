@@ -14,6 +14,12 @@
     });
     return out;
   }
+  /* סטטוס אמיתי: סופרים מהנתונים כפי שהם בענן (לפני פענוח) כמה לקוחות עם סיסמאות מוצפנים */
+  function vcStat(m, pending){
+    var enc = 0, plain = 0;
+    m.forEach(function(o){ var ls = vcLeaves(o, '', []); if (!ls.length) return; if (ls.some(function(l){ return l[0][l[1]].slice(0, VCP.length) !== VCP; })) plain++; else enc++; });
+    VC.stat = { enc: enc, plain: plain, synced: !pending };
+  }
   function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return l[0][l[1]].slice(0, VCP.length) === VCP; }); }
   async function vcEncStr(s){
     if (!s || s.slice(0, VCP.length) === VCP) return s;
@@ -61,6 +67,12 @@
   }
   async function vcStoreKey(k){ try { await vcIdb('readwrite', function(st){ return st.put(k, 'vc'); }); } catch (e) {} }
   function vcSaveT(kind, o){ return Promise.race([save(kind, o), new Promise(function(r){ setTimeout(r, 12000); })]).catch(function(){}); }
+  /* מצליחים רק כשהענן עצמו מאשר: אין לקוח עם סיסמה גלויה, וכל הכתיבות אושרו בשרת */
+  async function vcWait(wantPlain){
+    var t0 = Date.now();
+    while (Date.now() - t0 < 20000) { var s = VC.stat; if (s && s.synced && (wantPlain ? s.enc === 0 : s.plain === 0)) return true; await new Promise(function(r){ setTimeout(r, 500); }); }
+    return false;
+  }
   /* שמירה מחדש של כל הלקוחות במנות מקבילות, עם דיווח התקדמות. כל לקוח עובר בנפרד ולכן המצב תמיד תקין גם אם נעצר באמצע */
   async function vcResaveClients(prog){
     var arr = Array.from(S.clients.values()), i, n = arr.length;
@@ -69,7 +81,7 @@
   async function vcSweep(){
     var m = vcMeta(); if (!m || m.done || !VC.key || VC.sweeping) return;
     VC.sweeping = true;
-    try { await vcResaveClients(); await vcSaveT('settings', Object.assign({}, m, { done: true })); toast('הצפנת הסיסמאות הושלמה'); } catch (e) {}
+    try { await vcResaveClients(); if (await vcWait(!m.on)) { await vcSaveT('settings', Object.assign({}, m, { done: true })); toast(m.on ? 'הצפנת הסיסמאות הושלמה ואומתה בענן' : 'הסיסמאות חזרו להיות רגילות'); } } catch (e) {}
     VC.sweeping = false;
   }
   function vcPhraseDlg(title, fields, okText, onOk){ return bkDlg(title, fields, okText, onOk); }
@@ -87,12 +99,14 @@
         var meta0 = { id: 'vault-meta', kind: 'cip-vault-v1', on: true, done: false, salt: salt, check: VCP + bkB64(iv) + '.' + bkB64(ct), at: Date.now() };
         await vcSaveT('settings', meta0);
         await vcResaveClients(function(a, b){ err.textContent = 'מצפין לקוחות ' + a + ' מתוך ' + b + '...'; });
-        await vcSaveT('settings', Object.assign({}, meta0, { done: true }));
-        VC.sweeping = false; return true;
+        err.textContent = 'מאמת בענן...';
+        var okE = await vcWait(false);
+        if (okE) await vcSaveT('settings', Object.assign({}, meta0, { done: true }));
+        VC.sweeping = false; VC.enableOk = okE; return true;
       } catch (e) { VC.sweeping = false; VC.on = false; err.textContent = 'ההפעלה נכשלה, שום נתון לא הוצפן'; return false; }
     });
     if (r) try { audLog('הופעלה הצפנת סיסמאות'); } catch (e) {}
-    if (r) toast('ההצפנה פעילה. רשום את הביטוי הסודי במקום בטוח');
+    if (r) toast(VC.enableOk ? 'ההצפנה פעילה ואומתה בענן. רשום את הביטוי הסודי במקום בטוח' : 'ההצפנה הופעלה אבל לא כל הלקוחות אומתו עדיין. פתח את הכפתור לבדיקת מצב וסיום');
     vcLabel();
   }
   /* כניסה במכשיר חדש / אחרי ניקוי נתוני דפדפן */
@@ -119,6 +133,8 @@
         VC.on = false;
         await vcSaveT('settings', Object.assign({}, m, { on: false, done: false, at: Date.now() }));
         await vcResaveClients(function(a, b){ err.textContent = 'מפענח לקוחות ' + a + ' מתוך ' + b + '...'; });
+        err.textContent = 'מאמת בענן...';
+        if (!(await vcWait(true))) { VC.sweeping = false; err.textContent = 'לא כל הלקוחות אומתו כרגילים. נסה שוב'; return false; }
         await vcSaveT('settings', Object.assign({}, m, { on: false, done: true, at: Date.now() }));
         try { await vcIdb('readwrite', function(st){ return st.delete('vc'); }); } catch (e) {}
         VC.key = null; VC.sweeping = false; return true;
@@ -128,8 +144,29 @@
     if (r) toast('ההצפנה בוטלה. הסיסמאות שמורות רגיל');
     vcLabel();
   }
-  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; if (lab) lab.textContent = t; else b.textContent = t; } }
-  window.VCX = { state: function(){ return { on: VC.on, key: !!VC.key }; } };
+  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var st = VC.stat ? ' (' + VC.stat.enc + ' מתוך ' + (VC.stat.enc + VC.stat.plain) + ')' : ''; var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' + st : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; if (lab) lab.textContent = t; else b.textContent = t; } }
+  function vcStatus(){
+    var d = fieldDialog('מצב הצפנת הסיסמאות'); if (!d) return;
+    var line = h('div', { class: 'panel', style: 'font-weight:700' }), note = h('div', { class: 'muted' }), bar = h('div', { style: 'height:10px;border-radius:6px;background:var(--line,#ccd);overflow:hidden' }, h('div', { style: 'height:100%;width:0;background:#1b7f4b' }));
+    var go = h('button', { class: 'btn primary', type: 'button', text: 'הצפן את מה שנשאר עכשיו' }), off = h('button', { class: 'btn', type: 'button', text: 'ביטול הצפנה', on: { click: function(){ d.close(); vcDisable(); } } });
+    function paint(){
+      var s = VC.stat || { enc: 0, plain: 0 }, tot = s.enc + s.plain;
+      line.textContent = 'מוצפנים ' + s.enc + ' מתוך ' + tot + ' לקוחות עם סיסמאות';
+      bar.firstChild.style.width = (tot ? Math.round(s.enc * 100 / tot) : 100) + '%';
+      note.textContent = s.plain ? 'נשארו ' + s.plain + ' לא מוצפנים. לחץ להצפין אותם עכשיו.' : (tot ? 'כל הסיסמאות בענן מוצפנות.' : 'אין עדיין לקוחות עם סיסמאות.');
+      go.disabled = !VC.key || !s.plain || !!VC.sweeping;
+    }
+    go.addEventListener('click', async function(){
+      VC.sweeping = true; go.disabled = true;
+      try { await vcResaveClients(function(a, b){ note.textContent = 'מצפין לקוחות ' + a + ' מתוך ' + b + '...'; }); note.textContent = 'מאמת בענן...'; if (await vcWait(false)) { var m = vcMeta(); if (m && !m.done) await vcSaveT('settings', Object.assign({}, m, { done: true })); } } catch (e) {}
+      VC.sweeping = false; paint();
+    });
+    var tm = setInterval(function(){ if (!document.body.contains(line)) { clearInterval(tm); return; } if (!VC.sweeping) paint(); }, 1000);
+    paint();
+    d.box.append(line, bar, note, go, off, h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: d.close } }));
+  }
+  function vcLabelText(){ var s = VC.stat; return VC.on ? 'הצפנת סיסמאות בענן' + (s ? ' (' + s.enc + ' מתוך ' + (s.enc + s.plain) + ')' : '') : 'הצפנת סיסמאות בענן'; }
+  window.VCX = { label: vcLabelText, state: function(){ return { on: VC.on, key: !!VC.key }; } };
   /* מעקב: ברגע שמסמך ההצפנה מגיע מהענן, מפעילים. במכשיר בלי מפתח מבקשים ביטוי */
   setInterval(function(){
     var m = vcMeta(), on = !!(m && m.on);
@@ -137,4 +174,4 @@
     if (vcNeed(m) && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
     vcLabel(); vcSweep();
   }, 1500);
-  (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcDisable(); else vcEnable(); }); })();
+  (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcStatus(); else vcEnable(); }); })();
