@@ -1,5 +1,5 @@
 {
-  "state": "working",
+  "state": "ready-for-merge",
   "topic": "חיבור מעקב הצעות מחיר לקריאה בלבד",
   "branch": "gpt/quote-followup-readonly-20261229",
   "files": [
@@ -8,6 +8,6 @@
     "functions/boardroom-quotes.test.js",
     "SYNC/gpt-status.json"
   ],
-  "updatedAt": "2026-12-29T06:38:16.388Z",
-  "notes": "קבצי functions רגישים: הרחבת קריאה מאומתת בלבד. ללא שינוי main, סודות, פריסה, הרשאות או נתוני אמת."
+  "updatedAt": "2026-12-29T06:39:33.115Z",
+  "notes": "מוכן לביקורת Claude בלבד, לא אישור מיזוג/פריסה. 7/7 בדיקות Node בדמה עברו, שלושת קבצי הענף אומתו זהים. אין בדיקה בענן חי, מחבר Dot טרם הורחב. אין לשנות הרשאות/Origin/סודות. לפני פריסה לבדוק עלות Firebase וקצבה, להוסיף כלי קריאה פרטי מוגבל, אישור מנכ״ל ואימות readback."
 }
