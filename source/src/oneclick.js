@@ -186,6 +186,7 @@
         var res=await FBX.oneCommit(req,function(state){return onePlan(state,req);});
         done();toast(res.already?'הביקור כבר עודכן בעבר. לא בוצע עדכון חוזר.':'כל העדכונים שאושרו נשמרו יחד');
         if(res.result&&res.result.draft)oneDraftPrompt(original.id,c.id,res.result.draft);
+        if(res.result&&res.result.payment&&typeof incDialog==='function')setTimeout(function(){incDialog(c.id,updated.amt,original.id);},300);
       }catch(e){locked(false);error.textContent='לא התקבל אישור עדכון מהשרת. '+String(e&&e.message||'בדוק את החיבור ונסה שוב.').slice(0,180)+' אם התוצאה אינה ברורה, ניסיון חוזר יבדוק את מזהה הביקור לפני עדכון נוסף.';}
     }
   }
