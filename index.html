@@ -4472,7 +4472,7 @@ firebase/app/dist/esm/index.esm.js:
     var name = $('#dbName').value.trim(), am = Number($('#dbAmount').value);
     if (!name) { toast('כתוב שם חייב'); return; }
     if (!(am > 0)) { toast('הזן סכום חוב'); return; }
-    save('debts', { id: newId(), name: name, phone: $('#dbPhone').value.trim(), clientId: $('#dbClient').value || '', amount: am, due: $('#dbDue').value || '', note: $('#dbNote').value.trim(), payments: [], createdAt: Date.now() });
+    save('debts', { id: newId(), name: name, phone: $('#dbPhone').value.trim(), clientId: $('#dbClient').value || ((clientNamed(name) || {}).id || ''), amount: am, due: $('#dbDue').value || '', note: $('#dbNote').value.trim(), payments: [], createdAt: Date.now() });
     ['#dbName', '#dbPhone', '#dbAmount', '#dbDue', '#dbNote'].forEach(function(k){ $(k).value = ''; }); $('#dbClient').value = '';
     toast('החוב נוסף');
   });
@@ -6029,6 +6029,7 @@ firebase/app/dist/esm/index.esm.js:
       '.ac-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
       '@media(max-width:560px){.ac-tools{grid-template-columns:1fr}}',
       '.ac-rows{display:flex;flex-direction:column;gap:10px}',
+      '.ac-descw{position:relative}.ac-descw input{width:100%;box-sizing:border-box}.ac-sug{position:absolute;inset:100% 0 auto 0;z-index:30;margin-top:4px;background:#fff;border:1px solid var(--line,#c4cfd9);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}.ac-sugit{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 14px;border:0;border-bottom:1px solid var(--line,#e3e8ee);background:#fff;color:inherit;font:inherit;text-align:start;cursor:pointer}.ac-sugit:last-child{border-bottom:0}.ac-sugit:active{background:#eef4fb}',
       '.ac-row{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}',
       '.ac-nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:end}',
       '.ac-nums label{margin:0}',
@@ -6176,16 +6177,43 @@ firebase/app/dist/esm/index.esm.js:
     AC.rec = rec; btn.textContent = 'עצור הקלטה';
     try { rec.start(); } catch (e) { AC.rec = null; btn.textContent = 'הקלדה קולית'; }
   }
+  function acNorm(x){ return String(x || '').toLowerCase().replace(/[\u0591-\u05c7"'׳״.\-_,()]/g, '').replace(/\s+/g, ' ').trim(); }
   function acRows(){
     var box = AC.rowsEl; if (!box) return; box.textContent = '';
     if (!AC.rows.length) { box.append(h('div', { class: 'ac-empty', text: 'עוד אין פריטים. הוסף מהקטלוג, מהצעה, בקול או ידנית.' })); return; }
     AC.rows.forEach(function(r){
       var tot = h('span', { class: 'ac-lt', text: money2(r.qty * r.price) });
       var upd = function(){ r.desc = d.value; r.qty = Number(q.value) || 0; r.price = Number(pr.value) || 0; tot.textContent = money2(r.qty * r.price); acTotals(); };
-      var d = h('input', { value: r.desc || '', placeholder: 'תיאור הפריט', 'aria-label': 'תיאור', on: { input: upd } }),
+      var sug = h('div', { class: 'ac-sug', role: 'listbox', hidden: true });
+      var sugHide = function(){ sug.hidden = true; sug.textContent = ''; };
+      var sugShow = function(){
+        var qv = acNorm(d.value); sug.textContent = '';
+        if (qv.length < 1) { sug.hidden = true; return; }
+        var a = [], b = [], c2 = [];
+        prodList().forEach(function(p){
+          var n = acNorm(p.name), k = acNorm(p.sku || '');
+          if (!n || n === qv) return;
+          if (n.indexOf(qv) === 0 || (k && k.indexOf(qv) === 0)) a.push(p);
+          else if (n.split(' ').some(function(w){ return w.indexOf(qv) === 0; })) b.push(p);
+          else if (n.indexOf(qv) >= 0 || (k && k.indexOf(qv) >= 0)) c2.push(p);
+        });
+        var res = a.concat(b, c2).slice(0, 6);
+        if (!res.length) { sug.hidden = true; return; }
+        res.forEach(function(p){
+          var it = h('button', { type: 'button', role: 'option', class: 'ac-sugit' }, h('span', { text: p.name }), h('b', { text: Number(p.price) > 0 ? money2(Number(p.price)) : '' }));
+          it.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+          it.addEventListener('click', function(){
+            d.value = p.name; if (!(Number(pr.value) > 0) && Number(p.price) > 0) pr.value = String(p.price);
+            upd(); sugHide();
+          });
+          sug.append(it);
+        });
+        sug.hidden = false;
+      };
+      var d = h('input', { value: r.desc || '', placeholder: 'תיאור הפריט (התחל להקליד לחיפוש בקטלוג)', 'aria-label': 'תיאור', autocomplete: 'off', on: { input: function(){ upd(); sugShow(); }, focus: function(){ if (d.value) sugShow(); }, blur: function(){ setTimeout(sugHide, 150); } } }),
         q = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(r.qty), 'aria-label': 'כמות', on: { input: upd } }),
         pr = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: r.price ? String(r.price) : '', placeholder: '0', 'aria-label': 'מחיר לפני מע״מ', on: { input: upd } });
-      box.append(h('div', { class: 'ac-row' }, d,
+      box.append(h('div', { class: 'ac-row' }, h('div', { class: 'ac-descw' }, d, sug),
         h('div', { class: 'ac-nums' }, h('div', {}, h('label', { text: 'כמות' }), q), h('div', {}, h('label', { text: 'מחיר לפני מע״מ' }), pr), tot),
         h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר פריט', on: { click: function(){ AC.rows.splice(AC.rows.indexOf(r), 1); acRows(); acTotals(); } } })));
     });
@@ -6292,6 +6320,7 @@ firebase/app/dist/esm/index.esm.js:
       if (!AC.f.name.trim()) { toast('חסר שם לקוח'); return; }
       if (!t.rows.length || !(t.sub > 0)) { toast('הוסף לפחות פריט אחד עם מחיר'); return; }
       if (et.pay) { var pe = ezPayErr(AC.pay, AC.pd); if (pe) { toast(pe); return; } }
+      try { autoCatalog(t.rows.filter(function(r){ return !/^(קבלה עבור|זיכוי עבור)/.test(r.desc); }).map(function(r){ return { desc: r.desc, price: r.price }; })); } catch (e) {}
       var c = AC.cid ? S.clients.get(AC.cid) : null;
       if (!c && AC.save) { c = newClientFrom({ name: AC.f.name.trim(), phone: AC.f.phone.trim(), address: AC.f.address.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.replace(/\D/g, '') }); save('clients', c); AC.cid = c.id; toast('הלקוח נשמר ברשימת הלקוחות'); }
       ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t, pd: Object.assign({}, AC.pd), parent: (AC.mode === '330' && AC.inv && acDocById(AC.cid, AC.inv)) ? acDocById(AC.cid, AC.inv).uuid : '' }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });
@@ -7758,14 +7787,15 @@ firebase/app/dist/esm/index.esm.js:
     if(active.length>1)panel.append(h('div',{class:'fd-error',text:'נמצאו מספר ביקורים פתוחים. סגור כל ביקור לפי השעות בפועל.'}));
     active.forEach(function(v){panel.append(fieldVisitRow(v));});
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
-    closed.slice(0,3).forEach(function(v){panel.append(fieldMini(v));});
+    closed.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
     var d0=new Date();d0.setHours(0,0,0,0);var diary=fieldDiary(d0.getTime());
-    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,5).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>5)panel.append(fieldButton('עוד '+(diary.length-5)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
-    if(closed.length>3)panel.append(fieldButton('עוד '+(closed.length-3)+' ביקורים היום',function(){fieldHistory();},'ghost'));
+    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
+    if(closed.length>2)panel.append(fieldButton('עוד '+(closed.length-2)+' ביקורים היום',function(){fieldHistory();},'ghost'));
     if(older.length){
-      panel.append(h('div',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));
-      older.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
-      if(older.length>2)panel.append(fieldButton('עוד '+(older.length-2)+' ביקורים',function(){fieldHistory();},'ghost'));
+      var od=h('details',{class:'fd-older'},h('summary',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')',style:'cursor:pointer'}));
+      older.slice(0,2).forEach(function(v){od.append(fieldMini(v));});
+      if(older.length>2)od.append(fieldButton('עוד '+(older.length-2)+' ביקורים',function(){fieldHistory();},'ghost'));
+      panel.append(od);
     }
     container.append(panel);
   }
@@ -8789,6 +8819,136 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   }
   setTimeout(function(){ try { promiseCheck(); } catch (e) {} }, 9000);
   setInterval(function(){ try { promiseCheck(); } catch (e) {} }, 600000);
+  /* ---------- פס חוב פתוח: בכרטיס לקוח ובהצעת מחיר ---------- */
+  function clientOwed(c, nameOnly){
+    var sum = 0, n = 0, nm = nameOnly ? String(nameOnly).trim() : '';
+    S.debts.forEach(function(d){
+      var mine = c ? (d.clientId === c.id || (!d.clientId && c.name && String(d.name || '').trim() === String(c.name).trim())) : (nm && !d.clientId && String(d.name || '').trim() === nm);
+      if (!mine) return;
+      var left = debtLeft(d); if (left > 0) { sum += left; n++; }
+    });
+    return { sum: sum, n: n };
+  }
+  function debtBarMake(id, o, name){
+    var bar = h('div', { id: id, class: 'debtbar', role: 'status' },
+      h('span', { text: 'חייב ' + money(o.sum) + (o.n > 1 ? ' (' + o.n + ' חובות פתוחים)' : '') }),
+      h('button', { type: 'button', class: 'btn sm', text: 'פתח חובות', on: { click: function(){ setView('debts', false, function(){ try { DB.q = name || ''; $('#dbQ').value = DB.q; renderDebts(); } catch (e) {} }); } } }));
+    return bar;
+  }
+  function debtBarSync(id, host, o, name){
+    var cur = document.getElementById(id);
+    if (!host || !o || o.sum <= 0) { if (cur) cur.remove(); return; }
+    var key = o.sum + '|' + o.n;
+    if (cur && cur.dataset.k === key && cur.parentNode === host) return;
+    if (cur) cur.remove();
+    var bar = debtBarMake(id, o, name); bar.dataset.k = key; host.insertBefore(bar, host.firstChild);
+  }
+  function debtBarTick(){
+    try {
+      if (UI.view === 'clients' && UI.sel) {
+        var c = S.clients.get(UI.sel), det = document.getElementById('detail');
+        debtBarSync('dbarClient', det, c ? clientOwed(c) : null, c && c.name);
+      } else { var x = document.getElementById('dbarClient'); if (x) x.remove(); }
+      if (UI.view === 'quote') {
+        var f = document.getElementById('quoteForm'), cid = $('#qClient').value, nm = ($('#qName').value || '').trim();
+        var qc = cid ? S.clients.get(cid) : (nm ? clientNamed(nm) : null);
+        var o = qc ? clientOwed(qc) : (nm ? clientOwed(null, nm) : null);
+        debtBarSync('dbarQuote', f, o, qc ? qc.name : nm);
+      } else { var y = document.getElementById('dbarQuote'); if (y) y.remove(); }
+    } catch (e) {}
+  }
+  (function(){
+    var st = document.createElement('style');
+    st.textContent = '.debtbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin:0 0 12px;border:1px solid #e3a3a3;border-radius:12px;background:#fdeeee;color:#8a1f1f;font-weight:700}.debtbar .btn{flex:none}';
+    document.head.appendChild(st);
+    setInterval(debtBarTick, 1000);
+  })();
+  /* ---------- תמונות לפני / אחרי בכרטיס לקוח ---------- */
+  var PH = { kind: 'cip-photo-v1' };
+  function phList(cid){ return Array.from(S.settings.values()).filter(function(v){ return v && v.kind === PH.kind && v.clientId === cid && typeof v.data === 'string'; }).sort(function(a, b){ return (b.at || 0) - (a.at || 0); }); }
+  function phShrink(file, cb){
+    var img = new Image(), url = URL.createObjectURL(file);
+    img.onload = function(){
+      var m = 1000, w = img.naturalWidth, hh = img.naturalHeight, k = Math.min(1, m / Math.max(w, hh));
+      var cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(hh * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url);
+      var q = 0.65, d = cv.toDataURL('image/jpeg', q); while (d.length > 260000 && q > 0.3) { q -= 0.1; d = cv.toDataURL('image/jpeg', q); }
+      cb(d.length <= 400000 ? d : null);
+    };
+    img.onerror = function(){ URL.revokeObjectURL(url); cb(null); };
+    img.src = url;
+  }
+  function phAdd(cid, tag){
+    var inp = h('input', { type: 'file', accept: 'image/*', style: 'display:none' });
+    inp.addEventListener('change', function(){
+      var f = inp.files && inp.files[0]; inp.remove(); if (!f) return;
+      phShrink(f, function(d){
+        if (!d) { toast('לא הצלחתי לעבד את התמונה'); return; }
+        save('settings', { id: 'ph-' + newId(), kind: PH.kind, clientId: cid, tag: tag, at: Date.now(), data: d });
+        toast('התמונה נשמרה בכרטיס הלקוח'); phSync();
+      });
+    });
+    document.body.append(inp); inp.click();
+  }
+  function phView(v){
+    var dlg = fieldDialog('תמונה'); if (!dlg) return; var box = dlg.box;
+    box.append(h('h3', { text: (v.tag === 'after' ? 'אחרי' : 'לפני') + ' · ' + fmtDay(new Date(v.at))}),
+      h('img', { src: v.data, alt: 'תמונה', style: 'max-width:100%;max-height:60vh;display:block;margin:0 auto;border-radius:10px' }),
+      h('div', { class: 'row', style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px' },
+        h('button', { type: 'button', class: 'btn', text: 'מחק תמונה', on: { click: function(){ if (!window.__phSure) { window.__phSure = 1; this.textContent = 'לחץ שוב למחיקה'; var s = this; setTimeout(function(){ window.__phSure = 0; try { s.textContent = 'מחק תמונה'; } catch (e) {} }, 3000); return; } window.__phSure = 0; remove('settings', v.id); dlg.close(); phSync(); } } }),
+        h('button', { type: 'button', class: 'btn primary', text: 'סגור', on: { click: function(){ dlg.close(); } } })));
+  }
+  function phCard(c){
+    var card = h('div', { id: 'phCard', class: 'panel' }), list = phList(c.id);
+    card.dataset.k = list.map(function(v){ return v.id; }).join('|') + '#' + c.id;
+    card.append(h('h3', { text: 'תמונות לפני / אחרי' + (list.length ? ' (' + list.length + ')' : '') }),
+      h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px' },
+        h('button', { type: 'button', class: 'btn', text: '＋ תמונת לפני', on: { click: function(){ phAdd(c.id, 'before'); } } }),
+        h('button', { type: 'button', class: 'btn', text: '＋ תמונת אחרי', on: { click: function(){ phAdd(c.id, 'after'); } } })));
+    if (list.length) {
+      var g = h('div', { style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:8px' });
+      list.slice(0, 12).forEach(function(v){
+        g.append(h('button', { type: 'button', class: 'phTh', 'aria-label': (v.tag === 'after' ? 'אחרי' : 'לפני') + ' ' + fmtDay(new Date(v.at)), style: 'position:relative;padding:0;border:1px solid var(--line,#c4cfd9);border-radius:10px;overflow:hidden;aspect-ratio:1;background:#eef2f6', on: { click: function(){ phView(v); } } },
+          h('img', { src: v.data, alt: '', style: 'width:100%;height:100%;object-fit:cover;display:block' }),
+          h('span', { text: v.tag === 'after' ? 'אחרי' : 'לפני', style: 'position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.55);color:#fff;font-size:.75rem;padding:2px 0;text-align:center' })));
+      });
+      card.append(g);
+      if (list.length > 12) card.append(h('div', { class: 'evmeta', text: 'מוצגות 12 האחרונות מתוך ' + list.length }));
+    }
+    return card;
+  }
+  function phSync(){
+    try {
+      var det = document.getElementById('detail'), cur = document.getElementById('phCard');
+      if (!(UI.view === 'clients' && UI.sel && det)) { if (cur) cur.remove(); return; }
+      var c = S.clients.get(UI.sel); if (!c) { if (cur) cur.remove(); return; }
+      var k = phList(c.id).map(function(v){ return v.id; }).join('|') + '#' + c.id;
+      if (cur && cur.dataset.k === k && cur.parentNode === det) return;
+      if (cur) cur.remove();
+      det.append(phCard(c));
+    } catch (e) {}
+  }
+  /* ---------- תזכורת מעשרות בסוף החודש ---------- */
+  function titheBar(){
+    try {
+      var home = document.getElementById('v-home'), cur = document.getElementById('thBar');
+      var now = new Date(), last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      var key = 'cip-tithe-bar-' + now.getFullYear() + '-' + (now.getMonth() + 1), hid = false;
+      try { hid = !!localStorage.getItem(key); } catch (e) {}
+      var left = typeof titheLeft === 'function' ? titheLeft() : 0;
+      var show = home && UI.view === 'home' && now.getDate() >= last - 2 && left > 0.5 && !hid;
+      if (!show) { if (cur) cur.remove(); return; }
+      var t = money(left);
+      if (cur && cur.dataset.k === t) return; if (cur) cur.remove();
+      var bar = h('div', { id: 'thBar', class: 'debtbar', role: 'status', style: 'background:#eef6ee;border-color:#9bc79b;color:#1f5a1f' },
+        h('span', { text: 'סוף החודש: מעשרות שנצבר ועדיין לא נתת ' + t }),
+        h('span', { style: 'display:flex;gap:8px' },
+          h('button', { type: 'button', class: 'btn sm', text: 'פתח', on: { click: function(){ setView('tithe'); } } }),
+          h('button', { type: 'button', class: 'btn sm ghost', text: 'הסתר', on: { click: function(){ try { localStorage.setItem(key, '1'); } catch (e) {} bar.remove(); } } })));
+      bar.dataset.k = t; home.insertBefore(bar, home.firstChild);
+    } catch (e) {}
+  }
+  setInterval(function(){ phSync(); titheBar(); }, 1000);
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -11397,4 +11557,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-1757";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-2006";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

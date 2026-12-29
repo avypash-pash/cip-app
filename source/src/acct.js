@@ -48,6 +48,7 @@
       '.ac-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}',
       '@media(max-width:560px){.ac-tools{grid-template-columns:1fr}}',
       '.ac-rows{display:flex;flex-direction:column;gap:10px}',
+      '.ac-descw{position:relative}.ac-descw input{width:100%;box-sizing:border-box}.ac-sug{position:absolute;inset:100% 0 auto 0;z-index:30;margin-top:4px;background:#fff;border:1px solid var(--line,#c4cfd9);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);overflow:hidden}.ac-sugit{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 14px;border:0;border-bottom:1px solid var(--line,#e3e8ee);background:#fff;color:inherit;font:inherit;text-align:start;cursor:pointer}.ac-sugit:last-child{border-bottom:0}.ac-sugit:active{background:#eef4fb}',
       '.ac-row{display:flex;flex-direction:column;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px}',
       '.ac-nums{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;gap:8px;align-items:end}',
       '.ac-nums label{margin:0}',
@@ -195,16 +196,43 @@
     AC.rec = rec; btn.textContent = 'עצור הקלטה';
     try { rec.start(); } catch (e) { AC.rec = null; btn.textContent = 'הקלדה קולית'; }
   }
+  function acNorm(x){ return String(x || '').toLowerCase().replace(/[\u0591-\u05c7"'׳״.\-_,()]/g, '').replace(/\s+/g, ' ').trim(); }
   function acRows(){
     var box = AC.rowsEl; if (!box) return; box.textContent = '';
     if (!AC.rows.length) { box.append(h('div', { class: 'ac-empty', text: 'עוד אין פריטים. הוסף מהקטלוג, מהצעה, בקול או ידנית.' })); return; }
     AC.rows.forEach(function(r){
       var tot = h('span', { class: 'ac-lt', text: money2(r.qty * r.price) });
       var upd = function(){ r.desc = d.value; r.qty = Number(q.value) || 0; r.price = Number(pr.value) || 0; tot.textContent = money2(r.qty * r.price); acTotals(); };
-      var d = h('input', { value: r.desc || '', placeholder: 'תיאור הפריט', 'aria-label': 'תיאור', on: { input: upd } }),
+      var sug = h('div', { class: 'ac-sug', role: 'listbox', hidden: true });
+      var sugHide = function(){ sug.hidden = true; sug.textContent = ''; };
+      var sugShow = function(){
+        var qv = acNorm(d.value); sug.textContent = '';
+        if (qv.length < 1) { sug.hidden = true; return; }
+        var a = [], b = [], c2 = [];
+        prodList().forEach(function(p){
+          var n = acNorm(p.name), k = acNorm(p.sku || '');
+          if (!n || n === qv) return;
+          if (n.indexOf(qv) === 0 || (k && k.indexOf(qv) === 0)) a.push(p);
+          else if (n.split(' ').some(function(w){ return w.indexOf(qv) === 0; })) b.push(p);
+          else if (n.indexOf(qv) >= 0 || (k && k.indexOf(qv) >= 0)) c2.push(p);
+        });
+        var res = a.concat(b, c2).slice(0, 6);
+        if (!res.length) { sug.hidden = true; return; }
+        res.forEach(function(p){
+          var it = h('button', { type: 'button', role: 'option', class: 'ac-sugit' }, h('span', { text: p.name }), h('b', { text: Number(p.price) > 0 ? money2(Number(p.price)) : '' }));
+          it.addEventListener('pointerdown', function(e){ e.preventDefault(); });
+          it.addEventListener('click', function(){
+            d.value = p.name; if (!(Number(pr.value) > 0) && Number(p.price) > 0) pr.value = String(p.price);
+            upd(); sugHide();
+          });
+          sug.append(it);
+        });
+        sug.hidden = false;
+      };
+      var d = h('input', { value: r.desc || '', placeholder: 'תיאור הפריט (התחל להקליד לחיפוש בקטלוג)', 'aria-label': 'תיאור', autocomplete: 'off', on: { input: function(){ upd(); sugShow(); }, focus: function(){ if (d.value) sugShow(); }, blur: function(){ setTimeout(sugHide, 150); } } }),
         q = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(r.qty), 'aria-label': 'כמות', on: { input: upd } }),
         pr = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: r.price ? String(r.price) : '', placeholder: '0', 'aria-label': 'מחיר לפני מע״מ', on: { input: upd } });
-      box.append(h('div', { class: 'ac-row' }, d,
+      box.append(h('div', { class: 'ac-row' }, h('div', { class: 'ac-descw' }, d, sug),
         h('div', { class: 'ac-nums' }, h('div', {}, h('label', { text: 'כמות' }), q), h('div', {}, h('label', { text: 'מחיר לפני מע״מ' }), pr), tot),
         h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר פריט', on: { click: function(){ AC.rows.splice(AC.rows.indexOf(r), 1); acRows(); acTotals(); } } })));
     });
@@ -311,6 +339,7 @@
       if (!AC.f.name.trim()) { toast('חסר שם לקוח'); return; }
       if (!t.rows.length || !(t.sub > 0)) { toast('הוסף לפחות פריט אחד עם מחיר'); return; }
       if (et.pay) { var pe = ezPayErr(AC.pay, AC.pd); if (pe) { toast(pe); return; } }
+      try { autoCatalog(t.rows.filter(function(r){ return !/^(קבלה עבור|זיכוי עבור)/.test(r.desc); }).map(function(r){ return { desc: r.desc, price: r.price }; })); } catch (e) {}
       var c = AC.cid ? S.clients.get(AC.cid) : null;
       if (!c && AC.save) { c = newClientFrom({ name: AC.f.name.trim(), phone: AC.f.phone.trim(), address: AC.f.address.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.replace(/\D/g, '') }); save('clients', c); AC.cid = c.id; toast('הלקוח נשמר ברשימת הלקוחות'); }
       ezStart(c, { name: AC.f.name.trim(), email: AC.f.email.trim(), taxId: AC.f.taxId.trim(), address: AC.f.address.trim(), phone: AC.f.phone.trim(), t: t, pd: Object.assign({}, AC.pd), parent: (AC.mode === '330' && AC.inv && acDocById(AC.cid, AC.inv)) ? acDocById(AC.cid, AC.inv).uuid : '' }, AC.qid, { type: et.v, pay: AC.pay, extra: AC.inv ? { forDoc: AC.inv } : null, onDone: function(){ acSet('', true); } });

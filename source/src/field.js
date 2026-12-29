@@ -235,14 +235,15 @@
     if(active.length>1)panel.append(h('div',{class:'fd-error',text:'נמצאו מספר ביקורים פתוחים. סגור כל ביקור לפי השעות בפועל.'}));
     active.forEach(function(v){panel.append(fieldVisitRow(v));});
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
-    closed.slice(0,3).forEach(function(v){panel.append(fieldMini(v));});
+    closed.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
     var d0=new Date();d0.setHours(0,0,0,0);var diary=fieldDiary(d0.getTime());
-    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,5).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>5)panel.append(fieldButton('עוד '+(diary.length-5)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
-    if(closed.length>3)panel.append(fieldButton('עוד '+(closed.length-3)+' ביקורים היום',function(){fieldHistory();},'ghost'));
+    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
+    if(closed.length>2)panel.append(fieldButton('עוד '+(closed.length-2)+' ביקורים היום',function(){fieldHistory();},'ghost'));
     if(older.length){
-      panel.append(h('div',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));
-      older.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
-      if(older.length>2)panel.append(fieldButton('עוד '+(older.length-2)+' ביקורים',function(){fieldHistory();},'ghost'));
+      var od=h('details',{class:'fd-older'},h('summary',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')',style:'cursor:pointer'}));
+      older.slice(0,2).forEach(function(v){od.append(fieldMini(v));});
+      if(older.length>2)od.append(fieldButton('עוד '+(older.length-2)+' ביקורים',function(){fieldHistory();},'ghost'));
+      panel.append(od);
     }
     container.append(panel);
   }
