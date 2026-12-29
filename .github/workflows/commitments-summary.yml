@@ -1,0 +1,28 @@
+name: סיכום גבייה יומי
+on:
+  schedule:
+    # 15:00 ו־16:00 UTC = 17:00-19:00 בישראל. הסקריפט שולח פעם אחת בלבד, בין 18:00 ל־21:00 שעון ישראל.
+    - cron: '0 15 * * *'
+    - cron: '0 16 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'שלח עכשיו גם מחוץ לשעה 18:00 (לבדיקה)'
+        type: boolean
+        default: false
+concurrency: commitments-summary
+jobs:
+  commitments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix notify --no-audit --no-fund
+      - run: node --test notify/commitments.test.mjs functions/boardroom-commitments.test.js
+      - run: node notify/commitments.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: yCNMVCO9LpUBhpIspd65M7vdCRd2
+          FORCE: ${{ inputs.force && '1' || '0' }}
