@@ -237,7 +237,7 @@
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
     closed.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
     var d0=new Date();d0.setHours(0,0,0,0);var diary=fieldDiary(d0.getTime());
-    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
+    if(diary.length){diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
     if(closed.length>2)panel.append(fieldButton('עוד '+(closed.length-2)+' ביקורים היום',function(){fieldHistory();},'ghost'));
     if(older.length){
       var od=h('details',{class:'fd-older'},h('summary',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')',style:'cursor:pointer'}));

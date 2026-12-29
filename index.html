@@ -7416,7 +7416,7 @@ firebase/app/dist/esm/index.esm.js:
     box.textContent = '';
     try { if (typeof fieldRender === 'function') fieldRender(box); } catch (e) { box.append(h('div', { class: 'evmeta', text: 'יומן השטח המתוזמן אינו זמין כרגע' })); }
     var ban = h('div', { class: 'evban' });
-    ban.append(h('div', { class: 'evmeta', text: due ? 'הגיעה שעת הסיכום. לאן הגעת היום?' : 'ביקור שלא נרשם בשעון? הוסף אותו כאן' }),
+    ban.append(due ? h('div', { class: 'evmeta', text: 'הגיעה שעת הסיכום. לאן הגעת היום?' }) : null,
       h('button', { class: 'btn' + (due ? ' primary' : ''), type: 'button', text: due ? 'סכם את היום' : 'הוסף ביקור ששכחתי לתעד', on: { click: evOpen } }));
     box.append(ban);
     try { if (typeof fieldBarsRefresh === 'function') fieldBarsRefresh(); } catch (e) {}
@@ -7789,7 +7789,7 @@ firebase/app/dist/esm/index.esm.js:
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
     closed.slice(0,2).forEach(function(v){panel.append(fieldMini(v));});
     var d0=new Date();d0.setHours(0,0,0,0);var diary=fieldDiary(d0.getTime());
-    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
+    if(diary.length){diary.slice(0,3).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>3)panel.append(fieldButton('עוד '+(diary.length-3)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
     if(closed.length>2)panel.append(fieldButton('עוד '+(closed.length-2)+' ביקורים היום',function(){fieldHistory();},'ghost'));
     if(older.length){
       var od=h('details',{class:'fd-older'},h('summary',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')',style:'cursor:pointer'}));
@@ -8835,13 +8835,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       h('button', { type: 'button', class: 'btn sm', text: 'פתח חובות', on: { click: function(){ setView('debts', false, function(){ try { DB.q = name || ''; $('#dbQ').value = DB.q; renderDebts(); } catch (e) {} }); } } }));
     return bar;
   }
-  function debtBarSync(id, host, o, name){
+  function debtBarSync(id, host, o, name, afterFirst){
     var cur = document.getElementById(id);
     if (!host || !o || o.sum <= 0) { if (cur) cur.remove(); return; }
     var key = o.sum + '|' + o.n;
     if (cur && cur.dataset.k === key && cur.parentNode === host) return;
     if (cur) cur.remove();
-    var bar = debtBarMake(id, o, name); bar.dataset.k = key; host.insertBefore(bar, host.firstChild);
+    var bar = debtBarMake(id, o, name); bar.dataset.k = key; host.insertBefore(bar, afterFirst ? (host.firstChild && host.firstChild.nextSibling) : host.firstChild);
   }
   function debtBarTick(){
     try {
@@ -8855,6 +8855,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
         var o = qc ? clientOwed(qc) : (nm ? clientOwed(null, nm) : null);
         debtBarSync('dbarQuote', f, o, qc ? qc.name : nm);
       } else { var y = document.getElementById('dbarQuote'); if (y) y.remove(); }
+      if (UI.view === 'quote' && typeof AC !== 'undefined' && AC.mode && AC.mode !== 'quote') {
+        var ab = document.getElementById('acct'), ac = AC.cid ? S.clients.get(AC.cid) : ((AC.f && AC.f.name || '').trim() ? clientNamed(AC.f.name.trim()) : null);
+        var an = ac ? ac.name : ((AC.f && AC.f.name) || '').trim();
+        debtBarSync('dbarAc', ab, ac ? clientOwed(ac) : (an ? clientOwed(null, an) : null), an, true);
+      } else { var z = document.getElementById('dbarAc'); if (z) z.remove(); }
     } catch (e) {}
   }
   (function(){
@@ -11279,6 +11284,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       for (var i = 0; i < ICMAP.length; i++) { if (ICMAP[i][0].test(tx)) { hit = ICMAP[i]; break; } }
       if (!hit || tx.length > 40) { b.classList.remove('iconly'); return; }
       if (hit[2]) { b.classList.add('iconly'); if (hit[2] === 2) b.classList.add('brand'); b.setAttribute('aria-label', tx); b.title = tx; }
+      if (hit[1] === 'plus') { var pfn = b.firstChild; if (pfn && pfn.nodeType === 3) pfn.nodeValue = pfn.nodeValue.replace(/^\s*[+＋]\s*/, ''); }
       b.insertBefore(iconSvg(hit[1]), b.firstChild);
       b.classList.add('hasic');
     });
@@ -11557,4 +11563,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-2006";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-2014";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -92,7 +92,7 @@
     box.textContent = '';
     try { if (typeof fieldRender === 'function') fieldRender(box); } catch (e) { box.append(h('div', { class: 'evmeta', text: 'יומן השטח המתוזמן אינו זמין כרגע' })); }
     var ban = h('div', { class: 'evban' });
-    ban.append(h('div', { class: 'evmeta', text: due ? 'הגיעה שעת הסיכום. לאן הגעת היום?' : 'ביקור שלא נרשם בשעון? הוסף אותו כאן' }),
+    ban.append(due ? h('div', { class: 'evmeta', text: 'הגיעה שעת הסיכום. לאן הגעת היום?' }) : null,
       h('button', { class: 'btn' + (due ? ' primary' : ''), type: 'button', text: due ? 'סכם את היום' : 'הוסף ביקור ששכחתי לתעד', on: { click: evOpen } }));
     box.append(ban);
     try { if (typeof fieldBarsRefresh === 'function') fieldBarsRefresh(); } catch (e) {}
