@@ -1,0 +1,13 @@
+{
+  "state": "working",
+  "topic": "חיבור מעקב הצעות מחיר לקריאה בלבד",
+  "branch": "gpt/quote-followup-readonly-20261229",
+  "files": [
+    "functions/boardroom-quotes.js",
+    "functions/boardroom-read.js",
+    "functions/boardroom-quotes.test.js",
+    "SYNC/gpt-status.json"
+  ],
+  "updatedAt": "2026-12-29T06:38:16.388Z",
+  "notes": "קבצי functions רגישים: הרחבת קריאה מאומתת בלבד. ללא שינוי main, סודות, פריסה, הרשאות או נתוני אמת."
+}
