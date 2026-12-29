@@ -1,5 +1,5 @@
 {
-  "state": "working",
+  "state": "ready-for-merge",
   "topic": "טיפול ישיר במשימות ללא מועד",
   "branch": "gpt/smart-unscheduled-687499c9",
   "files": [
@@ -7,5 +7,6 @@
     "source/src/smart.js",
     "source/tests/smart.test.cjs"
   ],
-  "updatedAt": "2026-12-29T19:59:34.092Z"
+  "updatedAt": "2026-12-29T20:01:39.218Z",
+  "notes": "שני קובצי הקוד והבדיקות הועלו ואומתו מול GitHub. node --check ו-node --test source/tests/smart.test.cjs עברו, כולל בדיקות קיבוץ, זיהוי חסר, משימה שנמחקה, סנכרון, רענון וממשק מדומה. אין ביקורת חיצונית, דפדפן אמיתי או ענן חי. מוכן לביקורת בלבד, לא אישור למיזוג או פריסה."
 }
