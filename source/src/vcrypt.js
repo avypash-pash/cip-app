@@ -16,9 +16,13 @@
   }
   /* סטטוס אמיתי: סופרים מהנתונים כפי שהם בענן (לפני פענוח) כמה לקוחות עם סיסמאות מוצפנים */
   function vcStat(m, pending){
-    var enc = 0, plain = 0;
-    m.forEach(function(o){ var ls = vcLeaves(o, '', []); if (!ls.length) return; if (ls.some(function(l){ return l[0][l[1]].slice(0, VCP.length) !== VCP; })) plain++; else enc++; });
-    VC.stat = { enc: enc, plain: plain, synced: !pending };
+    var enc = 0, plain = 0, encF = 0, plainF = 0;
+    m.forEach(function(o){
+      var ls = vcLeaves(o, '', []); if (!ls.length) return;
+      var e = 0, p = 0; ls.forEach(function(l){ if (l[0][l[1]].slice(0, VCP.length) === VCP) e++; else p++; });
+      encF += e; plainF += p; if (p) plain++; else enc++;
+    });
+    VC.stat = { enc: enc, plain: plain, encF: encF, plainF: plainF, synced: !pending };
   }
   function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return l[0][l[1]].slice(0, VCP.length) === VCP; }); }
   async function vcEncStr(s){
@@ -70,7 +74,7 @@
   /* מצליחים רק כשהענן עצמו מאשר: אין לקוח עם סיסמה גלויה, וכל הכתיבות אושרו בשרת */
   async function vcWait(wantPlain){
     var t0 = Date.now();
-    while (Date.now() - t0 < 20000) { var s = VC.stat; if (s && s.synced && (wantPlain ? s.enc === 0 : s.plain === 0)) return true; await new Promise(function(r){ setTimeout(r, 500); }); }
+    while (Date.now() - t0 < 20000) { var s = VC.stat; if (s && s.synced && (wantPlain ? s.encF === 0 : s.plainF === 0)) return true; await new Promise(function(r){ setTimeout(r, 500); }); }
     return false;
   }
   /* שמירה מחדש של כל הלקוחות במנות מקבילות, עם דיווח התקדמות. כל לקוח עובר בנפרד ולכן המצב תמיד תקין גם אם נעצר באמצע */
@@ -151,10 +155,10 @@
     var go = h('button', { class: 'btn primary', type: 'button', text: 'הצפן את מה שנשאר עכשיו' }), off = h('button', { class: 'btn', type: 'button', text: 'ביטול הצפנה', on: { click: function(){ d.close(); vcDisable(); } } });
     function paint(){
       var s = VC.stat || { enc: 0, plain: 0 }, tot = s.enc + s.plain;
-      line.textContent = 'מוצפנים ' + s.enc + ' מתוך ' + tot + ' לקוחות עם סיסמאות';
+      line.textContent = 'מוצפנים ' + s.enc + ' מתוך ' + tot + ' לקוחות עם סיסמאות (' + (s.encF || 0) + ' מתוך ' + ((s.encF || 0) + (s.plainF || 0)) + ' שדות)';
       bar.firstChild.style.width = (tot ? Math.round(s.enc * 100 / tot) : 100) + '%';
       note.textContent = s.plain ? 'נשארו ' + s.plain + ' לא מוצפנים. לחץ להצפין אותם עכשיו.' : (tot ? 'כל הסיסמאות בענן מוצפנות.' : 'אין עדיין לקוחות עם סיסמאות.');
-      go.disabled = !VC.key || !s.plain || !!VC.sweeping;
+      go.disabled = !VC.key || !(s.plain || s.plainF) || !!VC.sweeping;
     }
     go.addEventListener('click', async function(){
       VC.sweeping = true; go.disabled = true;

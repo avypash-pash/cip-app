@@ -9011,9 +9011,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   }
   /* סטטוס אמיתי: סופרים מהנתונים כפי שהם בענן (לפני פענוח) כמה לקוחות עם סיסמאות מוצפנים */
   function vcStat(m, pending){
-    var enc = 0, plain = 0;
-    m.forEach(function(o){ var ls = vcLeaves(o, '', []); if (!ls.length) return; if (ls.some(function(l){ return l[0][l[1]].slice(0, VCP.length) !== VCP; })) plain++; else enc++; });
-    VC.stat = { enc: enc, plain: plain, synced: !pending };
+    var enc = 0, plain = 0, encF = 0, plainF = 0;
+    m.forEach(function(o){
+      var ls = vcLeaves(o, '', []); if (!ls.length) return;
+      var e = 0, p = 0; ls.forEach(function(l){ if (l[0][l[1]].slice(0, VCP.length) === VCP) e++; else p++; });
+      encF += e; plainF += p; if (p) plain++; else enc++;
+    });
+    VC.stat = { enc: enc, plain: plain, encF: encF, plainF: plainF, synced: !pending };
   }
   function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return l[0][l[1]].slice(0, VCP.length) === VCP; }); }
   async function vcEncStr(s){
@@ -9065,7 +9069,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   /* מצליחים רק כשהענן עצמו מאשר: אין לקוח עם סיסמה גלויה, וכל הכתיבות אושרו בשרת */
   async function vcWait(wantPlain){
     var t0 = Date.now();
-    while (Date.now() - t0 < 20000) { var s = VC.stat; if (s && s.synced && (wantPlain ? s.enc === 0 : s.plain === 0)) return true; await new Promise(function(r){ setTimeout(r, 500); }); }
+    while (Date.now() - t0 < 20000) { var s = VC.stat; if (s && s.synced && (wantPlain ? s.encF === 0 : s.plainF === 0)) return true; await new Promise(function(r){ setTimeout(r, 500); }); }
     return false;
   }
   /* שמירה מחדש של כל הלקוחות במנות מקבילות, עם דיווח התקדמות. כל לקוח עובר בנפרד ולכן המצב תמיד תקין גם אם נעצר באמצע */
@@ -9146,10 +9150,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var go = h('button', { class: 'btn primary', type: 'button', text: 'הצפן את מה שנשאר עכשיו' }), off = h('button', { class: 'btn', type: 'button', text: 'ביטול הצפנה', on: { click: function(){ d.close(); vcDisable(); } } });
     function paint(){
       var s = VC.stat || { enc: 0, plain: 0 }, tot = s.enc + s.plain;
-      line.textContent = 'מוצפנים ' + s.enc + ' מתוך ' + tot + ' לקוחות עם סיסמאות';
+      line.textContent = 'מוצפנים ' + s.enc + ' מתוך ' + tot + ' לקוחות עם סיסמאות (' + (s.encF || 0) + ' מתוך ' + ((s.encF || 0) + (s.plainF || 0)) + ' שדות)';
       bar.firstChild.style.width = (tot ? Math.round(s.enc * 100 / tot) : 100) + '%';
       note.textContent = s.plain ? 'נשארו ' + s.plain + ' לא מוצפנים. לחץ להצפין אותם עכשיו.' : (tot ? 'כל הסיסמאות בענן מוצפנות.' : 'אין עדיין לקוחות עם סיסמאות.');
-      go.disabled = !VC.key || !s.plain || !!VC.sweeping;
+      go.disabled = !VC.key || !(s.plain || s.plainF) || !!VC.sweeping;
     }
     go.addEventListener('click', async function(){
       VC.sweeping = true; go.disabled = true;
@@ -11818,4 +11822,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-2235";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-2240";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
