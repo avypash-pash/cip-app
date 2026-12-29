@@ -20,7 +20,9 @@
       + '#hmEV .evban{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}'
       + '#evAsk .evblk{border:1px solid var(--line,#d5dbe1);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-top:10px}'
       + '#evAsk .evblk input{width:100%;box-sizing:border-box}'
-      + '#evAsk .evpick{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;max-height:34vh;overflow:auto}'
+      + '#evAsk .evpick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0;max-height:34vh;overflow:auto;padding:2px}'
+      + '#evAsk .evpick .evchip{width:100%;min-height:46px;border-radius:12px;padding:8px 12px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#evAsk .evpick .evnew{grid-column:1 / -1;font-weight:700}'
       + '#evAsk .evbtns{display:flex;gap:10px;margin-top:14px}#evAsk .evbtns .btn{flex:1}';
     document.head.append(st);
   }
@@ -162,8 +164,8 @@
         if (sel[c.id]) b.style.background = '#1b3a52';
         pick.append(b);
       });
-      if (!pick.children.length) pick.append(h('div', { class: 'evmeta', text: 'לא נמצא לקוח' }));
-      pick.append(h('button', { class: 'evchip', type: 'button', text: '＋ לקוח חדש', on: { click: function(){ clientQuickAdd(q.value, function(c){ all.unshift(c); q.value = ''; toggle(c); }); } } }));
+      if (!pick.children.length) pick.append(h('div', { class: 'evmeta', style: 'grid-column:1 / -1', text: 'לא נמצא לקוח' }));
+      pick.prepend(h('button', { class: 'evchip evnew', type: 'button', text: '＋ לקוח חדש', on: { click: function(){ clientQuickAdd(q.value, function(c){ all.unshift(c); q.value = ''; toggle(c); }); } } }));
     }
     var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור', disabled: true, on: { click: function(){
       var ids = Object.keys(sel);
@@ -220,7 +222,7 @@
     var dict = h('div', { class: 'evdict' }, dTxt, h('div', { class: 'evrow' }, dBtn, dRun));
     var timed = typeof fieldEveningInfo === 'function' ? fieldEveningInfo() : null;
     var dupNote = Object.keys(timedIds).length ? h('div', { class: 'evmeta', text: 'לקוחות שכבר תועדו היום בשעון הכניסה והיציאה לא מופיעים ברשימה, כדי למנוע דיווח כפול.' }) : null;
-    box.append(h('h3', { text: 'ביקור ששכחתי לתעד' }), timed, dupNote, dict, q, pick, chosen,
+    box.append(h('h3', { text: 'ביקור ששכחתי לתעד' }), timed || '', dupNote || '', dict, q, pick, chosen,
       h('div', { class: 'evbtns' }, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } })));
     document.body.append(dlg); paintPick(); setTimeout(function(){ try { q.focus(); } catch (e) {} }, 50);
   }
