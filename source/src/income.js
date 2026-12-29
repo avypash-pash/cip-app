@@ -32,6 +32,7 @@
     Array.from(S.projects.values()).filter(function(p){ return p.clientId === cid && p.status !== 'הסתיים'; }).forEach(function(p){ projSel.append(h('option', { value: p.id, text: p.name || 'פרויקט' })); });
     var prodSel = h('select', { 'aria-label': 'מוצר שחויב', id: 'incProd' });
     prodSel.append(h('option', { value: '-', text: 'בחר מוצר מהקטלוג (אפשר להקליד לחיפוש)' }));
+    prodSel.append(h('option', { value: '__newprod', text: '＋ מוצר חדש' }));
     Array.from(S.products.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(p){ prodSel.append(h('option', { value: p.id, text: p.name || '—' })); });
     var desc = h('input', { type: 'text', placeholder: 'מה חויב (תיאור)', 'aria-label': 'תיאור', id: 'incDesc', maxlength: '120' });
     var qty = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '1', value: '1', 'aria-label': 'כמות', id: 'incQty' });
@@ -51,6 +52,7 @@
       go.disabled = !ok;
     }
     prodSel.addEventListener('change', function(){
+      if (prodSel.value === '__newprod') { prodSel.value = '-'; productQuickAdd(desc.value, function(np){ prodSel.append(h('option', { value: np.id, text: np.name })); prodSel.value = np.id; prodSel.dispatchEvent(new Event('change', { bubbles: true })); }); return; }
       var p = S.products.get(prodSel.value); if (!p) return;
       desc.value = p.name || ''; if (p.cost != null && p.cost !== '') cost.value = String(p.cost); calc();
     });
@@ -67,6 +69,7 @@
       if (p) np = Object.assign({}, p, { lines: (p.lines || []).concat([line]) });
       else np = { id: newId(), name: pname.value.trim() || ('עבודה אצל ' + (c.name || 'לקוח')), clientId: cid, clientName: '', clientPhone: '', clientEmail: '', clientAddr: '', clientTax: '', status: 'פעיל', lines: [line], extra: 0, note: '', createdAt: Date.now() };
       save('projects', np);
+      try { var pnm = line.name; if (pnm && pnm !== 'גבייה' && !prodList().some(function(x){ return x.name === pnm; })) addProduct(pnm, line.price, line.cost); } catch (e) {}
       close(); toast('ההכנסה נרשמה בפרויקט. מעשר 20% מהרווח: ' + money(Math.max(0, net - q * k) * TITHE_RATE)); after();
     });
     var sk = h('button', { class: 'btn ghost', type: 'button', text: 'לא לרשום כהכנסה', on: { click: function(){

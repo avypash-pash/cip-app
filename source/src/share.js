@@ -28,6 +28,8 @@
     var note = h('textarea', { rows: '5', maxlength: '4000', 'aria-label': 'ההודעה המלאה' }); note.value = body;
     var sel = h('select', { 'aria-label': 'לקוח' }, h('option', { value: '', text: 'בחר לקוח' }));
     Array.from(S.clients.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(c){ sel.append(h('option', { value: c.id, text: c.name || 'לקוח' })); });
+    sel.append(h('option', { value: '__new', text: '＋ לקוח חדש' }));
+    sel.addEventListener('change', function(){ if (sel.value === '__new') { sel.value = ''; clientQuickAdd('', function(c){ sel.append(h('option', { value: c.id, text: c.name || 'לקוח' })); sel.value = c.id; sel.dispatchEvent(new Event('change', { bubbles: true })); }); } });
     var guess = shareClientGuess(body); if (guess) sel.value = guess.id;
     var due = h('select', { 'aria-label': 'מועד' }, h('option', { value: '', text: 'ללא מועד' }), h('option', { value: 'today', text: 'היום' }), h('option', { value: 'tomorrow', text: 'מחר' }));
     var msg = h('div', { class: 'fd-sub', text: d.hint || (guess ? 'זוהה לקוח לפי ההודעה. בדוק שזה נכון.' : 'בחר לקוח כדי לקשר את המשימה אליו. אפשר גם בלי.') });

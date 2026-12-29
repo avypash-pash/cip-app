@@ -293,8 +293,8 @@
       cS.value = AC.inv;
       rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לזיכוי (לא חובה, אפשר לשנות את הסכום לזיכוי חלקי)' }), cS);
     }
-    var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ var p = S.products.get(catS.value); if (p) { AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); } catS.value = ''; } } },
-      h('option', { value: '', text: cat.length ? 'הוסף מוצר מהקטלוג…' : 'הקטלוג ריק' }), cat.map(function(p){ return h('option', { value: p.id, text: p.name + ' · ' + money2(p.price) }); }));
+    var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ if (catS.value === '__newprod') { catS.value = ''; productQuickAdd('', function(np){ AC.rows.push({ desc: np.name, qty: 1, price: Number(np.price) || 0 }); acRows(); acTotals(); }); return; } var p = S.products.get(catS.value); if (p) { AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); } catS.value = ''; } } },
+      h('option', { value: '', text: cat.length ? 'הוסף מוצר מהקטלוג…' : 'הקטלוג ריק' }), h('option', { value: '__newprod', text: '＋ מוצר חדש' }), cat.map(function(p){ return h('option', { value: p.id, text: p.name + ' · ' + money2(p.price) }); }));
     var qs = Array.from(S.quotes.values()).filter(function(q){ return !AC.cid || q.clientId === AC.cid || (!q.clientId && q.name === AC.f.name); }).sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
     var qsS = h('select', { 'aria-label': 'מהצעת מחיר', on: { change: function(){
       var q = S.quotes.get(qsS.value); if (!q) return;

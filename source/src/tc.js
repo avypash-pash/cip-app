@@ -39,6 +39,7 @@
         list.append(h('button', { type: 'button', role: 'option', class: 'cbIt', text: p.name + (Number(p.price) > 0 ? ' · ₪' + p.price : ''), on: { click: function(){ close(); onPick(p); } } }));
       });
       if (!res.length) list.append(h('div', { class: 'cbNo', text: items.length ? 'לא נמצאו מוצרים' : 'הקטלוג ריק' }));
+      list.append(h('button', { type: 'button', role: 'option', class: 'cbIt', text: '＋ מוצר חדש' + (inp.value.trim() ? ': ' + inp.value.trim() : ''), on: { click: function(){ var nmv = inp.value; close(); productQuickAdd(nmv, onPick); } } }));
     };
     inp.addEventListener('input', render);
     inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { e.preventDefault(); var m = list.querySelector('.cbIt'); if (m) m.click(); } else if (e.key === 'Escape') { e.preventDefault(); close(); } });

@@ -68,3 +68,22 @@
     box.append(h('h3', { text: 'לקוח חדש', style: 'margin:0' }), nm, ph, ad, msg, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } }));
     document.body.append(dlg); setTimeout(function(){ try { nm.focus(); } catch (e) {} }, 50);
   }
+  /* הוספת מוצר חדש מכל בורר מוצרים: שם, מחיר מכירה לפני מע״מ, עלות. נשמר בקטלוג ונבחר מיד */
+  function productQuickAdd(name, cb){
+    if (document.getElementById('pqAsk')) return;
+    var close = function(){ var d = document.getElementById('pqAsk'); if (d) d.remove(); };
+    var nm = h('input', { type: 'text', value: String(name || '').trim().slice(0, 120), maxlength: '120', 'aria-label': 'שם המוצר', placeholder: 'שם המוצר' });
+    var pr = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', 'aria-label': 'מחיר מכירה לפני מע״מ', placeholder: 'מחיר מכירה לפני מע״מ' });
+    var cs = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', 'aria-label': 'עלות לפני מע״מ', placeholder: 'עלות לפני מע״מ (לא חובה)' });
+    var msg = h('div', { class: 'evmeta', role: 'status' });
+    var box = h('div', { class: 'askbox invbox', style: 'display:grid;gap:12px' });
+    var dlg = h('div', { id: 'pqAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'מוצר חדש' }, box);
+    var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור בקטלוג', on: { click: function(){
+      var n = nm.value.trim(); if (!n) { msg.textContent = 'כתוב שם למוצר'; return; }
+      var p = pr.value === '' ? 0 : Number(pr.value); if (!(p >= 0)) { msg.textContent = 'מחיר לא תקין'; return; }
+      if (!addProduct(n, p, cs.value === '' ? undefined : cs.value)) { msg.textContent = 'לא ניתן לשמור'; return; }
+      var np = prodList().filter(function(x){ return x.name === n; })[0];
+      close(); toast('המוצר נשמר בקטלוג'); if (cb && np) cb(np); } } });
+    box.append(h('h3', { text: 'מוצר חדש', style: 'margin:0' }), nm, pr, cs, msg, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } }));
+    document.body.append(dlg); setTimeout(function(){ try { nm.focus(); } catch (e) {} }, 50);
+  }

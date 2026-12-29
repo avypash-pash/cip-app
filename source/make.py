@@ -229,6 +229,13 @@ def mrep(old,new):
     assert main.count(old)==1,('main anchor',old[:70])
     main=main.replace(old,new)
 
+# בוררי מוצרים ולקוחות אחידים: מוצר חדש / לקוח חדש בכל מקום
+mrep("    if (cur && S.products.has(cur)) pick.value = cur;\n    if ($('#catalog').hidden) return;","    pick.append(h('option', { value: '__newprod', text: '＋ מוצר חדש' }));\n    if (cur && S.products.has(cur)) pick.value = cur;\n    if ($('#catalog').hidden) return;")
+mrep("    var p = S.products.get($('#qProd').value);\n    if (!p) { toast('בחר מוצר מהרשימה'); return; }","    if ($('#qProd').value === '__newprod') { productQuickAdd('', function(np){ renderCatalog(true); $('#qProd').value = np.id; $('#qAddProd').click(); }); return; }\n    var p = S.products.get($('#qProd').value);\n    if (!p) { toast('בחר מוצר מהרשימה'); return; }")
+mrep("    prodList().forEach(function(x){ pick.append(h('option', { value: x.id, text: x.name + ' · מכירה '","    pick.append(h('option', { value: '__newprod', text: '＋ מוצר חדש' }));\n    prodList().forEach(function(x){ pick.append(h('option', { value: x.id, text: x.name + ' · מכירה '")
+mrep("      var x = S.products.get(pick.value); if (!x) return;\n      var ls = pjLines(cur()).slice();","      if (pick.value === '__newprod') { pick.value = ''; productQuickAdd('', function(np){ var l2 = pjLines(cur()).slice(); l2.push({ id: newId(), name: np.name, qty: 1, price: Number(np.price) || 0, cost: Number(np.cost) || 0 }); put({ lines: l2 }, true); drawLines(); }); return; }\n      var x = S.products.get(pick.value); if (!x) return;\n      var ls = pjLines(cur()).slice();")
+mrep("    var cs = h('select', { on: { change: function(e){ d.clientId = e.target.value; } } }, h('option', { value: '', text: 'ללא לקוח' }));","    var cs = h('select', { on: { change: function(e){ if (e.target.value === '__new') { e.target.value = d.clientId || ''; clientQuickAdd('', function(c){ d.clientId = c.id; renderAll(); }); return; } d.clientId = e.target.value; } } }, h('option', { value: '', text: 'ללא לקוח' }), h('option', { value: '__new', text: '＋ לקוח חדש' }));")
+
 # שדה "להביא" במשימות
 mrep("due: $('#tDue').value || '', repeat: $('#tRepeat').value || '', status:","due: $('#tDue').value || '', bring: ($('#tBring').value || '').trim().slice(0, 200), repeat: $('#tRepeat').value || '', status:")
 mrep("$('#tStat').value = ''; $('#tTitle').value = '';","$('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = '';")
