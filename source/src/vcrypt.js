@@ -134,7 +134,7 @@
         await vcSaveT('settings', Object.assign({}, m, { on: false, done: false, at: Date.now() }));
         await vcResaveClients(function(a, b){ err.textContent = 'מפענח לקוחות ' + a + ' מתוך ' + b + '...'; });
         err.textContent = 'מאמת בענן...';
-        if (!(await vcWait(true))) { VC.sweeping = false; err.textContent = 'לא כל הלקוחות אומתו כרגילים. נסה שוב'; return false; }
+        if (!(await vcWait(true))) { VC.on = true; await vcSaveT('settings', Object.assign({}, m, { on: true, done: false, at: Date.now() })); VC.sweeping = false; err.textContent = 'הביטול לא הושלם. ההצפנה נשארה פעילה ותושלם אוטומטית. אפשר לנסות שוב'; return false; }
         await vcSaveT('settings', Object.assign({}, m, { on: false, done: true, at: Date.now() }));
         try { await vcIdb('readwrite', function(st){ return st.delete('vc'); }); } catch (e) {}
         VC.key = null; VC.sweeping = false; return true;
