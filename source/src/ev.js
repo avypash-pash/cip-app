@@ -163,6 +163,7 @@
         pick.append(b);
       });
       if (!pick.children.length) pick.append(h('div', { class: 'evmeta', text: 'לא נמצא לקוח' }));
+      pick.append(h('button', { class: 'evchip', type: 'button', text: '＋ לקוח חדש', on: { click: function(){ clientQuickAdd(q.value, function(c){ all.unshift(c); q.value = ''; toggle(c); }); } } }));
     }
     var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור', disabled: true, on: { click: function(){
       var ids = Object.keys(sel);

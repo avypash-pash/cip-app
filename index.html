@@ -879,6 +879,7 @@ details.more[open]>summary{margin-bottom:12px}
       <div><label for="tCName">שם לקוח (חדש)</label><input id="tCName" placeholder="לא קיים ברשימה? כתוב כאן"></div>
        <div class="tsave"><label class="chk"><input type="checkbox" id="tSaveClient" checked> שמור כלקוח</label></div>
        <div><label for="tDue">תזכורת / מועד</label><input id="tDue" type="datetime-local"></div>
+      <div class="t1"><label for="tBring">להביא (לא חובה)</label><input id="tBring" maxlength="200" placeholder="למשל: מקליט, כבל רשת 20 מ׳"></div>
       <div><label for="tRepeat">חזרה</label><select id="tRepeat"><option value="">ללא חזרה</option><option value="w">שבועית</option><option value="1">כל חודש</option><option value="3">כל 3 חודשים</option><option value="6">כל 6 חודשים</option><option value="12">כל שנה</option></select></div>
       <div><label for="tStat">סטטוס</label><select id="tStat"><option value="">ללא סטטוס</option></select></div>
       <button class="btn primary" type="submit">הוסף</button>
@@ -3498,7 +3499,7 @@ firebase/app/dist/esm/index.esm.js:
       if (!title) { toast('כתוב שם למשימה'); return; }
       if (d.repeat && !d.due) { toast('בחר מועד כדי לקבוע משימה חוזרת'); return; }
       UI.editTask = null; UI.editDraft = null;
-      var nt = Object.assign({}, t, { title: title, note: (d.note || '').trim(), clientId: d.clientId || '', due: d.due || '', repeat: d.repeat || '' });
+      var nt = Object.assign({}, t, { title: title, note: (d.note || '').trim(), bring: (d.bring || '').trim().slice(0, 200), clientId: d.clientId || '', due: d.due || '', repeat: d.repeat || '' });
       if (d.status !== (t.status || '')) {
         save('tasks', nt); setTaskStatus(nt, d.status || ''); renderAll(); return;
       }
@@ -3509,6 +3510,7 @@ firebase/app/dist/esm/index.esm.js:
       h('div', { class: 'tedit' },
         inp('שם המשימה', 'text', 'title', 'full'),
         inp('הערה', 'text', 'note', 'full'),
+        inp('להביא', 'text', 'bring', 'full'),
         h('label', {}, 'לקוח', cs),
         inp('מועד', 'datetime-local', 'due'),
         h('label', {}, 'חזרה', rs),
@@ -3543,13 +3545,14 @@ firebase/app/dist/esm/index.esm.js:
           statSel(t),
           t.repeat ? h('span', { class: 'chip', text: 'חוזרת · ' + REPEAT_LABEL[t.repeat] }) : null),
         t.note ? h('div', { class: 't-note', text: t.note }) : null,
+        t.bring ? h('div', { class: 't-note', text: 'להביא: ' + t.bring }) : null,
         OPENT === t.id ? taskDetails(t) : null),
       h('div', { class: 't-actions' },
         taskClientOf(t) ? h('button', { class: 'btn sm primary', type: 'button', text: 'כרטיס לקוח', on: { click: function(){ openClientFromTask(t); } } }) : null,
         h('button', { class: 'btn sm ghost', type: 'button', text: OPENT === t.id ? 'סגור פרטים' : 'פרטים', on: { click: function(){ OPENT = OPENT === t.id ? null : t.id; renderTasks(); } } }),
         (!t.done && t.due) ? h('button', { class: 'btn sm ghost', type: 'button', text: 'דחה שעה', on: { click: function(){ snooze(t, 'hour'); } } }) : null,
         (!t.done && t.due) ? h('button', { class: 'btn sm ghost', type: 'button', text: 'דחה למחר', on: { click: function(){ snooze(t, 'tomorrow'); } } }) : null,
-        h('button', { class: 'btn sm ghost', type: 'button', text: 'ערוך', on: { click: function(){ UI.editTask = t.id; UI.editDraft = { status: t.status || '', title: t.title || '', note: t.note || '', clientId: t.clientId || '', due: t.due || '', repeat: t.repeat || '' }; renderAll(); } } }),
+        h('button', { class: 'btn sm ghost', type: 'button', text: 'ערוך', on: { click: function(){ UI.editTask = t.id; UI.editDraft = { status: t.status || '', title: t.title || '', note: t.note || '', bring: t.bring || '', clientId: t.clientId || '', due: t.due || '', repeat: t.repeat || '' }; renderAll(); } } }),
         confirmBtn('מחק', function(){ remove('tasks', t.id); })));
   }
   var OPENT = null;
@@ -4301,7 +4304,7 @@ firebase/app/dist/esm/index.esm.js:
     urgent.forEach(function(t){
       var isLate = dueMs(t) < now, cc = t.clientId ? S.clients.get(t.clientId) : null;
       tl.append(h('li', { class: 'task hmrow hmjump' + (isLate ? ' late' : ''), title: 'פתח את המשימה', on: { click: function(ev){ if (ev.target.closest('a,button')) return; jumpToTask(t.id); } } },
-        h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null),
+        h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null, t.bring ? h('div', { class: 'muted', text: 'להביא: ' + t.bring }) : null),
         h('span', { class: 'chip' + (isLate ? ' late' : ''), text: new Date(t.due).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) }),
         cc && cc.phone ? h('a', { class: 'btn sm', href: 'https://wa.me/' + waPhone(cc.phone), target: '_blank', rel: 'noopener', text: 'וואטסאפ' }) : null,
         cc && cc.address ? h('a', { class: 'btn sm', href: 'https://waze.com/ul?q=' + encodeURIComponent(cc.address) + '&navigate=yes', target: '_blank', rel: 'noopener', text: 'Waze' }) : null));
@@ -4658,9 +4661,9 @@ firebase/app/dist/esm/index.esm.js:
       else cnameOnly = cnm;
     }
     $('#tCName').value = '';
-    save('tasks', { id: newId(), title: title, clientId: cid, clientName: cnameOnly, due: $('#tDue').value || '', repeat: $('#tRepeat').value || '', status: $('#tStat').value || '', done: isDoneStatus($('#tStat').value), doneAt: isDoneStatus($('#tStat').value) ? Date.now() : null, createdAt: Date.now() });
+    save('tasks', { id: newId(), title: title, clientId: cid, clientName: cnameOnly, due: $('#tDue').value || '', bring: ($('#tBring').value || '').trim().slice(0, 200), repeat: $('#tRepeat').value || '', status: $('#tStat').value || '', done: isDoneStatus($('#tStat').value), doneAt: isDoneStatus($('#tStat').value) ? Date.now() : null, createdAt: Date.now() });
     stToClient({ clientId: cid }, $('#tStat').value);
-    $('#tStat').value = ''; $('#tTitle').value = ''; $('#tDue').value = ''; $('#tRepeat').value = ''; $('#newTaskBox').hidden = true;
+    $('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = ''; $('#tDue').value = ''; $('#tRepeat').value = ''; $('#newTaskBox').hidden = true;
   });
   $('#newTask').addEventListener('click', function(){ var b = $('#newTaskBox'); b.hidden = !b.hidden; if (!b.hidden) $('#tTitle').focus(); });
   $('#cancelTask').addEventListener('click', function(){ $('#newTaskBox').hidden = true; });
@@ -7200,7 +7203,7 @@ firebase/app/dist/esm/index.esm.js:
     ahead.slice(0, 5).forEach(function(t){
       var cc = t.clientId ? S.clients.get(t.clientId) : null;
       ul.append(h('li', { class: 'task hmrow hmjump', title: 'פתח את המשימה', on: { click: function(ev){ if (ev.target.closest('a,button')) return; jumpToTask(t.id); } } },
-        h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null),
+        h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null, t.bring ? h('div', { class: 'muted', text: 'להביא: ' + t.bring }) : null),
         h('span', { class: 'chip', text: new Date(t.due).toLocaleString('he-IL', { weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) })));
     });
     war.slice(0, 3).forEach(function(a){ ul.append(h('li', { class: 'task hmrow hmjump', on: { click: function(){ openClient(a.c.id); } } }, h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: 'אחריות מסתיימת: ' + a.c.name }), h('div', { class: 'muted', text: 'עד ' + fmtDay(a.date) + ' (בעוד ' + a.d + ' ימים)' })))); });
@@ -7453,6 +7456,7 @@ firebase/app/dist/esm/index.esm.js:
         pick.append(b);
       });
       if (!pick.children.length) pick.append(h('div', { class: 'evmeta', text: 'לא נמצא לקוח' }));
+      pick.append(h('button', { class: 'evchip', type: 'button', text: '＋ לקוח חדש', on: { click: function(){ clientQuickAdd(q.value, function(c){ all.unshift(c); q.value = ''; toggle(c); }); } } }));
     }
     var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור', disabled: true, on: { click: function(){
       var ids = Object.keys(sel);
@@ -7784,7 +7788,8 @@ firebase/app/dist/esm/index.esm.js:
       list.sort(function(a,b){return (dist.has(a.id)?dist.get(a.id):1e9)-(dist.has(b.id)?dist.get(b.id):1e9)||String(a.name||'').localeCompare(String(b.name||''),'he');});
       picker.textContent='';
       list.slice(0,50).forEach(function(c){var label=(c.name||'לקוח')+(dist.has(c.id)?' · קרוב למיקום ('+Math.round(dist.get(c.id)/10)*10+' מ׳ בקירוב)':'');var b=fieldButton(label,function(){choose(c);},cid===c.id?'fd-choice':'ghost');b.setAttribute('aria-pressed',String(cid===c.id));picker.append(b);});
-      if(!list.length)picker.append(h('div',{class:'fd-sub',text:'לא נמצא לקוח. בדוק את השם או צור כרטיס לקוח במערכת.'}));
+      if(!list.length)picker.append(h('div',{class:'fd-sub',text:'לא נמצא לקוח. אפשר להוסיף אותו כאן.'}));
+      picker.append(fieldButton('＋ לקוח חדש',function(){clientQuickAdd(q.value,function(c){q.value='';choose(c);});},'ghost'));
       submit.disabled=!cid||dlg.busy;keep.disabled=!pos;
     }
     async function commit(){
@@ -8557,10 +8562,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var incl = h('input', { type: 'checkbox', checked: true, id: 'incVat', style: 'width:auto;flex:none;margin:0' });
     var gross = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0.01', value: String(amount), 'aria-label': 'סכום ששולם', id: 'incAmt' });
     var projSel = h('select', { 'aria-label': 'פרויקט', id: 'incProj' });
-    projSel.append(h('option', { value: '', text: 'פרויקט חדש' }));
+    projSel.append(h('option', { value: 'new', text: 'פרויקט חדש' }));
     Array.from(S.projects.values()).filter(function(p){ return p.clientId === cid && p.status !== 'הסתיים'; }).forEach(function(p){ projSel.append(h('option', { value: p.id, text: p.name || 'פרויקט' })); });
     var prodSel = h('select', { 'aria-label': 'מוצר שחויב', id: 'incProd' });
-    prodSel.append(h('option', { value: '', text: 'ללא מוצר מהקטלוג' }));
+    prodSel.append(h('option', { value: '-', text: 'בחר מוצר מהקטלוג (אפשר להקליד לחיפוש)' }));
     Array.from(S.products.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(p){ prodSel.append(h('option', { value: p.id, text: p.name || '—' })); });
     var desc = h('input', { type: 'text', placeholder: 'מה חויב (תיאור)', 'aria-label': 'תיאור', id: 'incDesc', maxlength: '120' });
     var qty = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '1', value: '1', 'aria-label': 'כמות', id: 'incQty' });
@@ -8574,9 +8579,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       var ok = net > 0 && q > 0 && k >= 0 && String(cost.value).trim() !== '';
       var cst = ok ? q * k : 0, pr = ok ? net - cst : 0;
       sum.textContent = ok ? ('הכנסה לפני מע״מ ' + money(net) + ' · עלות ' + money(cst) + ' · רווח ' + money(pr) + ' · מעשר 20%: ' + money(Math.max(0, pr) * TITHE_RATE)) : 'הזן את עלות המוצר כדי לראות את הרווח והמעשר';
-      var p = projSel.value && S.projects.get(projSel.value);
+      var p = S.projects.get(projSel.value);
       warn.textContent = p && projRev(p) > 0 ? 'שים לב: לפרויקט הזה כבר רשומות הכנסות (' + money(projRev(p)) + '). אם התשלום הזה כבר כלול בהן, בחר פרויקט חדש כדי לא לספור פעמיים.' : '';
-      pname.style.display = projSel.value ? 'none' : '';
+      pname.style.display = S.projects.has(projSel.value) ? 'none' : '';
       go.disabled = !ok;
     }
     prodSel.addEventListener('change', function(){
@@ -8592,7 +8597,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       if (incDone(srcId)) { toast('ההכנסה הזו כבר נרשמה'); close(); after(); return; }
       go.disabled = true;
       var line = { id: newId(), name: desc.value.trim() || (S.products.get(prodSel.value) || {}).name || 'גבייה', qty: q, price: incRound(net / q), cost: incRound(k), srcId: srcId, src: 'payment', at: Date.now() };
-      var p = projSel.value && S.projects.get(projSel.value), np;
+      var p = S.projects.get(projSel.value), np;
       if (p) np = Object.assign({}, p, { lines: (p.lines || []).concat([line]) });
       else np = { id: newId(), name: pname.value.trim() || ('עבודה אצל ' + (c.name || 'לקוח')), clientId: cid, clientName: '', clientPhone: '', clientEmail: '', clientAddr: '', clientTax: '', status: 'פעיל', lines: [line], extra: 0, note: '', createdAt: Date.now() };
       save('projects', np);
@@ -8600,15 +8605,19 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     });
     var sk = h('button', { class: 'btn ghost', type: 'button', text: 'לא לרשום כהכנסה', on: { click: function(){
       save('settings', { id: 'cip-inc-skip-' + srcId, kind: 'cip-inc-skip-v1', at: Date.now() }); close(); toast('סומן שלא נרשם כהכנסה'); after(); } } });
-    box.append(h('h3', { text: 'רישום הכנסה ועלות' }),
-      h('p', { text: (c.name || 'לקוח') + ' שילם. כדי שהתשלום ייספר בפרויקטים ובמעשרות, השלם את הפרטים:' }),
-      h('label', { class: 'evmeta', text: 'סכום ששולם (₪)' }), gross,
-      h('label', { class: 'evmeta', style: 'display:flex;gap:8px;align-items:center;justify-content:flex-start' }, incl, 'הסכום כולל מע״מ (' + vat + '%)'),
-      h('label', { class: 'evmeta', text: 'פרויקט' }), projSel, pname,
-      h('label', { class: 'evmeta', text: 'המוצר שחויב' }), prodSel, desc,
-      h('label', { class: 'evmeta', text: 'כמות' }), qty,
-      h('label', { class: 'evmeta', text: 'כמה עלה המוצר (ליחידה, לפני מע״מ)' }), cost, warn, sum,
-      h('div', { class: 'evbtns' }, go, sk, h('button', { class: 'btn ghost', type: 'button', text: 'אחר כך', on: { click: function(){ close(); after(); } } })));
+    var F = function(label, ctrl){ return h('div', { style: 'display:grid;gap:6px' }, h('label', { class: 'evmeta', style: 'margin:0', text: label }), ctrl); };
+    var vatRow = h('label', { class: 'evmeta', style: 'display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:0;min-height:46px;padding:0 14px;border:1px solid #c4cfd9;border-radius:12px' }, incl, 'הסכום כולל מע״מ (' + vat + '%)');
+    sum.style.cssText = 'padding:12px 14px;border-radius:12px;background:#eef3f7;line-height:1.6;margin:0';
+    box.style.cssText = 'display:grid;gap:14px';
+    var btns = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' }, go, sk, h('button', { class: 'btn ghost', type: 'button', text: 'אחר כך', on: { click: function(){ close(); after(); } } }));
+    go.style.gridColumn = '1 / -1';
+    box.append(h('h3', { text: 'רישום הכנסה ועלות', style: 'margin:0' }),
+      h('p', { style: 'margin:0', text: (c.name || 'לקוח') + ' שילם. כדי שהתשלום ייספר בפרויקטים ובמעשרות, השלם את הפרטים:' }),
+      F('סכום ששולם (₪)', gross), vatRow,
+      F('פרויקט', projSel), pname,
+      F('המוצר שחויב', prodSel), desc,
+      F('כמות', qty),
+      F('כמה עלה המוצר (ליחידה, לפני מע״מ)', cost), warn, sum, btns);
     document.body.append(dlg); calc();
   }
   function incPendingOpen(){
@@ -8627,6 +8636,76 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       });
     }
     paint();
+  }
+  /* מסך ראשי מפוצל: "היום" (מה שצריך בשלוף בבוקר) ו"סקירה" (סטטוסים, דוחות, שבועות קדימה). המתג זוכר את הבחירה */
+  var HM = { mode: 'today', ready: false };
+  function homeCss(){
+    if (document.getElementById('hmModeCss')) return;
+    var st = document.createElement('style'); st.id = 'hmModeCss';
+    st.textContent = '#hmMode{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}#hmMode .btn{width:100%;min-height:48px;margin:0;background:#fff;color:#002e3c;border:1px solid #002e3c}#hmMode .btn[aria-pressed="true"]{background:#002e3c;color:#fff;border-color:#002e3c}'
+      + '#v-home.hm-today>*:not(.hm-keep),#v-home.hm-today .homegrid>.panel:not(.hm-today){display:none!important}'
+      + '#v-home.hm-review #hmSmart,#v-home.hm-review #hmEVp,#v-home.hm-review .homegrid>.hm-today{display:none!important}'
+      + '#hmBringT ul{margin:0;padding:0;list-style:none;display:grid;gap:8px}#hmBringT li{padding:10px 12px;border:1px solid #d5dde5;border-radius:12px;display:grid;gap:2px}#hmBringT .bt{font-weight:700}';
+    document.head.append(st);
+  }
+  function homeMode(m){
+    HM.mode = m === 'review' ? 'review' : 'today';
+    try { localStorage.setItem('cip-home-mode', HM.mode); } catch (e) {}
+    var home = document.getElementById('v-home'); if (!home) return;
+    home.classList.toggle('hm-today', HM.mode === 'today'); home.classList.toggle('hm-review', HM.mode === 'review');
+    var bar = document.getElementById('hmMode'); if (bar) Array.prototype.forEach.call(bar.children, function(b){ b.setAttribute('aria-pressed', String(b.dataset.m === HM.mode)); });
+  }
+  function homeInit(){
+    var home = document.getElementById('v-home'); if (!home) return;
+    homeCss();
+    if (!document.getElementById('hmMode')) {
+      var bar = h('div', { id: 'hmMode', class: 'hm-keep', role: 'group', 'aria-label': 'תצוגת מסך ראשי' },
+        h('button', { class: 'btn', type: 'button', text: 'היום', 'data-m': 'today', on: { click: function(){ homeMode('today'); } } }),
+        h('button', { class: 'btn', type: 'button', text: 'סקירה', 'data-m': 'review', on: { click: function(){ homeMode('review'); } } }));
+      home.insertBefore(bar, home.firstElementChild);
+      try { HM.mode = localStorage.getItem('cip-home-mode') === 'review' ? 'review' : 'today'; } catch (e) {}
+    }
+    ['hmSmart', 'hmEVp'].forEach(function(id){ var e = document.getElementById(id); if (e) e.classList.add('hm-keep'); });
+    var g = home.querySelector('.homegrid'); if (g) g.classList.add('hm-keep');
+    ['hmTasks', 'hmBringP', 'hmBringT'].forEach(function(id){ var e = document.getElementById(id); if (!e) return; var p = e.classList.contains('panel') ? e : e.closest('.panel'); if (p) p.classList.add('hm-today'); });
+    if (g && !document.getElementById('hmBringT')) {
+      var pn = h('div', { class: 'panel hm-today', id: 'hmBringT' }, h('h3', { text: 'להביא למשימות של היום' }), h('ul', {}));
+      var first = g.firstElementChild; g.insertBefore(pn, first && first.id === 'hmWk' ? first.nextElementSibling : first);
+    }
+    homeMode(HM.mode);
+  }
+  /* מה להביא: לפי השדה "להביא" במשימות פתוחות של היום ושל איחורים */
+  function homeBringRender(){
+    var pn = document.getElementById('hmBringT'); if (!pn) return;
+    var ul = pn.querySelector('ul'), end = new Date(); end.setHours(23, 59, 59, 999);
+    var rows = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.bring && t.due && new Date(t.due).getTime() <= end.getTime(); }).sort(function(a, b){ return new Date(a.due) - new Date(b.due); });
+    ul.textContent = '';
+    if (!rows.length) { ul.append(h('li', { text: 'אין משימות להיום עם ציוד להביא.' })); return; }
+    rows.forEach(function(t){
+      var c = t.clientId && S.clients.get(t.clientId), tm = new Date(t.due).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+      ul.append(h('li', {}, h('span', { class: 'bt', text: t.bring }), h('span', { class: 'muted', text: (c ? c.name + ' · ' : (t.clientName ? t.clientName + ' · ' : '')) + t.title + ' · ' + tm })));
+    });
+  }
+  setTimeout(function(){ try { homeInit(); homeBringRender(); } catch (e) {} }, 0);
+  setInterval(function(){ try { homeInit(); homeBringRender(); } catch (e) {} }, 3000);
+  /* הוספת לקוח חדש מכל בורר לקוחות (כניסה ללקוח, ביקור שלא תועד): שם, טלפון, כתובת, ומיד ממשיכים */
+  function clientQuickAdd(name, cb){
+    if (document.getElementById('qaAsk')) return;
+    var close = function(){ var d = document.getElementById('qaAsk'); if (d) d.remove(); };
+    var nm = h('input', { type: 'text', value: String(name || '').trim().slice(0, 80), maxlength: '80', 'aria-label': 'שם הלקוח', placeholder: 'שם הלקוח' });
+    var ph = h('input', { type: 'tel', inputmode: 'tel', maxlength: '20', 'aria-label': 'טלפון', placeholder: 'טלפון (לא חובה)' });
+    var ad = h('input', { type: 'text', maxlength: '120', 'aria-label': 'כתובת', placeholder: 'כתובת (לא חובה)' });
+    var msg = h('div', { class: 'evmeta', role: 'status' });
+    var box = h('div', { class: 'askbox invbox', style: 'display:grid;gap:12px' });
+    var dlg = h('div', { id: 'qaAsk', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'לקוח חדש' }, box);
+    var go = h('button', { class: 'btn primary', type: 'button', text: 'שמור לקוח', on: { click: function(){
+      var n = nm.value.trim(); if (!n) { msg.textContent = 'כתוב שם ללקוח'; return; }
+      var ex = typeof clientNamed === 'function' ? clientNamed(n) : null;
+      if (ex) { msg.textContent = 'כבר קיים לקוח בשם הזה. נבחר הקיים.'; close(); if (cb) cb(ex); return; }
+      var c = newClientFrom({ name: n, phone: ph.value.trim(), address: ad.value.trim() });
+      save('clients', c); close(); toast('הלקוח נוסף'); if (cb) cb(c); } } });
+    box.append(h('h3', { text: 'לקוח חדש', style: 'margin:0' }), nm, ph, ad, msg, go, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: close } }));
+    document.body.append(dlg); setTimeout(function(){ try { nm.focus(); } catch (e) {} }, 50);
   }
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
@@ -9697,7 +9776,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     new MutationObserver(function(){ if (pend) return; pend = true; requestAnimationFrame(function(){ pend = false; scan(); }); }).observe(document.body, { childList: true, subtree: true });
     setInterval(function(){ Array.prototype.forEach.call(document.querySelectorAll('.cbBtn'), function(b){ if (b._sel && !b._sel.isConnected) { b.remove(); return; } if (b._sel) sync(b._sel, b); }); }, 500);
     var st = document.createElement('style');
-    st.textContent = 'select[data-cb]{display:none!important}.cbBtn{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;border:1px solid var(--line,#c4cfd9);border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:start;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbBtn.empty{color:#6b7c8c}.cbBtn:disabled{opacity:.55}.qpick .cbBtn{flex:1;min-width:0}#cbOv{position:fixed;inset:0;z-index:140;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px 12px 0}#cbOv .cbBox{background:#fff;color:#0f2740;width:min(560px,100%);max-height:calc(100% - 24px);display:flex;flex-direction:column;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.35);overflow:hidden}.cbQ{margin:12px;padding:12px 14px;font:inherit;font-size:1.05rem;border:1px solid #c4cfd9;border-radius:12px;min-height:48px}.cbList{overflow:auto;padding:0 12px 12px;display:grid;gap:6px}.cbIt{display:block;width:100%;min-height:48px;padding:10px 14px;border:1px solid #e1e8ee;border-radius:12px;background:#f6f9fb;font:inherit;text-align:start;color:inherit;cursor:pointer}.cbIt.cur{border-color:#0d3b5e;background:#e4eef6;font-weight:700}.cbIt.none{color:#6b7c8c}.cbIt:disabled{opacity:.45}.cbNo{padding:12px;color:#6b7c8c;text-align:center}';
+    st.textContent = 'select[data-cb]{display:none!important}.cbBtn{display:block;width:100%;box-sizing:border-box;min-height:46px;padding:10px 14px;border:1px solid var(--line,#c4cfd9);border-radius:12px;background:#fff;color:inherit;font:inherit;text-align:start;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbBtn.empty{color:#6b7c8c}.cbBtn:disabled{opacity:.55}.qpick .cbBtn{flex:1;min-width:0}#cbOv{position:fixed;inset:0;z-index:9500;background:rgba(10,25,45,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px 12px 0}#cbOv .cbBox{background:#fff;color:#0f2740;width:min(560px,100%);max-height:calc(100% - 24px);display:flex;flex-direction:column;border-radius:18px;box-shadow:0 16px 40px rgba(0,0,0,.35);overflow:hidden}.cbQ{margin:12px;padding:12px 14px;font:inherit;font-size:1.05rem;border:1px solid #c4cfd9;border-radius:12px;min-height:48px}.cbList{overflow:auto;padding:0 12px 12px;display:grid;gap:6px}.cbIt{display:block;width:100%;min-height:48px;padding:10px 14px;border:1px solid #e1e8ee;border-radius:12px;background:#f6f9fb;font:inherit;text-align:start;color:inherit;cursor:pointer}.cbIt.cur{border-color:#0d3b5e;background:#e4eef6;font-weight:700}.cbIt.none{color:#6b7c8c}.cbIt:disabled{opacity:.45}.cbNo{padding:12px;color:#6b7c8c;text-align:center}';
     document.head.appendChild(st);
     scan();
   })();
@@ -11232,4 +11311,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-0846";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-0930";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -28,10 +28,10 @@
     var incl = h('input', { type: 'checkbox', checked: true, id: 'incVat', style: 'width:auto;flex:none;margin:0' });
     var gross = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0.01', value: String(amount), 'aria-label': 'סכום ששולם', id: 'incAmt' });
     var projSel = h('select', { 'aria-label': 'פרויקט', id: 'incProj' });
-    projSel.append(h('option', { value: '', text: 'פרויקט חדש' }));
+    projSel.append(h('option', { value: 'new', text: 'פרויקט חדש' }));
     Array.from(S.projects.values()).filter(function(p){ return p.clientId === cid && p.status !== 'הסתיים'; }).forEach(function(p){ projSel.append(h('option', { value: p.id, text: p.name || 'פרויקט' })); });
     var prodSel = h('select', { 'aria-label': 'מוצר שחויב', id: 'incProd' });
-    prodSel.append(h('option', { value: '', text: 'ללא מוצר מהקטלוג' }));
+    prodSel.append(h('option', { value: '-', text: 'בחר מוצר מהקטלוג (אפשר להקליד לחיפוש)' }));
     Array.from(S.products.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(p){ prodSel.append(h('option', { value: p.id, text: p.name || '—' })); });
     var desc = h('input', { type: 'text', placeholder: 'מה חויב (תיאור)', 'aria-label': 'תיאור', id: 'incDesc', maxlength: '120' });
     var qty = h('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '1', value: '1', 'aria-label': 'כמות', id: 'incQty' });
@@ -45,9 +45,9 @@
       var ok = net > 0 && q > 0 && k >= 0 && String(cost.value).trim() !== '';
       var cst = ok ? q * k : 0, pr = ok ? net - cst : 0;
       sum.textContent = ok ? ('הכנסה לפני מע״מ ' + money(net) + ' · עלות ' + money(cst) + ' · רווח ' + money(pr) + ' · מעשר 20%: ' + money(Math.max(0, pr) * TITHE_RATE)) : 'הזן את עלות המוצר כדי לראות את הרווח והמעשר';
-      var p = projSel.value && S.projects.get(projSel.value);
+      var p = S.projects.get(projSel.value);
       warn.textContent = p && projRev(p) > 0 ? 'שים לב: לפרויקט הזה כבר רשומות הכנסות (' + money(projRev(p)) + '). אם התשלום הזה כבר כלול בהן, בחר פרויקט חדש כדי לא לספור פעמיים.' : '';
-      pname.style.display = projSel.value ? 'none' : '';
+      pname.style.display = S.projects.has(projSel.value) ? 'none' : '';
       go.disabled = !ok;
     }
     prodSel.addEventListener('change', function(){
@@ -63,7 +63,7 @@
       if (incDone(srcId)) { toast('ההכנסה הזו כבר נרשמה'); close(); after(); return; }
       go.disabled = true;
       var line = { id: newId(), name: desc.value.trim() || (S.products.get(prodSel.value) || {}).name || 'גבייה', qty: q, price: incRound(net / q), cost: incRound(k), srcId: srcId, src: 'payment', at: Date.now() };
-      var p = projSel.value && S.projects.get(projSel.value), np;
+      var p = S.projects.get(projSel.value), np;
       if (p) np = Object.assign({}, p, { lines: (p.lines || []).concat([line]) });
       else np = { id: newId(), name: pname.value.trim() || ('עבודה אצל ' + (c.name || 'לקוח')), clientId: cid, clientName: '', clientPhone: '', clientEmail: '', clientAddr: '', clientTax: '', status: 'פעיל', lines: [line], extra: 0, note: '', createdAt: Date.now() };
       save('projects', np);
@@ -71,15 +71,19 @@
     });
     var sk = h('button', { class: 'btn ghost', type: 'button', text: 'לא לרשום כהכנסה', on: { click: function(){
       save('settings', { id: 'cip-inc-skip-' + srcId, kind: 'cip-inc-skip-v1', at: Date.now() }); close(); toast('סומן שלא נרשם כהכנסה'); after(); } } });
-    box.append(h('h3', { text: 'רישום הכנסה ועלות' }),
-      h('p', { text: (c.name || 'לקוח') + ' שילם. כדי שהתשלום ייספר בפרויקטים ובמעשרות, השלם את הפרטים:' }),
-      h('label', { class: 'evmeta', text: 'סכום ששולם (₪)' }), gross,
-      h('label', { class: 'evmeta', style: 'display:flex;gap:8px;align-items:center;justify-content:flex-start' }, incl, 'הסכום כולל מע״מ (' + vat + '%)'),
-      h('label', { class: 'evmeta', text: 'פרויקט' }), projSel, pname,
-      h('label', { class: 'evmeta', text: 'המוצר שחויב' }), prodSel, desc,
-      h('label', { class: 'evmeta', text: 'כמות' }), qty,
-      h('label', { class: 'evmeta', text: 'כמה עלה המוצר (ליחידה, לפני מע״מ)' }), cost, warn, sum,
-      h('div', { class: 'evbtns' }, go, sk, h('button', { class: 'btn ghost', type: 'button', text: 'אחר כך', on: { click: function(){ close(); after(); } } })));
+    var F = function(label, ctrl){ return h('div', { style: 'display:grid;gap:6px' }, h('label', { class: 'evmeta', style: 'margin:0', text: label }), ctrl); };
+    var vatRow = h('label', { class: 'evmeta', style: 'display:flex;gap:10px;align-items:center;justify-content:flex-start;margin:0;min-height:46px;padding:0 14px;border:1px solid #c4cfd9;border-radius:12px' }, incl, 'הסכום כולל מע״מ (' + vat + '%)');
+    sum.style.cssText = 'padding:12px 14px;border-radius:12px;background:#eef3f7;line-height:1.6;margin:0';
+    box.style.cssText = 'display:grid;gap:14px';
+    var btns = h('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:10px' }, go, sk, h('button', { class: 'btn ghost', type: 'button', text: 'אחר כך', on: { click: function(){ close(); after(); } } }));
+    go.style.gridColumn = '1 / -1';
+    box.append(h('h3', { text: 'רישום הכנסה ועלות', style: 'margin:0' }),
+      h('p', { style: 'margin:0', text: (c.name || 'לקוח') + ' שילם. כדי שהתשלום ייספר בפרויקטים ובמעשרות, השלם את הפרטים:' }),
+      F('סכום ששולם (₪)', gross), vatRow,
+      F('פרויקט', projSel), pname,
+      F('המוצר שחויב', prodSel), desc,
+      F('כמות', qty),
+      F('כמה עלה המוצר (ליחידה, לפני מע״מ)', cost), warn, sum, btns);
     document.body.append(dlg); calc();
   }
   function incPendingOpen(){

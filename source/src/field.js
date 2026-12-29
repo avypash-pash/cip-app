@@ -269,7 +269,8 @@
       list.sort(function(a,b){return (dist.has(a.id)?dist.get(a.id):1e9)-(dist.has(b.id)?dist.get(b.id):1e9)||String(a.name||'').localeCompare(String(b.name||''),'he');});
       picker.textContent='';
       list.slice(0,50).forEach(function(c){var label=(c.name||'לקוח')+(dist.has(c.id)?' · קרוב למיקום ('+Math.round(dist.get(c.id)/10)*10+' מ׳ בקירוב)':'');var b=fieldButton(label,function(){choose(c);},cid===c.id?'fd-choice':'ghost');b.setAttribute('aria-pressed',String(cid===c.id));picker.append(b);});
-      if(!list.length)picker.append(h('div',{class:'fd-sub',text:'לא נמצא לקוח. בדוק את השם או צור כרטיס לקוח במערכת.'}));
+      if(!list.length)picker.append(h('div',{class:'fd-sub',text:'לא נמצא לקוח. אפשר להוסיף אותו כאן.'}));
+      picker.append(fieldButton('＋ לקוח חדש',function(){clientQuickAdd(q.value,function(c){q.value='';choose(c);});},'ghost'));
       submit.disabled=!cid||dlg.busy;keep.disabled=!pos;
     }
     async function commit(){

@@ -24,6 +24,7 @@ rep('<div class="panel"><h3>מי חייב לי</h3><ul class="list" id="hmDebts"
 rep('<button class="tab" role="tab" id="tab-tithe" data-view="tithe" type="button">מעשרות</button>','<button class="tab" role="tab" id="tab-tithe" data-view="tithe" type="button">מעשרות</button>\n      <button class="tab" role="tab" id="tab-wk" data-view="wk" type="button">עובדים</button>')
 rep('<div class="homegrid">\n      <div class="panel"><h3>היום שלי</h3>','<div class="homegrid">\n      <div class="panel wide" id="hmWk" hidden></div>\n      <div class="panel"><h3>היום שלי</h3>')
 rep('<section id="v-pricelist" hidden>','<section id="v-wk" hidden></section>\n  <section id="v-pricelist" hidden>')
+rep('<div><label for="tDue">תזכורת / מועד</label><input id="tDue" type="datetime-local"></div>','<div><label for="tDue">תזכורת / מועד</label><input id="tDue" type="datetime-local"></div>\n      <div class="t1"><label for="tBring">להביא (לא חובה)</label><input id="tBring" maxlength="200" placeholder="למשל: מקליט, כבל רשת 20 מ׳"></div>')
 
 # 0. restore with full replace (no duplicates)
 rep("""          h('button', { class: 'btn', type: 'button', text: 'ביטול', on: { click: function(){ box.hidden = true; } } })));
@@ -212,7 +213,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()+open('/home/claude/sa/src/bin.js',encoding='utf-8').read()+open('/home/claude/sa/src/rf-quote.js',encoding='utf-8').read()+open('/home/claude/sa/src/share.js',encoding='utf-8').read()+open('/home/claude/sa/src/income.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()+open('/home/claude/sa/src/bin.js',encoding='utf-8').read()+open('/home/claude/sa/src/rf-quote.js',encoding='utf-8').read()+open('/home/claude/sa/src/share.js',encoding='utf-8').read()+open('/home/claude/sa/src/income.js',encoding='utf-8').read()+open('/home/claude/sa/src/home.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"
@@ -227,6 +228,17 @@ def mrep(old,new):
     global main
     assert main.count(old)==1,('main anchor',old[:70])
     main=main.replace(old,new)
+
+# שדה "להביא" במשימות
+mrep("due: $('#tDue').value || '', repeat: $('#tRepeat').value || '', status:","due: $('#tDue').value || '', bring: ($('#tBring').value || '').trim().slice(0, 200), repeat: $('#tRepeat').value || '', status:")
+mrep("$('#tStat').value = ''; $('#tTitle').value = '';","$('#tStat').value = ''; $('#tTitle').value = ''; $('#tBring').value = '';")
+mrep("inp('הערה', 'text', 'note', 'full'),","inp('הערה', 'text', 'note', 'full'),\n        inp('להביא', 'text', 'bring', 'full'),")
+mrep("note: t.note || '', clientId: t.clientId || '', due: t.due || ''","note: t.note || '', bring: t.bring || '', clientId: t.clientId || '', due: t.due || ''")
+mrep("note: (d.note || '').trim(),","note: (d.note || '').trim(), bring: (d.bring || '').trim().slice(0, 200),")
+mrep("t.note ? h('div', { class: 't-note', text: t.note }) : null,","t.note ? h('div', { class: 't-note', text: t.note }) : null,\n        t.bring ? h('div', { class: 't-note', text: 'להביא: ' + t.bring }) : null,")
+_o="h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null),"
+assert main.count(_o)==2
+main=main.replace(_o,"h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: t.title }), cc ? h('div', { class: 'muted', text: cc.name + (cc.address ? ' · ' + cc.address : '') }) : null, t.bring ? h('div', { class: 'muted', text: 'להביא: ' + t.bring }) : null),")
 
 # מק"ט בקטלוג: לוגיקה (שמירה, עריכה, יבוא/יצוא אקסל)
 mrep("""$('#cPrice').value || $('#cCost').value); }, save:""","""$('#cPrice').value || $('#cCost').value || $('#cSku').value.trim() || $('#cPack').value.trim()); }, save:""")
