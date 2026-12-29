@@ -818,6 +818,8 @@ details.more[open]>summary{margin-bottom:12px}
           <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>
           <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>
           <button class="btn sm" id="bCpAu" type="button">בדיקת הצפנת קישורי לקוחות</button>
+          <button class="btn sm" id="bVc" type="button">הפעלת הצפנת סיסמאות</button>
+          <button class="btn sm" id="bAud" type="button">יומן אבטחה</button>
           <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>
           <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>
           <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>
@@ -3373,11 +3375,12 @@ firebase/app/dist/esm/index.esm.js:
     renderAll();
     if (kind !== 'settings') scheduleDrive();
     if (repo) {
-      return repo[kind].doc(obj.id).set(obj).catch(function(){ toast('השמירה נכשלה, נסה שוב'); });
+      return vcOut(kind, obj).then(function(o){ return repo[kind].doc(obj.id).set(o); }).catch(function(){ toast('השמירה נכשלה, נסה שוב'); });
     }
     lsSave(); return Promise.resolve();
   }
   function remove(kind, id){
+    if (kind === 'clients') { try { audLog('מחיקת לקוח'); } catch (e) {} }
     try { if (typeof binPut === 'function') binPut(kind, id); } catch (e) {}
     S[kind].delete(id);
     renderAll();
@@ -3391,9 +3394,9 @@ firebase/app/dist/esm/index.esm.js:
     repo[kind].onSnapshot(function(snap){
       var m = new Map();
       snap.docs.forEach(function(d){ var o = Object.assign({}, d.data()); o.id = d.id; m.set(d.id, o); });
-      S[kind] = m;
-      if (!snap.metadata.fromCache) { loaded = true; ready[kind] = true; setStatus('נשמר בחשבון שלך'); }
-      renderAll();
+      var fin = function(mm){ S[kind] = mm; if (!snap.metadata.fromCache) { loaded = true; ready[kind] = true; setStatus('נשמר בחשבון שלך'); } renderAll(); };
+      var dp = kind === 'clients' ? vcInMap(m) : null;
+      if (dp) { var sq = ++VC.seq; dp.then(function(mm){ if (sq === VC.seq) fin(mm); }); } else { if (kind === 'clients') VC.seq++; fin(m); }
     }, function(){ setStatus('אין חיבור לנתונים'); });
   }
   async function initStore(){
@@ -4903,6 +4906,7 @@ firebase/app/dist/esm/index.esm.js:
     r.readAsText(f);
   });
   function restoreFromText(txt){
+      try { audLog('שחזור מגיבוי'); } catch (e) {}
       var o, o0 = null; try { o0 = JSON.parse(txt); } catch (e0) {}
       if (o0 && o0.app === 'cip-field-board-enc') { BKX.ask(o0).then(function(pt){ if (pt) restoreFromText(pt); }); return; }
       try { o = JSON.parse(txt); } catch (err) { toast('הקובץ אינו גיבוי תקין'); return; }
@@ -7167,7 +7171,7 @@ firebase/app/dist/esm/index.esm.js:
       if (fpGet()) { try { ok = (await fpVerify()) === true; } catch (e) { ok = false; } if (!ok) ok = await vaultAsk('pw'); }
       else if (fpSupported()) ok = await vaultAsk('enroll');
       else ok = await vaultAsk('pw');
-      if (ok) vaultSet();
+      if (ok) { vaultSet(); try { audLog('צפייה בסיסמאות לקוחות'); } catch (e) {} }
       return ok;
     })();
     try { return await VAULT.busy; } finally { VAULT.busy = null; }
@@ -7315,11 +7319,13 @@ firebase/app/dist/esm/index.esm.js:
         bBackup: { ic: 'download' }, bRestore: { ic: 'restore' }, bBin: { ic: 'trash' },
         bBkPw: { ic: 'lock', lab: function(t){ return ['סיסמת גיבוי', ok(t)]; } },
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
+        bAud: { ic: 'check', lab: function(){ return ['יומן אבטחה']; } },
+        bVc: { ic: 'lock', lab: function(t){ return ['הצפנת סיסמאות בענן', /✓/.test(t) ? 'on' : /נעולה/.test(t) ? 'off' : 'off']; } },
         bCpAu: { ic: 'check', lab: function(){ return ['בדיקת קישורי לקוחות']; } }
       };
       if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bSmart', 'bAKey']],
-        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
+        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bVc', 'bAud', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
         var f = SM[b.id]; if (!f || b.querySelector(':scope > .smt')) return;
         var raw = (b.textContent || '').trim(), r = f.lab ? f.lab(raw) : [raw];
@@ -8986,6 +8992,159 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     } catch (e) {}
   }
   setInterval(function(){ phSync(); titheBar(); }, 1000);
+
+  /* ---------- הצפנת סיסמאות לקוחות במסד הנתונים (ביטוי סודי; AES-GCM, PBKDF2) ----------
+     ההצפנה נעשית בנקודת השמירה והקריאה בלבד. בתוך האפליקציה הנתונים נשארים גלויים כרגיל.
+     ערכים שלא הוצפנו עדיין נקראים כרגיל. בלי ביטוי במכשיר, הערכים המוצפנים נשארים כמו שהם ולא נמחקים. */
+  var VCP = 'vc1:', VCSEC = /pass|pwd|^alMain$|^alInst$|^cpPin$|^cpCode/i, VCARR = /^(logins|camLogins|icPanels|icScreens)$/;
+  var VC = { key: null, on: false, seq: 0, asked: false };
+  function vcLeaves(x, parent, out){
+    if (Array.isArray(x)) { x.forEach(function(v){ vcLeaves(v, parent, out); }); return out; }
+    if (!x || typeof x !== 'object') return out;
+    Object.keys(x).forEach(function(k){
+      var v = x[k];
+      if (typeof v === 'string' && v && (VCSEC.test(k) || (k === 'p' && VCARR.test(parent || '')))) out.push([x, k]);
+      else vcLeaves(v, k, out);
+    });
+    return out;
+  }
+  function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return l[0][l[1]].slice(0, VCP.length) === VCP; }); }
+  async function vcEncStr(s){
+    if (!s || s.slice(0, VCP.length) === VCP) return s;
+    var iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, VC.key, new TextEncoder().encode(s));
+    return VCP + bkB64(iv) + '.' + bkB64(ct);
+  }
+  async function vcDecStr(s){
+    if (!s || s.slice(0, VCP.length) !== VCP || !VC.key) return s;
+    try { var p = s.slice(VCP.length).split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bkUn(p[0]) }, VC.key, bkUn(p[1]))); }
+    catch (e) { return s; }
+  }
+  async function vcApply(obj, fn){
+    var c = JSON.parse(JSON.stringify(obj)), ls = vcLeaves(c, '', []);
+    await Promise.all(ls.map(function(l){ return fn(l[0][l[1]]).then(function(v){ l[0][l[1]] = v; }); }));
+    return c;
+  }
+  /* כתיבה: מוצפן רק אם ההצפנה פעילה. בלי מפתח במכשיר לא כותבים סיסמאות גלויות */
+  function vcOut(kind, obj){
+    if (kind !== 'clients' || !VC.on) return Promise.resolve(obj);
+    if (!VC.key) { vcAsk(); return Promise.reject(new Error('vault locked')); }
+    return vcApply(obj, vcEncStr);
+  }
+  /* קריאה: מפענח לקוחות מוצפנים. אם אין מה לפענח, ממשיך מיד כמו קודם */
+  function vcInMap(m){
+    var any = false; m.forEach(function(o){ if (!any && vcHasEnc(o)) any = true; });
+    if (!any || !VC.key) return null;
+    var out = new Map(), ps = [];
+    m.forEach(function(o, id){ ps.push(vcApply(o, vcDecStr).then(function(d){ out.set(id, d); })); });
+    return Promise.all(ps).then(function(){ var r = new Map(); m.forEach(function(o, id){ r.set(id, out.get(id)); }); return r; });
+  }
+  function vcMeta(){ return S.settings.get('vault-meta') || null; }
+  function vcIdb(mode, fn){ return bkIdb().then(function(db){ return new Promise(function(res, rej){ var t = db.transaction('k', mode), r = fn(t.objectStore('k')); t.oncomplete = function(){ res(r && r.result); }; t.onerror = function(){ rej(t.error); }; }); }); }
+  async function vcDerive(pw, saltB64){
+    var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: bkUn(saltB64), iterations: 600000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  }
+  async function vcCheck(key, chk){
+    try { var p = chk.slice(VCP.length).split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bkUn(p[0]) }, key, bkUn(p[1]))) === 'cip-vault-ok'; } catch (e) { return false; }
+  }
+  async function vcLoadKey(){
+    var m = vcMeta(); if (!m || !m.on || !m.check) return false;
+    try { var k = await vcIdb('readonly', function(st){ return st.get('vc'); }); if (k && await vcCheck(k, m.check)) { VC.key = k; return true; } } catch (e) {}
+    return false;
+  }
+  async function vcStoreKey(k){ try { await vcIdb('readwrite', function(st){ return st.put(k, 'vc'); }); } catch (e) {} }
+  async function vcResaveClients(){
+    var arr = Array.from(S.clients.values()), i;
+    for (i = 0; i < arr.length; i++) { try { await save('clients', arr[i]); } catch (e) {} }
+  }
+  function vcPhraseDlg(title, fields, okText, onOk){ return bkDlg(title, fields, okText, onOk); }
+  /* הפעלה ראשונה */
+  async function vcEnable(){
+    var r = await vcPhraseDlg('הפעלת הצפנת סיסמאות במסד הנתונים', ['ביטוי סודי (לפחות 10 תווים)', 'הקלד שוב את הביטוי'], 'הצפן', async function(v, err){
+      if (v[0].length < 10) { err.textContent = 'הביטוי צריך להיות לפחות 10 תווים'; return false; }
+      if (v[0] !== v[1]) { err.textContent = 'שני הביטויים לא זהים'; return false; }
+      err.textContent = 'מצפין, זה לוקח כמה שניות...';
+      try {
+        var salt = bkB64(crypto.getRandomValues(new Uint8Array(16))), key = await vcDerive(v[0], salt);
+        VC.key = key; await vcStoreKey(key);
+        var iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode('cip-vault-ok'));
+        VC.on = true;
+        await save('settings', { id: 'vault-meta', kind: 'cip-vault-v1', on: true, salt: salt, check: VCP + bkB64(iv) + '.' + bkB64(ct), at: Date.now() });
+        await vcResaveClients();
+        return true;
+      } catch (e) { VC.on = false; err.textContent = 'ההפעלה נכשלה, שום נתון לא הוצפן'; return false; }
+    });
+    if (r) try { audLog('הופעלה הצפנת סיסמאות'); } catch (e) {}
+    if (r) toast('ההצפנה פעילה. רשום את הביטוי הסודי במקום בטוח');
+    vcLabel();
+  }
+  /* כניסה במכשיר חדש / אחרי ניקוי נתוני דפדפן */
+  async function vcAsk(){
+    var m = vcMeta(); if (!m || !m.on || VC.key || VC.asked) return;
+    VC.asked = true;
+    var r = await vcPhraseDlg('ביטוי הצפנה לסיסמאות', ['הביטוי הסודי'], 'פתח', async function(v, err){
+      try { var key = await vcDerive(v[0], m.salt); if (!(await vcCheck(key, m.check))) { err.textContent = 'ביטוי שגוי'; return false; } VC.key = key; await vcStoreKey(key); return true; }
+      catch (e) { err.textContent = 'לא ניתן לבדוק במכשיר הזה'; return false; }
+    });
+    if (r) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); toast('הסיסמאות נפתחו'); }
+    else VC.asked = false;
+    vcLabel();
+  }
+  async function vcDisable(){
+    var r = await vcPhraseDlg('ביטול הצפנת הסיסמאות', ['הביטוי הסודי לאישור'], 'בטל הצפנה', async function(v, err){
+      var m = vcMeta(); if (!m) return true;
+      var key; try { key = await vcDerive(v[0], m.salt); if (!(await vcCheck(key, m.check))) { err.textContent = 'ביטוי שגוי'; return false; } } catch (e) { err.textContent = 'נכשל'; return false; }
+      err.textContent = 'מפענח ושומר...';
+      var prevKey;
+      try {
+        prevKey = VC.key; VC.key = key;
+        var dm = vcInMap(S.clients); if (dm) S.clients = await dm;
+        VC.on = false;
+        await save('settings', Object.assign({}, m, { on: false, at: Date.now() }));
+        await vcResaveClients();
+        try { await vcIdb('readwrite', function(st){ return st.delete('vc'); }); } catch (e) {}
+        VC.key = null; return true;
+      } catch (e) { VC.on = true; VC.key = prevKey; err.textContent = 'הביטול נכשל'; return false; }
+    });
+    if (r) try { audLog('בוטלה הצפנת סיסמאות'); } catch (e) {}
+    if (r) toast('ההצפנה בוטלה. הסיסמאות שמורות רגיל');
+    vcLabel();
+  }
+  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; if (lab) lab.textContent = t; else b.textContent = t; } }
+  window.VCX = { state: function(){ return { on: VC.on, key: !!VC.key }; } };
+  /* מעקב: ברגע שמסמך ההצפנה מגיע מהענן, מפעילים. במכשיר בלי מפתח מבקשים ביטוי */
+  setInterval(function(){
+    var m = vcMeta(), on = !!(m && m.on);
+    if (m) VC.on = on;
+    if (on && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
+    vcLabel();
+  }, 1500);
+  (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcDisable(); else vcEnable(); }); })();
+  /* ---------- יומן אבטחה: כניסות ופעולות רגישות (200 אחרונות), נשמר בחשבון ומסונכרן בין המכשירים ---------- */
+  var AUDQ = [], AUDLAST = {};
+  function audDev(){
+    var id = ''; try { id = localStorage.getItem('cip-dev') || ''; if (!id) { id = Math.random().toString(36).slice(2, 6); localStorage.setItem('cip-dev', id); } } catch (e) {}
+    var ua = String(navigator.userAgent || ''), k = /Tablet|SM-X|SM-T|iPad/i.test(ua) ? 'טאבלט' : /Mobile|Android|iPhone/i.test(ua) ? 'טלפון' : 'מחשב';
+    return k + ' ' + id;
+  }
+  function audLog(ev){
+    var now = Date.now(); if (AUDLAST[ev] && now - AUDLAST[ev] < 60000) return; AUDLAST[ev] = now;
+    AUDQ.push({ at: now, ev: ev, dev: audDev() });
+  }
+  setInterval(function(){
+    if (!AUDQ.length || !repo || !ready.settings) return;
+    var cur = S.settings.get('audit-log'), items = (cur && Array.isArray(cur.items)) ? cur.items.slice() : [];
+    items = items.concat(AUDQ.splice(0, AUDQ.length)).slice(-200);
+    save('settings', { id: 'audit-log', kind: 'cip-audit-v1', items: items });
+  }, 2500);
+  function audShow(){
+    var d = fieldDialog('יומן אבטחה'); if (!d) return; var cur = S.settings.get('audit-log'), items = ((cur && cur.items) || []).concat(AUDQ).slice(-60).reverse();
+    d.box.append(h('div', { class: 'muted', text: 'כניסות לאפליקציה ופעולות רגישות. 60 האחרונות. אם יש כניסה שלא את/ה, החלף סיסמת חשבון והתנתק מכל המכשירים בחשבון גוגל.' }));
+    if (!items.length) d.box.append(h('div', { class: 'panel', text: 'עדיין אין רישומים.' }));
+    items.forEach(function(x){ d.box.append(h('div', { class: 'panel', style: 'display:flex;justify-content:space-between;gap:8px;padding:8px 12px' }, h('span', { text: x.ev }), h('small', { class: 'muted', text: fmtDay(new Date(x.at).toISOString().slice(0, 10)) + ' ' + new Date(x.at).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ' · ' + (x.dev || '') }))); });
+    d.box.append(h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: d.close } }));
+  }
+  (function(){ var b = document.getElementById('bAud'); if (b) b.addEventListener('click', audShow); })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -9602,6 +9761,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   }
   async function cpPush(c, force){
     var cur = S.clients.get(c.id) || c;
+    if (JSON.stringify(cur).indexOf('vc1:') >= 0) throw new Error('vault locked');
     if (cur.cpSrv || !cur.cpToken) return cpPushSrv(cur, force);
     if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
     var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
@@ -9715,6 +9875,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   }
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   async function cpRenew(c){
+    if (JSON.stringify(S.clients.get(c.id) || c).indexOf('vc1:') >= 0) throw new Error('vault locked');
+    try { audLog('חידוש קישור לקוח'); } catch (e) {}
     var tok = c.cpToken;
     /* קודם מבטלים את הגישה בשרת. אם זה נכשל, עוצרים ולא נוגעים בכלום, כדי שלא תישאר גישה ישנה פעילה */
     if (tok) { await FBX.fn('portalDelete', { token: tok }); await FBX.pubc.del(tok); }
@@ -10969,7 +11131,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     catch (e) { if (say) say('לא אומת (' + ((e && e.name) || 'error') + '). אפשר להיכנס עם הסיסמה.'); }
     finally { AU.fpBusy = false; }
   }
-  function auOpen(){ sessTouch(); AU.lastActive = Date.now(); AU.unlocked = true; AU.state = 'open'; $('#lock').hidden = true; $('#app').inert = false; }
+  function auOpen(){ try { audLog('כניסה לאפליקציה'); } catch (e) {} sessTouch(); AU.lastActive = Date.now(); AU.unlocked = true; AU.state = 'open'; $('#lock').hidden = true; $('#app').inert = false; }
   function auClose(){ sessClear(); try { resetToHome(); } catch (e) {} AU.unlocked = false; $('#lock').hidden = false; $('#app').inert = true; auShow('login'); }
   function auShow(state, extra){
     AU.state = state; $('#lock').hidden = false; $('#app').inert = true;
@@ -11606,4 +11768,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-2131";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-2148";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

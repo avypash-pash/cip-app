@@ -67,6 +67,7 @@
   }
   async function cpPush(c, force){
     var cur = S.clients.get(c.id) || c;
+    if (JSON.stringify(cur).indexOf('vc1:') >= 0) throw new Error('vault locked');
     if (cur.cpSrv || !cur.cpToken) return cpPushSrv(cur, force);
     if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
     var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
@@ -180,6 +181,8 @@
   }
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   async function cpRenew(c){
+    if (JSON.stringify(S.clients.get(c.id) || c).indexOf('vc1:') >= 0) throw new Error('vault locked');
+    try { audLog('חידוש קישור לקוח'); } catch (e) {}
     var tok = c.cpToken;
     /* קודם מבטלים את הגישה בשרת. אם זה נכשל, עוצרים ולא נוגעים בכלום, כדי שלא תישאר גישה ישנה פעילה */
     if (tok) { await FBX.fn('portalDelete', { token: tok }); await FBX.pubc.del(tok); }

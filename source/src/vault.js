@@ -51,7 +51,7 @@
       if (fpGet()) { try { ok = (await fpVerify()) === true; } catch (e) { ok = false; } if (!ok) ok = await vaultAsk('pw'); }
       else if (fpSupported()) ok = await vaultAsk('enroll');
       else ok = await vaultAsk('pw');
-      if (ok) vaultSet();
+      if (ok) { vaultSet(); try { audLog('צפייה בסיסמאות לקוחות'); } catch (e) {} }
       return ok;
     })();
     try { return await VAULT.busy; } finally { VAULT.busy = null; }
