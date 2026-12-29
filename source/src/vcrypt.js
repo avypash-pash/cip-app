@@ -45,6 +45,7 @@
     return Promise.all(ps).then(function(){ var r = new Map(); m.forEach(function(o, id){ r.set(id, out.get(id)); }); return r; });
   }
   function vcMeta(){ return S.settings.get('vault-meta') || null; }
+  function vcNeed(m){ return !!(m && m.check && (m.on || !m.done)); }
   function vcIdb(mode, fn){ return bkIdb().then(function(db){ return new Promise(function(res, rej){ var t = db.transaction('k', mode), r = fn(t.objectStore('k')); t.oncomplete = function(){ res(r && r.result); }; t.onerror = function(){ rej(t.error); }; }); }); }
   async function vcDerive(pw, saltB64){
     var km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
@@ -54,7 +55,7 @@
     try { var p = chk.slice(VCP.length).split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bkUn(p[0]) }, key, bkUn(p[1]))) === 'cip-vault-ok'; } catch (e) { return false; }
   }
   async function vcLoadKey(){
-    var m = vcMeta(); if (!m || !m.on || !m.check) return false;
+    var m = vcMeta(); if (!vcNeed(m)) return false;
     try { var k = await vcIdb('readonly', function(st){ return st.get('vc'); }); if (k && await vcCheck(k, m.check)) { VC.key = k; return true; } } catch (e) {}
     return false;
   }
@@ -66,7 +67,7 @@
     for (i = 0; i < n; i += 8) { await Promise.all(arr.slice(i, i + 8).map(function(c){ return vcSaveT('clients', c); })); if (prog) prog(Math.min(i + 8, n), n); }
   }
   async function vcSweep(){
-    var m = vcMeta(); if (!m || !m.on || m.done || !VC.key || VC.sweeping) return;
+    var m = vcMeta(); if (!m || m.done || !VC.key || VC.sweeping) return;
     VC.sweeping = true;
     try { await vcResaveClients(); await vcSaveT('settings', Object.assign({}, m, { done: true })); toast('הצפנת הסיסמאות הושלמה'); } catch (e) {}
     VC.sweeping = false;
@@ -80,15 +81,15 @@
       err.textContent = 'מצפין, זה לוקח כמה שניות...';
       try {
         var salt = bkB64(crypto.getRandomValues(new Uint8Array(16))), key = await vcDerive(v[0], salt);
-        VC.key = key; await vcStoreKey(key);
+        VC.sweeping = true; VC.key = key; await vcStoreKey(key);
         var iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode('cip-vault-ok'));
         VC.on = true;
         var meta0 = { id: 'vault-meta', kind: 'cip-vault-v1', on: true, done: false, salt: salt, check: VCP + bkB64(iv) + '.' + bkB64(ct), at: Date.now() };
         await vcSaveT('settings', meta0);
         await vcResaveClients(function(a, b){ err.textContent = 'מצפין לקוחות ' + a + ' מתוך ' + b + '...'; });
         await vcSaveT('settings', Object.assign({}, meta0, { done: true }));
-        return true;
-      } catch (e) { VC.on = false; err.textContent = 'ההפעלה נכשלה, שום נתון לא הוצפן'; return false; }
+        VC.sweeping = false; return true;
+      } catch (e) { VC.sweeping = false; VC.on = false; err.textContent = 'ההפעלה נכשלה, שום נתון לא הוצפן'; return false; }
     });
     if (r) try { audLog('הופעלה הצפנת סיסמאות'); } catch (e) {}
     if (r) toast('ההצפנה פעילה. רשום את הביטוי הסודי במקום בטוח');
@@ -96,7 +97,7 @@
   }
   /* כניסה במכשיר חדש / אחרי ניקוי נתוני דפדפן */
   async function vcAsk(){
-    var m = vcMeta(); if (!m || !m.on || VC.key || VC.asked) return;
+    var m = vcMeta(); if (!vcNeed(m) || VC.key || VC.asked) return;
     VC.asked = true;
     var r = await vcPhraseDlg('ביטוי הצפנה לסיסמאות', ['הביטוי הסודי'], 'פתח', async function(v, err){
       try { var key = await vcDerive(v[0], m.salt); if (!(await vcCheck(key, m.check))) { err.textContent = 'ביטוי שגוי'; return false; } VC.key = key; await vcStoreKey(key); return true; }
@@ -113,14 +114,15 @@
       err.textContent = 'מפענח ושומר...';
       var prevKey;
       try {
-        prevKey = VC.key; VC.key = key;
+        VC.sweeping = true; prevKey = VC.key; VC.key = key;
         var dm = vcInMap(S.clients); if (dm) S.clients = await dm;
         VC.on = false;
-        await vcSaveT('settings', Object.assign({}, m, { on: false, done: true, at: Date.now() }));
+        await vcSaveT('settings', Object.assign({}, m, { on: false, done: false, at: Date.now() }));
         await vcResaveClients(function(a, b){ err.textContent = 'מפענח לקוחות ' + a + ' מתוך ' + b + '...'; });
+        await vcSaveT('settings', Object.assign({}, m, { on: false, done: true, at: Date.now() }));
         try { await vcIdb('readwrite', function(st){ return st.delete('vc'); }); } catch (e) {}
-        VC.key = null; return true;
-      } catch (e) { VC.on = true; VC.key = prevKey; err.textContent = 'הביטול נכשל'; return false; }
+        VC.key = null; VC.sweeping = false; return true;
+      } catch (e) { VC.sweeping = false; VC.on = true; VC.key = prevKey; err.textContent = 'הביטול נכשל'; return false; }
     });
     if (r) try { audLog('בוטלה הצפנת סיסמאות'); } catch (e) {}
     if (r) toast('ההצפנה בוטלה. הסיסמאות שמורות רגיל');
@@ -132,7 +134,7 @@
   setInterval(function(){
     var m = vcMeta(), on = !!(m && m.on);
     if (m) VC.on = on;
-    if (on && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
+    if (vcNeed(m) && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
     vcLabel(); vcSweep();
   }, 1500);
   (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcDisable(); else vcEnable(); }); })();
