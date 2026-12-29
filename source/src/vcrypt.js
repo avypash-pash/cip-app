@@ -59,9 +59,17 @@
     return false;
   }
   async function vcStoreKey(k){ try { await vcIdb('readwrite', function(st){ return st.put(k, 'vc'); }); } catch (e) {} }
-  async function vcResaveClients(){
-    var arr = Array.from(S.clients.values()), i;
-    for (i = 0; i < arr.length; i++) { try { await save('clients', arr[i]); } catch (e) {} }
+  function vcSaveT(kind, o){ return Promise.race([save(kind, o), new Promise(function(r){ setTimeout(r, 12000); })]).catch(function(){}); }
+  /* שמירה מחדש של כל הלקוחות במנות מקבילות, עם דיווח התקדמות. כל לקוח עובר בנפרד ולכן המצב תמיד תקין גם אם נעצר באמצע */
+  async function vcResaveClients(prog){
+    var arr = Array.from(S.clients.values()), i, n = arr.length;
+    for (i = 0; i < n; i += 8) { await Promise.all(arr.slice(i, i + 8).map(function(c){ return vcSaveT('clients', c); })); if (prog) prog(Math.min(i + 8, n), n); }
+  }
+  async function vcSweep(){
+    var m = vcMeta(); if (!m || !m.on || m.done || !VC.key || VC.sweeping) return;
+    VC.sweeping = true;
+    try { await vcResaveClients(); await vcSaveT('settings', Object.assign({}, m, { done: true })); toast('הצפנת הסיסמאות הושלמה'); } catch (e) {}
+    VC.sweeping = false;
   }
   function vcPhraseDlg(title, fields, okText, onOk){ return bkDlg(title, fields, okText, onOk); }
   /* הפעלה ראשונה */
@@ -75,8 +83,10 @@
         VC.key = key; await vcStoreKey(key);
         var iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, new TextEncoder().encode('cip-vault-ok'));
         VC.on = true;
-        await save('settings', { id: 'vault-meta', kind: 'cip-vault-v1', on: true, salt: salt, check: VCP + bkB64(iv) + '.' + bkB64(ct), at: Date.now() });
-        await vcResaveClients();
+        var meta0 = { id: 'vault-meta', kind: 'cip-vault-v1', on: true, done: false, salt: salt, check: VCP + bkB64(iv) + '.' + bkB64(ct), at: Date.now() };
+        await vcSaveT('settings', meta0);
+        await vcResaveClients(function(a, b){ err.textContent = 'מצפין לקוחות ' + a + ' מתוך ' + b + '...'; });
+        await vcSaveT('settings', Object.assign({}, meta0, { done: true }));
         return true;
       } catch (e) { VC.on = false; err.textContent = 'ההפעלה נכשלה, שום נתון לא הוצפן'; return false; }
     });
@@ -106,8 +116,8 @@
         prevKey = VC.key; VC.key = key;
         var dm = vcInMap(S.clients); if (dm) S.clients = await dm;
         VC.on = false;
-        await save('settings', Object.assign({}, m, { on: false, at: Date.now() }));
-        await vcResaveClients();
+        await vcSaveT('settings', Object.assign({}, m, { on: false, done: true, at: Date.now() }));
+        await vcResaveClients(function(a, b){ err.textContent = 'מפענח לקוחות ' + a + ' מתוך ' + b + '...'; });
         try { await vcIdb('readwrite', function(st){ return st.delete('vc'); }); } catch (e) {}
         VC.key = null; return true;
       } catch (e) { VC.on = true; VC.key = prevKey; err.textContent = 'הביטול נכשל'; return false; }
@@ -123,6 +133,6 @@
     var m = vcMeta(), on = !!(m && m.on);
     if (m) VC.on = on;
     if (on && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
-    vcLabel();
+    vcLabel(); vcSweep();
   }, 1500);
   (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcDisable(); else vcEnable(); }); })();
