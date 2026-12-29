@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { buildCommitmentsSummary } from './commitments.mjs';
+import { buildCommitmentsSummary, loadSummary } from './commitments.mjs';
 const { projectCommitments } = createRequire(import.meta.url)('../functions/boardroom-commitments.js');
 const now = new Date('2026-12-30T16:30:00Z');
 const debts = [
@@ -19,4 +19,21 @@ test('a promise is never shown as collected', () => {
 });
 test('nothing to report returns null', () => {
   assert.equal(buildCommitmentsSummary(projectCommitments([], [], now)), null);
+});
+
+/* מדמה את Firestore האמיתי: collection() על נתיב של מסמך (מספר זוגי של חלקים) זורק שגיאה */
+function strictDb(data) {
+  const mk = path => ({
+    collection(name) { const full = path ? path + '/' + name : name; if (full.split('/').length % 2 === 0) throw new Error('Value for argument "collectionPath" must point to a collection: ' + full); return col(full); },
+    doc(id) { const full = path + '/' + id; if (full.split('/').length % 2 === 1) throw new Error('bad doc path'); return mk(full); } });
+  const col = full => ({ doc: id => mk(full + '/' + id), select() { return this; }, get: async () => ({ docs: (data[full] || []).map((x, i) => ({ id: 'i' + i, data: () => x })) }) });
+  return { collection: n => { if (n.split('/').length % 2 === 0) throw new Error('collectionPath must point to a collection: ' + n); return col(n); } };
+}
+test('loadSummary קורא דרך owners/{uid} בלי לשבור את נתיב Firestore', async () => {
+  const db = strictDb({ 'owners/U/debts': debts, 'owners/U/clients': [{ name: 'א', payments: [] }] });
+  const msg = await loadSummary(db, 'U', projectCommitments, now);
+  assert.ok(msg && msg.title === 'סיכום גבייה');
+});
+test('הנתיב הישן owners/uid כאוסף היה נכשל', () => {
+  assert.throws(() => strictDb({}).collection('owners/U'), /collection/);
 });

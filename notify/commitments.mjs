@@ -20,6 +20,16 @@ export function buildCommitmentsSummary(proj) {
   return { title: 'סיכום גבייה', body: lines.join('\n') };
 }
 
+/* קורא חובות ולקוחות (קריאה בלבד) ובונה את הסיכום. הנתיב owners/{uid} הוא מסמך, לכן collection('owners').doc(uid) */
+export async function loadSummary(db, uid, projectCommitments, now) {
+  const base = db.collection('owners').doc(uid);
+  const [debts, clients] = await Promise.all([
+    base.collection('debts').select('name', 'clientId', 'amount', 'due', 'promiseAt', 'payments').get(),
+    base.collection('clients').select('name', 'payments').get()]);
+  const proj = projectCommitments(debts.docs.map(d => d.data()), clients.docs.map(d => ({ id: d.id, ...d.data() })), now);
+  return buildCommitmentsSummary(proj);
+}
+
 async function main() {
   const { projectCommitments } = createRequire(import.meta.url)('../functions/boardroom-commitments.js');
   const { default: admin } = await import('firebase-admin');
@@ -31,16 +41,12 @@ async function main() {
   const { date, hour } = localParts();
   const metaRef = db.doc(`owners/${uid}/meta/commitments`);
   const meta = await metaRef.get();
-  if (!force) {
+  if (!force && process.env.DRY_RUN !== '1') {
     if (hour < SEND_FROM || hour >= SEND_TO) { console.log('לא בחלון השליחה, יוצא'); return; }
     if (meta.exists && meta.data().date === date) { console.log('כבר נשלח היום'); return; }
   }
-  const base = db.collection(`owners/${uid}`);
-  const [debts, clients] = await Promise.all([
-    base.collection('debts').select('name', 'clientId', 'amount', 'due', 'promiseAt', 'payments').get(),
-    base.collection('clients').select('name', 'payments').get()]);
-  const proj = projectCommitments(debts.docs.map(d => d.data()), clients.docs.map(d => ({ id: d.id, ...d.data() })), new Date());
-  const msg = buildCommitmentsSummary(proj);
+  const msg = await loadSummary(db, uid, projectCommitments, new Date());
+  if (process.env.DRY_RUN === '1') { console.log(msg ? 'בדיקה יבשה: יש סיכום לשליחה (' + msg.body.split('\n').length + ' שורות), לא נשלח' : 'בדיקה יבשה: אין מה לדווח'); return; }
   if (!msg) { console.log('אין מה לדווח'); await metaRef.set({ date, sent: 0 }); return; }
   const toks = await db.collection(`owners/${uid}/push`).get();
   if (toks.empty) { console.log('אין מכשירים רשומים'); return; }
