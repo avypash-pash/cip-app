@@ -4557,7 +4557,7 @@ firebase/app/dist/esm/index.esm.js:
       var timed=typeof t.due==='string' && /^\d{4}-\d{2}-\d{2}T\d\d:\d\d/.test(t.due), local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(clock).replace(' ','T'), late=due<today||(due===today&&timed&&(/[Zz]$|[+-]\d\d:\d\d$/.test(t.due)?new Date(t.due)<clock:t.due.slice(0,16)<local));
       var p=late?1:due===today?2:3;add({group:svc?'service':'tasks',priority:p,score:late?110:due===today?90:43,kind:'task',id:t.id,clientId:t.clientId,title:t.title||'משימה פתוחה',why:(n?n+' · ':'')+(late?'מועד המשימה חלף':due===today?'מתוכננת להיום':'מתוכננת לימים הקרובים')+' · '+date(due),next:svc?'צור קשר וקבע את המשך הטיפול.':'בצע את המשימה או תאם מחדש.',source:'משימות'});
     });
-    if(unscheduledTasks.length)add({group:'tasks',priority:2,score:64,kind:'tasks',title:'לסדר '+unscheduledTasks.length+' משימות ללא מועד',why:'משימות פתוחות ללא תאריך לא מופיעות בלוח היום.',next:'קבע מועד למשימות המתאימות בימים הקרובים; אין צורך לסיים את כולן היום.',source:'משימות ללא מועד'});
+    if(unscheduledTasks.length)add({group:'tasks',priority:2,score:64,kind:'tasks',title:'לסדר '+unscheduledTasks.length+' משימות ללא מועד',why:'משימות פתוחות ללא תאריך לא מופיעות בלוח היום.',next:'קבע מועד למשימות המתאימות בימים הקרובים; אין צורך לסיים את כולן היום.',source:'משימות ללא מועד',tasks:unscheduledTasks.map(function(t){return {id:t.id,title:String(t.title||'משימה פתוחה')};})});
     arr(data.quotes).forEach(function(q){
       if(q.status||q.approvedAt||(q.qaAnswer&&q.qaAnswer.status))return;
       var n=name(q.name), sent=day(q.sentAt), age=sent?days(today,sent):0, total=round(sum(q.rows,function(x){return num(x.qty)*num(x.price);})*(1+num(q.vat)/100));
@@ -4574,19 +4574,27 @@ firebase/app/dist/esm/index.esm.js:
     stats.lateDebt=round(stats.lateDebt);stats.balance=round(stats.balance);stats.invoice=round(stats.invoice);
     return {items:items,stats:stats,today:today,urgent:items.filter(function(a){return a.priority===1;}).length,dayCount:items.filter(function(a){return a.priority<=2;}).length};
   }
-  var SMART={filter:'all',limit:30};
-  function smartClear(){ var root=$('#v-smart'); if(root)root.textContent=''; SMART.filter='all'; SMART.limit=30; }
+  var SMART={filter:'all',limit:30,unscheduledExpanded:false};
+  function smartClear(){ var root=$('#v-smart'); if(root)root.textContent=''; SMART.filter='all'; SMART.limit=30; SMART.unscheduledExpanded=false; }
   function smartReady(){ return AU.unlocked && !!repo && ['clients','tasks','debts','quotes','projects','products'].every(function(k){return ready[k];}); }
   function smartInput(){var out={};['clients','tasks','debts','quotes','projects','products'].forEach(function(k){out[k]=Array.from(S[k].values());});return out;}
   function smartOpen(a){
     if(!AU.unlocked)return;
-    if(a.kind==='tasks'){setView('tasks',false,function(){window.scrollTo(0,0);});return;}
+    if(a.kind==='tasks'){SMART.unscheduledExpanded=!SMART.unscheduledExpanded;smartRender();return;}
     if(a.kind==='task'&&S.tasks.has(a.id)){jumpToTask(a.id);return;}
     if(a.kind==='quote'&&S.quotes.has(a.id)){setView('quote',false,function(){var q=S.quotes.get(a.id);if(q){acSet('quote');loadQuote(q);}window.scrollTo(0,0);});return;}
     if(a.kind==='invoice'&&S.clients.has(a.clientId)){acOpenHub(S.clients.get(a.clientId));return;}
     if(a.kind==='client'&&S.clients.has(a.id)){setView('clients',false,function(){if(S.clients.has(a.id))openClient(a.id);});return;}
     if(a.kind==='debt'){setView('debts',false,function(){var d=S.debts.get(a.id);if(d){DB.q=d.name||'';$('#dbQ').value=DB.q;renderDebts();}window.scrollTo(0,0);});return;}
     setView(a.kind==='stock'?'pricelist':'projects',false,function(){window.scrollTo(0,0);});
+  }
+  function smartTaskIdValid(id){return (typeof id==='string'||typeof id==='number')&&/^[A-Za-z0-9_-]+$/.test(String(id));}
+  function smartOpenUnscheduled(id){
+    if(!AU.unlocked)return;
+    if(!smartReady()){smartRender();return;}
+    var group=smartAssess(smartInput(),new Date()).items.find(function(x){return x.kind==='tasks';});
+    if(!smartTaskIdValid(id)||!S.tasks.has(id)||!group||!group.tasks.some(function(t){return t.id===id;})){toast('המשימה אינה זמינה ברשימה המעודכנת');smartRender();return;}
+    jumpToTask(id);
   }
   function smartCopy(s){if(!AU.unlocked)return;if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(s).then(function(){toast('הנוסח הועתק');},function(){toast('לא ניתן להעתיק במכשיר הזה');});else toast('העתקה אינה זמינה במכשיר הזה');}
   function smartRender(){
@@ -4606,8 +4614,8 @@ firebase/app/dist/esm/index.esm.js:
     root.append(h('h3',{class:'smart-listtitle',text:SMART.filter==='all'?'במה להתחיל':(list.length===1?'המלצה אחת':list.length+' המלצות')}));
     if(!list.length)root.append(h('div',{class:'panel smart-empty',text:'אין המלצות בקטגוריה זו לפי הנתונים המסונכרנים.'}));
     function card(x){
-      var b=[h('button',{class:'btn sm primary',type:'button',text:'פתח במערכת',on:{click:function(){smartOpen(x);}}})];if(x.draft)b.push(h('button',{class:'btn sm',type:'button',text:'העתק נוסח',on:{click:function(){smartCopy(x.draft);}}}));
-      return h('article',{class:'smart-card smart-p'+x.priority},h('div',{class:'smart-cardtop'},h('span',{class:'smart-pill',text:x.priority===1?'דחוף':x.priority===2?'לטיפול היום':'למעקב'}),h('span',{class:'muted',text:labels[x.group]})),h('h3',{text:x.title}),h('p',{text:x.why}),h('div',{class:'smart-next'},h('b',{text:'הפעולה המומלצת'}),h('p',{text:x.next})),h('small',{class:'muted',text:'מקור: '+x.source}),h('div',{class:'smart-actions'},b));
+      var props={class:'btn sm primary',type:'button',text:x.kind==='tasks'?(SMART.unscheduledExpanded?'הסתר משימות':'הצג משימות'):'פתח במערכת',on:{click:function(){smartOpen(x);}}};if(x.kind==='tasks')props['aria-expanded']=String(SMART.unscheduledExpanded);var b=[h('button',props)];if(x.draft)b.push(h('button',{class:'btn sm',type:'button',text:'העתק נוסח',on:{click:function(){smartCopy(x.draft);}}}));
+      return h('article',{class:'smart-card smart-p'+x.priority},h('div',{class:'smart-cardtop'},h('span',{class:'smart-pill',text:x.priority===1?'דחוף':x.priority===2?'לטיפול היום':'למעקב'}),h('span',{class:'muted',text:labels[x.group]})),h('h3',{text:x.title}),h('p',{text:x.why}),h('div',{class:'smart-next'},h('b',{text:'הפעולה המומלצת'}),h('p',{text:x.next})),h('small',{class:'muted',text:'מקור: '+x.source}),h('div',{class:'smart-actions'},b),x.kind==='tasks'&&SMART.unscheduledExpanded?h('ul',{class:'list'},(x.tasks||[]).map(function(t){return h('li',{},h('span',{text:t.title}),smartTaskIdValid(t.id)?h('button',{class:'btn sm',type:'button',text:'פתח משימה',on:{click:function(){smartOpenUnscheduled(t.id);}}}):h('small',{class:'muted',text:'מזהה חסר או לא תקין'}));})):h('span',{}));
     }
     root.append(h('div',{class:'smart-cards'},list.slice(0,SMART.limit).map(card)));
     if(list.length>SMART.limit)root.append(h('button',{class:'btn',type:'button',text:'הצג המלצות נוספות ('+(list.length-SMART.limit)+')',on:{click:function(){SMART.limit+=30;smartRender();}}}));
@@ -11598,4 +11606,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261229-2055";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261229-2131";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
