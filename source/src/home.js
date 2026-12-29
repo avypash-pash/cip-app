@@ -28,7 +28,7 @@
     }
     ['hmSmart', 'hmEVp'].forEach(function(id){ var e = document.getElementById(id); if (e) e.classList.add('hm-keep'); });
     var g = home.querySelector('.homegrid'); if (g) g.classList.add('hm-keep');
-    ['hmTasks', 'hmBringP', 'hmBringT'].forEach(function(id){ var e = document.getElementById(id); if (!e) return; var p = e.classList.contains('panel') ? e : e.closest('.panel'); if (p) p.classList.add('hm-today'); });
+    ['hmTasks', 'hmBringP', 'hmBringT', 'hmWk'].forEach(function(id){ var e = document.getElementById(id); if (!e) return; var p = e.classList.contains('panel') ? e : e.closest('.panel'); if (p) p.classList.add('hm-today'); });
     if (g && !document.getElementById('hmBringT')) {
       var pn = h('div', { class: 'panel hm-today', id: 'hmBringT' }, h('h3', { text: 'להביא למשימות של היום' }), h('ul', {}));
       var first = g.firstElementChild; g.insertBefore(pn, first && first.id === 'hmWk' ? first.nextElementSibling : first);
