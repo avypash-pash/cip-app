@@ -216,6 +216,15 @@
     v.querySelectorAll('[data-fd-bar]').forEach(function(x){x.remove();});
     var head=v.querySelector('.dhead');if(head)head.before(fieldBarNode(c.id));
   }
+  function fieldDiary(sinceMs,clientId){
+    var out=[];S.clients.forEach(function(c){if(clientId&&c.id!==clientId)return;(c.visits||[]).forEach(function(v){if(v&&(v.at||0)>=sinceMs)out.push({c:c,v:v});});});
+    return out.sort(function(a,b){return (b.v.at||0)-(a.v.at||0);});
+  }
+  function fieldDiaryRow(x){
+    var v=x.v, st=typeof evName==='function'?evName(v.st):'', t=new Date(v.at||Date.now()).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
+    return h('button',{class:'fd-mini',type:'button','aria-label':'פתח כרטיס לקוח: '+(x.c.name||''),on:{click:function(){var d=document.getElementById('fdDialog');if(d)d.remove();openClient(x.c.id);}}},
+      h('b',{text:x.c.name||'לקוח'}),h('span',{class:'fd-sub',text:t+' · תועד ידנית'+(v.amt?' · '+money(v.amt):'')}),h('span',{class:'fd-tag',text:st||'ללא מצב'}));
+  }
   function fieldRender(container){
     fieldCss();
     if(!FVIS.tick)FVIS.tick=setInterval(fieldTick,1000);
@@ -227,6 +236,8 @@
     active.forEach(function(v){panel.append(fieldVisitRow(v));});
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
     closed.slice(0,3).forEach(function(v){panel.append(fieldMini(v));});
+    var d0=new Date();d0.setHours(0,0,0,0);var diary=fieldDiary(d0.getTime());
+    if(diary.length){panel.append(h('div',{class:'fd-sub',text:'תועדו ידנית היום: '+diary.length}));diary.slice(0,5).forEach(function(x){panel.append(fieldDiaryRow(x));});if(diary.length>5)panel.append(fieldButton('עוד '+(diary.length-5)+' תיעודים ידניים',function(){fieldHistory();},'ghost'));}
     if(closed.length>3)panel.append(fieldButton('עוד '+(closed.length-3)+' ביקורים היום',function(){fieldHistory();},'ghost'));
     if(older.length){
       panel.append(h('div',{class:'fd-sub',text:'ביקורים קודמים הדורשים המשך טיפול ('+older.length+')'}));
@@ -357,7 +368,10 @@
     var dlg=fieldDialog('סיכומי ביקורים');if(!dlg)return;
     var q=h('input',{type:'search',placeholder:'סנן לפי שם לקוח',autocomplete:'off','aria-label':'סינון לקוח'}), stats=h('div',{class:'fd-sub'}), list=h('div',{class:'fd-picker fd-hist'}), more=fieldButton('הצג עוד',function(){limit+=30;paint();},'ghost'), limit=30;
     function paint(){var n=fieldNormalize(q.value), records=fieldRecords().filter(function(v){return (!clientId||v.clientId===clientId)&&(!n||fieldNormalize(fieldName(v.clientId)).indexOf(n)>=0);});stats.textContent=records.length+' ביקורים · זמן סגור מצטבר '+fieldClock(records.filter(function(v){return v.endAt!=null;}).reduce(function(s,v){return s+fieldElapsed(v,Date.now());},0));list.textContent='';var lastDay='';records.slice(0,limit).forEach(function(v){var lb=fieldDayLabel(v.startAt);if(lb!==lastDay){lastDay=lb;list.append(h('div',{class:'fd-day',text:lb}));}list.append(fieldMini(v,false,function(){fieldHistory(clientId);}));});if(!records.length)list.append(h('div',{class:'fd-sub',text:'אין ביקורים להצגה'}));more.hidden=records.length<=limit;}
-    q.addEventListener('input',function(){limit=30;paint();});dlg.box.append(clientId?h('b',{text:fieldName(clientId)}):q,stats,list,more);paint();
+    q.addEventListener('input',function(){limit=30;paint();});
+    var dy=fieldDiary(Date.now()-30*86400000,clientId),dBox=h('div',{class:'fd-picker fd-hist'});
+    if(dy.length){dBox.append(h('div',{class:'fd-day',text:'תועדו ידנית (30 ימים אחרונים)'}));dy.slice(0,40).forEach(function(x){var r=fieldDiaryRow(x);dBox.append(h('div',{class:'fd-sub',text:fieldDayLabel(x.v.at||Date.now())}),r);});}
+    dlg.box.append(clientId?h('b',{text:fieldName(clientId)}):q,stats,list,more,dBox);paint();
   }
   function fieldClientHistory(c){
     var list=document.getElementById('logList');if(!list||!c)return;fieldCss();
