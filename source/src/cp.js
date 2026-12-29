@@ -139,9 +139,20 @@
   function cpAuditOpen(){
     var old = document.getElementById('cpAu'); if (old) old.remove();
     var out = h('div', { class: 'sub', role: 'status', text: 'לחץ "בדוק" כדי לקרוא את מסמכי הקישור האמיתיים.' });
+    var cpLeg = function(){ return Array.from(S.clients.values()).filter(function(c){ return c.cpToken && !c.cpSrv; }); };
+    var mig = h('button', { class: 'btn', type: 'button', text: 'העבר קישורים ישנים לגרסה המאובטחת (' + cpLeg().length + ')' }), migSure = false;
+    if (!cpLeg().length) mig.hidden = true;
+    mig.addEventListener('click', async function(){
+      var list = cpLeg(); if (!list.length) return;
+      if (!migSure) { migSure = true; mig.textContent = 'לחץ שוב לאישור: ' + list.length + ' לקוחות יקבלו קישור וקוד חדשים'; setTimeout(function(){ migSure = false; try { mig.textContent = 'העבר קישורים ישנים לגרסה המאובטחת (' + cpLeg().length + ')'; } catch (e) {} }, 6000); return; }
+      migSure = false; mig.disabled = true; var ok = 0, bad = 0;
+      for (var i = 0; i < list.length; i++) { out.textContent = 'מעביר ' + (i + 1) + ' מתוך ' + list.length + '…'; try { await cpRenew(list[i]); ok++; } catch (e) { bad++; } }
+      out.textContent = 'הועברו ' + ok + (bad ? ', נכשלו ' + bad : '') + '. הקישורים הישנים בוטלו. פתח כל לקוח ושלח לו את הקישור והקוד החדשים בנפרד.';
+      mig.textContent = 'העבר קישורים ישנים לגרסה המאובטחת (' + cpLeg().length + ')'; mig.disabled = false; if (!cpLeg().length) mig.hidden = true;
+    });
     var go = h('button', { class: 'btn primary', type: 'button', text: 'בדוק' }), fx = h('button', { class: 'btn', type: 'button', text: 'בדוק והצפן את מה שלא מוצפן' }), cl = h('button', { class: 'btn ghost', type: 'button', text: 'סגור' });
     var dlg = h('div', { id: 'cpAu', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'בדיקת הצפנת קישורים' }, h('div', { class: 'askbox' },
-      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, cl)));
+      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, mig, cl)));
     cl.addEventListener('click', function(){ dlg.remove(); });
     dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.remove(); });
     var run = async function(fix){
