@@ -1,0 +1,8 @@
+{
+  "state": "ready-for-review",
+  "topic": "קריאה בלבד של התחייבויות לתשלום (/commitments) לחדר ההנהלה ולסוכן ChatGPT",
+  "branch": "claude/commitments-readonly-20261229",
+  "base": "gpt/quote-followup-readonly-20261229",
+  "files": ["functions/boardroom-commitments.js", "functions/boardroom-commitments.test.js", "functions/boardroom-read.js"],
+  "notes": "לא נפרס. ממתין לאישור המשתמש למיזוג ופריסה. לא נוסף שירות בתשלום; אותה אימות Bearer, Origin וקריאה בלבד כמו /quotes."
+}
