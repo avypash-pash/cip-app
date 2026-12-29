@@ -3,6 +3,7 @@
 // The dedicated runtime identity must have datastore.viewer, not the CRM writer role.
 const {createHash,timingSafeEqual}=require('node:crypto');
 const {FIELDS,projectSnapshot}=require('./boardroom-projection');
+const {makeQuoteSnapshot}=require('./boardroom-quotes');
 const {adviceRequest,validateAdvice}=require('./boardroom-advice');
 const ORIGINS=new Set(['https://agents.cip-pc.com','https://cip-boardroom.newgrove1024.chatgpt.site']);
 const MAX_ROWS=2500, CACHE_MS=5*60*1000;
@@ -13,6 +14,7 @@ function authValid(auth,secret){
 function makeReadHandler({db,owner,token,claudeKey,model,fetcher=fetch,clock=Date.now}){
  if(!db||typeof owner!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(owner))throw Error('Invalid boardroom configuration');
  let cached=null,inflight=null,adviceInFlight=false,lastAdvice=-Infinity;
+ const quoteSnapshot=makeQuoteSnapshot({db,owner,clock,maxRows:MAX_ROWS,cacheMs:CACHE_MS});
  async function snapshot(){
   if(cached&&clock()-cached.at<CACHE_MS)return cached.payload;
   if(inflight)return inflight;
@@ -36,7 +38,7 @@ function makeReadHandler({db,owner,token,claudeKey,model,fetcher=fetch,clock=Dat
   const origin=req.get('Origin');
   if(!ORIGINS.has(origin))return res.status(403).end();
   res.set('Access-Control-Allow-Origin',origin);
-  const path=req.path, method=path==='/snapshot'?'GET':path==='/advice'?'POST':null;
+  const path=req.path, method=(path==='/snapshot'||path==='/quotes')?'GET':path==='/advice'?'POST':null;
   if(!method)return res.status(404).end();
   if(req.method==='OPTIONS'){
    res.set('Access-Control-Allow-Methods',method+', OPTIONS');
@@ -45,8 +47,8 @@ function makeReadHandler({db,owner,token,claudeKey,model,fetcher=fetch,clock=Dat
   }
   if(req.method!==method)return res.status(405).end();
   if(!authValid(req.get('Authorization'),token()))return res.status(401).end();
-  if(path==='/snapshot'){
-   try{return res.status(200).json(await snapshot());}catch{return res.status(503).json({error:'Snapshot unavailable'});}
+  if(path==='/snapshot'||path==='/quotes'){
+   try{return res.status(200).json(await (path==='/quotes'?quoteSnapshot():snapshot()));}catch{return res.status(503).json({error:'Snapshot unavailable'});}
   }
   if(!claudeKey()||!model)return res.status(503).json({error:'Adviser unavailable'});
   if(!req.is('application/json'))return res.status(415).end();
