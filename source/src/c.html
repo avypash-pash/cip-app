@@ -40,6 +40,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
 .dl button{font:inherit;font-weight:700;cursor:pointer;min-height:48px;border-radius:14px;border:0;background:var(--navy);color:#fff}
 .dl button.o{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
 #prt{display:none}
+.rq select{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;color:var(--ink)}
 .rq textarea,.rq input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px;background:#fff;color:var(--ink)}
 .rq textarea{min-height:96px;resize:vertical}
 .rq .kl{font-weight:700;margin-top:4px}.rq .kw.bad .kb{border-color:var(--red);box-shadow:0 0 0 2px rgba(166,61,42,.25)}.rq .kw{display:flex;gap:10px;margin-top:6px}.rq .kb{flex:1;font:inherit;font-weight:700;cursor:pointer;min-height:48px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink)}.rq .kb[aria-pressed=true]{background:var(--navy,#0f2a4a);border-color:var(--navy,#0f2a4a);color:#fff}
@@ -221,7 +222,8 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var go = el('button', { type: 'button', class: 'sm2', text: 'שלח לטכנאי' });
     go.addEventListener('click', function(){
       if (!kind) { msg.textContent = 'בחר סוג פנייה: תקלה או בקשה חדשה.'; kw.classList.add('bad'); kb[0].focus(); return; }
-      var v = desc.value.trim(); if (v.length < 3) { msg.textContent = 'כתוב בכמה מילים מה קרה.'; return; }
+      var gd = [sysS.value && 'מערכת: ' + sysS.value, prbS.value && 'מה קורה: ' + prbS.value, whS.value && 'מתי התחיל: ' + whS.value, pwS.value && 'חשמל ונורה: ' + pwS.value].filter(Boolean).join(' · ');
+      var v = (gd + (gd && desc.value.trim() ? '\n' : '') + desc.value.trim()).trim(); if (v.length < 3) { msg.textContent = 'בחר מערכת ומה קורה, או כתוב בכמה מילים מה קרה.'; return; }
       var last = 0; try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
       if (Date.now() - last < 60000) { msg.textContent = 'הפנייה נשלחה הרגע. אפשר לשלוח עוד אחת בעוד דקה.'; return; }
       go.disabled = true; msg.textContent = 'שולח…';
@@ -232,7 +234,9 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
         sentFlag = true; render(d0);
       }, function(){ go.disabled = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או התקשר ישירות.'; });
     });
-    box.append(el('div', { class: 'kl', text: 'סוג הפנייה (חובה)' }), kw, desc, ph, go, msg); return box;
+    var mk = function(lab, opts){ var s = el('select', { 'aria-label': lab }, el('option', { value: '', text: lab + ' (לא חובה)' })); opts.forEach(function(o){ s.append(el('option', { value: o, text: o })); }); return s; };
+    var sysS = mk('איזו מערכת', ['מצלמות', 'אזעקה', 'אינטרקום', 'רשת ואינטרנט', 'אחר']), prbS = mk('מה קורה', ['אין תמונה', 'לא מקליט', 'התראות שווא', 'לא נפתח או לא מצלצל', 'אין חשמל', 'איטי או מתנתק', 'אחר']), whS = mk('מתי התחיל', ['היום', 'בימים האחרונים', 'כבר זמן רב']), pwS = mk('חשמל ונורות', ['נורה דולקת', 'נורה כבויה', 'לא יודע']);
+    box.append(el('div', { class: 'kl', text: 'סוג הפנייה (חובה)' }), kw, sysS, prbS, whS, pwS, desc, ph, go, msg); return box;
   }
   var d0 = {};
   function unb64(b){ var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }

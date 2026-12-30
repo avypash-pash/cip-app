@@ -76,6 +76,10 @@
       '@media (prefers-reduced-motion:reduce){.brdR.on svg,.brdK.show,.brdK .dt,.brdEy{animation:none}}';
     document.head.appendChild(s);
   }
+  var BRD_SENT0 = ['תזכורת אוטומטית ללקוח יום לפני ביקור', 'סיכום סוף יום לטכנאי', 'מעקב הצעות מחיר שלא נענו', 'בדיקת שחזור גיבוי חודשית אוטומטית', 'עבודה במצב לא מקוון עם תור סנכרון', 'צ\'קליסט ציוד לפני יציאה לפי סוג משימה', 'דירוג סיכון גבייה לכל לקוח', 'ניהול מכשירים מחוברים וניתוק מרחוק', 'הכתבה קולית שהופכת לדוח ביקור מובנה', 'פתיחת קריאת שירות מונחית בפורטל', 'שרטוט אתר עם סימון מיקום רכיבים', 'רווחיות לפי פרויקט: תכנון מול ביצוע', 'חיפוש גלובלי מהיר עם אינדקס מקומי'];
+  function brdDone(x){ var st = brdStFor(x.title); return !!x.done || !!(st && st.status === 'live'); }
+  function brdPend(){ return brdIdeas().filter(function(x){ return x.status === 'approved' && !x.sent && !brdDone(x); }); }
+  function brdMigrate(){ var all = brdIdeas(), ch = false; all.forEach(function(x){ if (x.status === 'approved' && !x.sent && BRD_SENT0.indexOf(String(x.title || '').trim()) >= 0) { x.sent = Date.now(); ch = true; } }); if (ch) brdPut({ ideas: all }); }
   var BRD_LAY = { sec: [20.1, 21.6], innov: [49, 50.8], qa: [77.7, 79.4], cx: [20.1, 21.6], field: [39.4, 40.9], support: [58.6, 60], fin: [77.7, 80.2], dev: [96.8, 83] };
   var brdN = 0;
   function brdBot(c, side){
@@ -148,8 +152,17 @@
       '<g class="brdUp"><rect x="50" y="22" width="9" height="30" rx="4.5" fill="url(#' + u + 'b)" stroke="#6f8ba0" stroke-width="1.4"/><circle cx="54.5" cy="19" r="6.5" fill="url(#' + u + 'h)" stroke="#6f8ba0" stroke-width="1.4"/><circle cx="54.5" cy="19" r="2.6" fill="' + c + '"/></g>';
     return s;
   }
-  function brdOpen(){
-    if (!BRD.win) { var w = null; try { w = window.open(location.origin + location.pathname + '#board', 'cipboard'); } catch (e) {} if (w) return; }
+  function brdOpen(inPlace){
+    if (!BRD.win && inPlace !== true) {
+      var w = null; try { w = window.open(location.origin + location.pathname + '#board', 'cipboard'); } catch (e) {}
+      if (w) {
+        try { w.focus(); } catch (e) {}
+        var bc = null, got = false, n = 0; try { bc = new BroadcastChannel('cipboard'); bc.onmessage = function(e){ if (e.data === 'ready') got = true; }; } catch (e) {}
+        if (!bc) return;
+        var iv = setInterval(function(){ n++; if (got) { clearInterval(iv); try { bc.close(); } catch (e) {} return; } try { bc.postMessage('ping'); } catch (e) {} try { w.focus(); } catch (e) {} if (w.closed || n >= 6) { clearInterval(iv); try { bc.close(); } catch (e) {} brdOpen(true); } }, 700);
+        return;
+      }
+    }
     brdCss(); var old = document.getElementById('brdPage'); if (old) old.remove();
     var page = h('div', { id: 'brdPage', role: 'dialog', 'aria-label': 'חדר הנהלה לפיתוחים' }), wrap = h('div', { class: 'wrap' }); page.append(wrap);
     var say = h('div', { class: 'brdSay', text: '' }), list = h('div', {}), seats = {}, stage = h('div', { class: 'brdStage' });
@@ -182,11 +195,15 @@
     function sit(k, on, txt){ var s = seats[k]; if (!s) return; if (on && BRD.round && txt === 'מצביע…') endRound(); if (on && (txt === 'חושב…' || txt === 'מצביע…')) bub(k, 'dots', true); s.s.classList.toggle('on', !!on); s.r.classList.toggle('on', !!on); if (txt != null) s.st.textContent = txt; }
     function idle(){ var all = brdIdeas(); BRD.roles.forEach(function(r){ sit(r.k, false); var n = all.filter(function(x){ return x.role === r.k && x.status === 'new'; }).length; seats[r.k].st.textContent = r.k === 'dev' ? ((BRD.st && BRD.st.state === 'working') ? 'בונה עכשיו' : (BRD.st && BRD.st.state === 'waiting') ? 'ממתין לאישורך' : 'פנוי לבנייה') : (n ? (n === 1 ? 'רעיון אחד' : n + ' רעיונות') : 'לא זומן'); if (r.k === 'dev') { var wk = BRD.st && BRD.st.state === 'working'; seats.dev.s.classList.toggle('on', !!wk); seats.dev.r.classList.toggle('on', !!wk); } seats[r.k].s.classList.toggle('sel', BRD.role === r.k); }); }
     function tabsDraw(){ tabs.textContent = ''; [['new', 'חדשים'], ['approved', 'אושרו'], ['rejected', 'נדחו'], ['all', 'הכל']].forEach(function(t){ tabs.append(h('button', { type: 'button', class: BRD.filter === t[0] ? 'on' : '', text: t[1], on: { click: function(){ BRD.filter = t[0]; draw(); } } })); });
-      tabs.append(h('button', { type: 'button', text: 'העתק רשימת אושרו', on: { click: function(){ var ap = brdIdeas().filter(function(x){ return x.status === 'approved'; }), tx = ap.length ? 'רעיונות שאושרו לבנייה:\n' + ap.map(function(x, i){ return (i + 1) + '. ' + x.title + ' — ' + x.why + ' [' + brdRole(x.role).n + ', ערך ' + x.value + ', מאמץ ' + x.effort + ']'; }).join('\n') : 'אין רעיונות מאושרים.';
-        var done = function(){ say.textContent = ap.length ? 'הרשימה הועתקה (' + ap.length + '). הדבק אותה בצ\'אט איתי.' : 'אין עדיין רעיונות מאושרים.'; };
-        var fb = function(){ var ta = h('textarea', { readonly: 'readonly', style: 'width:100%;height:120px;margin:6px 0;background:#082433;color:#e8f1f7;border:1px solid #2c5c7e;border-radius:10px;padding:8px', text: tx }); say.textContent = 'סמן והעתק את הטקסט:'; say.after(ta); ta.focus(); ta.select(); };
-        try { navigator.clipboard.writeText(tx).then(done, fb); } catch (e) { fb(); } } } })); }
-    function mark(id, st){ var all = brdIdeas(), ti = ''; all.forEach(function(x){ if (x.id === id) { x.status = st; ti = x.title; } }); brdPut({ ideas: all }); draw(); if (st === 'approved') toast('סומן לבנייה. כתוב לי בצ\'אט: תבנה את "' + ti + '"'); }
+      var pc = brdPend().length;
+      function cp(list, markSent){
+        var tx = list.length ? 'רעיונות חדשים שאושרו לבנייה:\n' + list.map(function(x, i){ return (i + 1) + '. ' + x.title + ' — ' + x.why + ' [' + brdRole(x.role).n + ', ערך ' + x.value + ', מאמץ ' + x.effort + ']'; }).join('\n') : '';
+        if (!list.length) { say.textContent = 'אין רעיונות חדשים לביצוע. כל המאושרים כבר נשלחו או בוצעו.'; return; }
+        var done = function(){ if (markSent) { var all = brdIdeas(), ids = list.map(function(x){ return x.id; }); all.forEach(function(x){ if (ids.indexOf(x.id) >= 0) x.sent = Date.now(); }); brdPut({ ideas: all }); draw(); } say.textContent = 'הועתקו ' + list.length + (markSent ? ' ונוסמנו כנשלחו' : '') + '. הדבק אותם בצ\'אט איתי.'; };
+        var fb = function(){ var ta = h('textarea', { readonly: 'readonly', style: 'width:100%;height:120px;margin:6px 0;background:#082433;color:#e8f1f7;border:1px solid #2c5c7e;border-radius:10px;padding:8px', text: tx }); say.textContent = 'סמן והעתק את הטקסט, ואז לחץ שוב על "העתק חדשים":'; say.after(ta); ta.focus(); ta.select(); if (markSent) { var all = brdIdeas(), ids = list.map(function(x){ return x.id; }); all.forEach(function(x){ if (ids.indexOf(x.id) >= 0) x.sent = Date.now(); }); brdPut({ ideas: all }); } };
+        try { navigator.clipboard.writeText(tx).then(done, fb); } catch (e) { fb(); } }
+      tabs.append(h('button', { type: 'button', text: 'העתק חדשים לביצוע (' + pc + ')', on: { click: function(){ cp(brdPend(), true); } } }), h('button', { type: 'button', text: 'העתק את כל המאושרים', on: { click: function(){ cp(brdIdeas().filter(function(x){ return x.status === 'approved' && !brdDone(x); }), false); } } })); }
+    function mark(id, st){ var all = brdIdeas(), ti = ''; all.forEach(function(x){ if (x.id === id) { x.status = st; ti = x.title; if (st !== 'approved') { delete x.sent; delete x.done; } } }); brdPut({ ideas: all }); draw(); if (st === 'approved') toast('סומן לבנייה. כתוב לי בצ\'אט: תבנה את "' + ti + '"'); }
     function draw(){
       tabsDraw(); idle(); list.textContent = ''; var all = brdIdeas();
       var shown = all.filter(function(x){ return (BRD.role ? x.role === BRD.role : true) && (BRD.filter === 'all' ? true : x.status === BRD.filter); });
@@ -194,9 +211,9 @@
       shown.slice().reverse().forEach(function(x){
         var r = brdRole(x.role), vs = x.votes ? Object.keys(x.votes) : [], fo = vs.filter(function(k){ return x.votes[k] === 'for'; }).length;
         var card = h('div', { class: 'brdI' + (x.status === 'approved' ? ' ap' : x.status === 'rejected' ? ' rj' : ''), style: '--rc:' + r.c }, h('div', { class: 't', text: x.title }), h('div', { class: 'w', text: x.why }),
-          h('div', { class: 'm' }, h('i', { text: r.n }), h('i', { text: 'ערך: ' + (x.value || '—') }), h('i', { text: 'מאמץ: ' + (x.effort || '—') }), vs.length ? h('i', { class: 'v', text: 'הצבעה: ' + fo + ' בעד, ' + (vs.length - fo) + ' נגד' }) : null, x.status === 'approved' ? h('i', { text: 'אושר לבנייה' }) : null, (brdStFor(x.title) ? h('i', { class: 'ex ' + brdStFor(x.title).status, text: 'ביצוע: ' + (BRD_STT[brdStFor(x.title).status] || brdStFor(x.title).status) }) : null), x.status === 'rejected' ? h('i', { text: 'נדחה' }) : null));
+          h('div', { class: 'm' }, h('i', { text: r.n }), h('i', { text: 'ערך: ' + (x.value || '—') }), h('i', { text: 'מאמץ: ' + (x.effort || '—') }), vs.length ? h('i', { class: 'v', text: 'הצבעה: ' + fo + ' בעד, ' + (vs.length - fo) + ' נגד' }) : null, x.status === 'approved' ? h('i', { text: brdDone(x) ? 'בוצע ✓' : x.sent ? 'נשלח לביצוע' : 'אושר, ממתין לשליחה' }) : null, (brdStFor(x.title) ? h('i', { class: 'ex ' + brdStFor(x.title).status, text: 'ביצוע: ' + (BRD_STT[brdStFor(x.title).status] || brdStFor(x.title).status) }) : null), x.status === 'rejected' ? h('i', { text: 'נדחה' }) : null));
         if (x.vnote) card.append(h('div', { class: 'vn', text: x.vnote }));
-        card.append(x.status === 'new' ? h('div', { class: 'b' }, h('button', { class: 'ok', type: 'button', text: 'אשר לבנייה', on: { click: function(){ mark(x.id, 'approved'); } } }), h('button', { class: 'no', type: 'button', text: 'דחה', on: { click: function(){ mark(x.id, 'rejected'); } } })) : h('div', { class: 'b' }, h('button', { type: 'button', text: 'החזר לרשימה', on: { click: function(){ mark(x.id, 'new'); } } })));
+        card.append(x.status === 'new' ? h('div', { class: 'b' }, h('button', { class: 'ok', type: 'button', text: 'אשר לבנייה', on: { click: function(){ mark(x.id, 'approved'); } } }), h('button', { class: 'no', type: 'button', text: 'דחה', on: { click: function(){ mark(x.id, 'rejected'); } } })) : h('div', { class: 'b' }, x.status === 'approved' ? h('button', { type: 'button', text: brdDone(x) && x.done ? 'בטל סימון בוצע' : 'סמן כבוצע', on: { click: function(){ var all = brdIdeas(); all.forEach(function(y){ if (y.id === x.id) y.done = !y.done; }); brdPut({ ideas: all }); draw(); tabsDraw(); } } }) : null, x.status === 'approved' && x.sent ? h('button', { type: 'button', text: 'החזר לממתין לשליחה', on: { click: function(){ var all = brdIdeas(); all.forEach(function(y){ if (y.id === x.id) delete y.sent; }); brdPut({ ideas: all }); draw(); tabsDraw(); } } }) : null, h('button', { type: 'button', text: 'החזר לרשימה', on: { click: function(){ mark(x.id, 'new'); } } })));
         list.append(card);
       });
     }
@@ -247,11 +264,12 @@
         brdPut({ ideas: cur }); setTimeout(function(){ draw(); }, 1200); say.textContent = n ? 'ההצבעה הסתיימה על ' + n + ' רעיונות. ההחלטה שלך.' : 'לא התקבלו הצבעות תקינות, נסה שוב.';
       }, fail).then(function(){ lock(false); });
     });
-    draw(); xdraw(); xload(); setTimeout(rotate, 600); var rt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(rt); rotate(); }, 6500); var xt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(xt); xload(); }, 60000);
+    brdMigrate(); draw(); xdraw(); xload(); setTimeout(rotate, 600); var rt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(rt); rotate(); }, 6500); var xt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(xt); xload(); }, 60000);
   }
   (function(){
-    function hook(){ var b = document.getElementById('bBoard'); if (b) b.addEventListener('click', brdOpen); }
+    function hook(){ var b = document.getElementById('bBoard'); if (b) b.addEventListener('click', function(){ brdOpen(); }); }
     hook();
     if (!BRD.win) return;
+    try { var bc2 = new BroadcastChannel('cipboard'); bc2.onmessage = function(e){ if (e.data === 'ping' && document.getElementById('brdPage')) bc2.postMessage('ready'); }; } catch (e) {}
     var tries = 0, t = setInterval(function(){ var lk = document.getElementById('lock'); if (++tries > 900) return clearInterval(t); if (typeof ready !== 'undefined' && ready.settings && repo && lk && lk.hidden) { clearInterval(t); brdOpen(); } }, 400);
   })();
