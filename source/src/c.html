@@ -170,6 +170,18 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   }
 
   var RQ_ST = ['התקבלה', 'בטיפול', 'נתאם איתך ביקור', 'טופלה'];
+  /* זכירת סיסמה/קוד במכשיר: מוצפן במפתח שלא ניתן לייצוא (IndexedDB), עם תפוגה של 30 יום */
+  var RMDAYS = 30;
+  function rmKey(){ return new Promise(function(res, rej){ try { var q = indexedDB.open('cip-rm', 1); q.onupgradeneeded = function(){ q.result.createObjectStore('k'); }; q.onerror = function(){ rej(q.error); };
+    q.onsuccess = function(){ var db = q.result, g = db.transaction('k').objectStore('k').get('k'); g.onerror = function(){ rej(g.error); };
+      g.onsuccess = function(){ if (g.result) { res(g.result); return; } crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']).then(function(k){ var w = db.transaction('k', 'readwrite'); w.objectStore('k').put(k, 'k'); w.oncomplete = function(){ res(k); }; w.onerror = function(){ rej(w.error); }; }, rej); }; }; } catch (e) { rej(e); } }); }
+  function b64(u){ var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function unb64(x){ var s = atob(x), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+  function rmSet(name, val){ return rmKey().then(function(k){ var iv = crypto.getRandomValues(new Uint8Array(12)); return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, k, new TextEncoder().encode(JSON.stringify({ v: val, e: Date.now() + RMDAYS * 864e5 }))).then(function(ct){ localStorage.setItem(name, 'rm1:' + b64(iv) + '.' + b64(new Uint8Array(ct))); }); }).catch(function(){ try { localStorage.removeItem(name); } catch (e) {} }); }
+  function rmGet(name){ var raw = ''; try { raw = localStorage.getItem(name) || ''; } catch (e) {} if (!raw) return Promise.resolve('');
+    if (raw.indexOf('rm1:') !== 0) { rmSet(name, raw); return Promise.resolve(raw); }
+    var p = raw.slice(4).split('.'); return rmKey().then(function(k){ return crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(p[0]) }, k, unb64(p[1])); }).then(function(b){ var o = JSON.parse(new TextDecoder().decode(b)); if (!o || !o.v || o.e < Date.now()) { rmDel(name); return ''; } return o.v; }).catch(function(){ rmDel(name); return ''; }); }
+  function rmDel(name){ try { localStorage.removeItem(name); } catch (e) {} }
   function rqLocal(){ try { return JSON.parse(localStorage.getItem('cip-rql-' + t) || '[]'); } catch (e) { return []; } }
   function rqLocalSet(a){ try { localStorage.setItem('cip-rql-' + t, JSON.stringify(a.slice(-20))); } catch (e) {} }
   function rqHidden(){ try { return JSON.parse(localStorage.getItem('cip-rqh-' + t) || '[]'); } catch (e) { return []; } }
@@ -237,14 +249,11 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
   function autoUnlock(d){
     if (uAuto || !d.enc) return; uAuto = true;
     if (d.enc.kind === 'srv') {
-      var spw = ''; try { spw = localStorage.getItem('cip-pw-' + t) || ''; } catch (e) {}
-      if (!spw) return;
-      window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.content) openFull(r.content); else if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ try { localStorage.removeItem('cip-pw-' + t); } catch (e) {} if (srvLocked(d0)) gateShow(d0); });
+      rmGet('cip-pw-' + t).then(function(spw){ if (!spw) { if (srvLocked(d0)) gateShow(d0); return; }
+        window.QPUBX.portal('portalOpen', { token: t, secret: spw }).then(function(r){ if (r && r.content) openFull(r.content); else if (r && r.secrets) { srvApply(r.secrets); render(d0); } }, function(){ rmDel('cip-pw-' + t); if (srvLocked(d0)) gateShow(d0); }); });
       return;
     }
-    var pin = ''; try { pin = localStorage.getItem('cip-pin-' + t) || ''; } catch (e) {}
-    if (!pin) return;
-    decAll(d, pin).then(function(){ render(d0); }, function(){ try { localStorage.removeItem('cip-pin-' + t); } catch (e) {} });
+    rmGet('cip-pin-' + t).then(function(pin){ if (!pin) return; decAll(d, pin).then(function(){ render(d0); }, function(){ rmDel('cip-pin-' + t); }); });
   }
   function srvApply(sec){
     (d0.sections || []).forEach(function(s, i){ (s.rows || []).forEach(function(r, j){
@@ -269,7 +278,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
     var ttl = el('h2', { text: 'כניסה לפרטים שלך' });
     var card = el('div', { class: 'gcard' }, el('img', { src: 'logo-512.png', alt: '', on: { error: function(e){ e.target.style.display = 'none'; } } }), ttl, intro, inp, remL, btn, msg);
     function busy(on, txt){ btn.disabled = on; btn.textContent = on ? 'בודק…' : txt; }
-    function done(r, pw){ if (rem.checked && pw) { try { localStorage.setItem('cip-pw-' + t, pw); } catch (e) {} } if (r.content) { openFull(r.content); return; } srvApply(r.secrets || {}); render(d0); }
+    function done(r, pw){ if (rem.checked && pw) rmSet('cip-pw-' + t, pw); if (r.content) { openFull(r.content); return; } srvApply(r.secrets || {}); render(d0); }
     function stepSet(){
       ttl.textContent = 'בחירת סיסמה אישית'; intro.textContent = 'הסיסמה הראשונית התקבלה. בחר סיסמה משלך: לפחות 8 תווים, ולפחות אות אחת. אם תשכח, העסק ישלח לך קישור חדש.';
       var p1 = el('input', { type: 'password', autocomplete: 'new-password', class: 'gin', placeholder: 'סיסמה חדשה', 'aria-label': 'סיסמה חדשה' });
@@ -314,7 +323,7 @@ a.doc .o{color:var(--navy);font-weight:700;align-self:center}
       var now = Date.now(); if (now < uWait) { msg.textContent = 'נסה שוב בעוד ' + Math.ceil((uWait - now) / 1000) + ' שניות'; return; }
       var pin = inp.value.replace(/\D/g, ''); if (d.enc.kind === 'id' && pin) pin = ('000000000' + pin).slice(-9); if (!pin) { msg.textContent = 'הקלד את הקוד שקיבלת מהעסק'; return; }
       btn.disabled = true; btn.textContent = 'בודק…';
-      decAll(d, pin).then(function(){ if (rem.checked) { try { localStorage.setItem('cip-pin-' + t, pin); } catch (e) {} } render(d0); }, function(){ uFails++; if (uFails >= 5) { uWait = Date.now() + 30000; uFails = 0; } msg.textContent = 'הקוד שגוי'; btn.disabled = false; btn.textContent = 'פתח את הסיסמאות'; });
+      decAll(d, pin).then(function(){ if (rem.checked) rmSet('cip-pin-' + t, pin); render(d0); }, function(){ uFails++; if (uFails >= 5) { uWait = Date.now() + 30000; uFails = 0; } msg.textContent = 'הקוד שגוי'; btn.disabled = false; btn.textContent = 'פתח את הסיסמאות'; });
     }
     btn.addEventListener('click', go); inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') go(); });
     return el('div', { class: 'card' }, el('h2', { text: 'פרטי גישה מוגנים' }), el('div', { style: 'margin-bottom:8px', text: d.enc.kind === 'id' ? 'הסיסמאות מוצפנות. הקלד את מספר תעודת הזהות שלך כדי לראות אותן.' : 'הסיסמאות מוצפנות. הקלד את קוד הגישה שקיבלת מהעסק בהודעה נפרדת.' }), inp, remL, btn, msg);
