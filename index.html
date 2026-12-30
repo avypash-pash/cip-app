@@ -9306,6 +9306,16 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       { k: 'fin', n: 'מנהל כספים', b: '📈', c: '#ec4899', f: 'הצעות מחיר, גבייה, רווחיות, חשבוניות', s: 'r', t: 61 },
       { k: 'dev', n: 'Claude · מנהל הפיתוח', b: '🧪', c: '#22c55e', f: 'ארכיטקטורה, מהירות ויציבות', s: 'b', t: 78 }
     ],
+    thoughts: {
+      sec: ['האם הגיבוי האחרון נבדק?', 'מי נכנס מהמכשיר החדש?', 'כדאי לסובב מפתחות ישנים'],
+      innov: ['אפשר לתת ל-AI לנסח הודעות ללקוח', 'מה אפשר לעשות מהתמונות מהשטח?', 'רעיון: סיכום ביקור בהקלטה'],
+      qa: ['איזה מסך עוד לא נבדק בטאבלט?', 'מה קורה בלי קליטה?', 'צריך בדיקה לפני כל העלאה'],
+      cx: ['הלקוח שואל מתי מגיעים', 'כדאי לשלוח תזכורת ביקור', 'איך הלקוח רואה את הסטטוס?'],
+      field: ['כבל רשת, מקליט ובורג: האם הכל בתיק?', 'הביקור הבא רחוק, אפשר לחבר?', 'לצלם לפני ואחרי'],
+      support: ['איזו סיסמה לא תועדה?', 'תקלה חוזרת אצל אותו לקוח', 'כתובת IP חדשה לעדכן'],
+      fin: ['יש הצעות שלא נענו', 'מי חייב מעל 30 יום?', 'מה הרווח בפועל מהעבודה הזו?'],
+      dev: ['מה הכי משתלם לבנות עכשיו?', 'מחכה לאישור שלך', 'אפשר לפשט את המסך הזה']
+    },
     starters: [
       { id: 's1', role: 'cx', title: 'תזכורת אוטומטית ללקוח יום לפני ביקור', why: 'פחות ביטולים והפתעות, הודעת וואטסאפ בלחיצה אחת עם שעה וכתובת.', value: 'גבוה', effort: 'נמוך', status: 'new' },
       { id: 's2', role: 'field', title: 'סיכום סוף יום לטכנאי', why: 'מסך אחד: מה בוצע, מה נשאר פתוח, מה לגבות ומה להזמין.', value: 'בינוני', effort: 'נמוך', status: 'new' },
@@ -9342,18 +9352,40 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       '.brdS.l{left:29.8%}.brdS.r{right:29.8%}.brdS.b{left:50%;transform:translateX(-50%);width:29cqw}.brdR{position:absolute;width:19cqw;z-index:1}.brdR .ch{position:absolute;inset:3cqw 0 0;border-radius:4cqw;background:linear-gradient(#34607a,#1b3d52);border:.5cqw solid #5b8aa6}.brdR svg{position:relative;width:100%;display:block}' +
       '.brdR .bd{position:absolute;top:-2cqw;width:7.5cqw;height:7.5cqw;border-radius:50%;display:grid;place-items:center;font-size:4.2cqw;background:#0f3a52;border:.5cqw solid var(--rc);box-shadow:0 0 2cqw var(--rc)}.brdR.l .bd{right:-2cqw}.brdR.r .bd{left:-2cqw}.brdR.b .bd{right:-4cqw;top:2cqw}' +
       '.brdR.l{left:7%}.brdR.r{right:7%}.brdR.b{left:50%;transform:translateX(-50%);width:18cqw}' +
-      '.brdS.on .st{background:#fbbf24;color:#241a00}.brdS.on .pl{outline:.6cqw solid #fbbf24}.brdR.on svg{animation:brdb .55s infinite alternate}.brdR.on .ch{border-color:#fbbf24;box-shadow:0 0 3cqw rgba(251,191,36,.7)}@keyframes brdb{to{transform:translateY(-1.2cqw)}}.brdS.sel .pl{outline:.6cqw solid #4ade80}' +
+      '.brdS.on .st{background:#fbbf24;color:#241a00}.brdS.on .pl{outline:.6cqw solid #fbbf24}.brdR.on svg{animation:brdb .55s infinite alternate}.brdR.on .ch{border-color:#fbbf24;box-shadow:0 0 3cqw rgba(251,191,36,.7)}@keyframes brdb{to{transform:translateY(-1.2cqw)}}.brdEy{transform-box:fill-box;transform-origin:center;animation:brdbl 5s infinite}@keyframes brdbl{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}.brdR svg{filter:drop-shadow(0 1cqw 1.2cqw rgba(0,0,0,.45))}.brdS.sel .pl{outline:.6cqw solid #4ade80}' +
       '.brdSay{text-align:center;color:#c3d4df;font-size:.95rem;min-height:1.4em;margin:2px 0 8px}.brdTabs{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.brdTabs button{font:inherit;background:#0f3a52;color:#e8f1f7;border:1px solid #2c5c7e;border-radius:99px;padding:5px 14px;cursor:pointer}.brdTabs button.on{background:#e8f1f7;color:#0b2233}' +
       '.brdI{background:#0c2f44;border-radius:12px;padding:10px 12px;margin:8px 0;border-inline-start:5px solid var(--rc,#3b82f6)}.brdI.ap{outline:2px solid #34d399}.brdI.rj{opacity:.5}.brdI .t{font-weight:700}.brdI .w{color:#c3d4df;font-size:.92rem;margin:2px 0}' +
       '.brdI .m{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:.78rem;color:#9db4c4}.brdI .m i{font-style:normal;background:#082433;border-radius:99px;padding:1px 8px}.brdI .m i.v{background:#14532d;color:#bbf7d0}.brdI .vn{color:#a9bfcd;font-size:.82rem;margin-top:4px}' +
       '.brdI .b{display:flex;gap:6px;margin-top:6px}.brdI .b button{font:inherit;font-size:.82rem;border:0;border-radius:10px;padding:5px 12px;cursor:pointer;background:#1c4a6b;color:#fff}.brdI .b .ok{background:#059669}.brdI .b .no{background:#6b2c2c}.brdNote{color:#7f98a8;font-size:.8rem;text-align:center;margin-top:14px}' +
+      '.brdK{position:absolute;left:50%;bottom:calc(100% - 1cqw);transform:translateX(-50%);z-index:8;min-width:9cqw;max-width:17cqw;padding:.8cqw 1.3cqw;border-radius:2.4cqw;background:#f8fafc;color:#0b2233;font-size:1.9cqw;max-height:11cqw;line-height:1.25;font-weight:600;text-align:center;box-shadow:0 .8cqw 2cqw rgba(0,0,0,.4);pointer-events:none;transition:opacity .45s;opacity:0}.brdK.show{opacity:1;animation:brdp 3.2s ease-in-out infinite}.brdK::after{content:"";position:absolute;left:50%;top:100%;width:2cqw;height:2cqw;margin:-.6cqw 0 0 -1cqw;background:#f8fafc;border-radius:50%;box-shadow:0 .5cqw 1cqw rgba(0,0,0,.25)}.brdK .dt{display:inline-block;width:1.3cqw;height:1.3cqw;margin:0 .35cqw;border-radius:50%;background:#0b2233;animation:brdd 1s infinite}.brdK .dt:nth-child(2){animation-delay:.2s}.brdK .dt:nth-child(3){animation-delay:.4s}.brdK.act{background:#fde68a}.brdR.b .brdK{left:100%;bottom:45%;transform:none;margin-left:1cqw;max-width:20cqw}.brdR.b .brdK::after{left:-.4cqw;top:60%;margin:0}@keyframes brdq{50%{transform:translateY(-.8cqw)}}.brdR.b .brdK.show{animation:brdq 3.2s ease-in-out infinite}@keyframes brdp{50%{transform:translateX(-50%) translateY(-.8cqw)}}@keyframes brdd{0%,80%,100%{opacity:.25}40%{opacity:1}}'+
       '.brdX{background:#0c2f44;border:2px solid #22c55e;border-radius:14px;padding:10px 12px;margin:10px 0}.brdX .h{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:800}.brdX .h small{color:#9db4c4;font-weight:400}.brdX .c{color:#c3d4df;margin:4px 0 6px}.brdX .it{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid #1f4a63;font-size:.9rem}.brdX .it i{font-style:normal;border-radius:99px;padding:1px 10px;background:#082433;white-space:nowrap}.brdX .it i.live{background:#14532d;color:#bbf7d0}.brdX .it i.building,.brdX .it i.testing{background:#78350f;color:#fde68a}.brdX .it i.waiting{background:#1e3a8a;color:#bfdbfe}.brdI .m i.ex{background:#78350f;color:#fde68a}.brdI .m i.ex.live{background:#14532d;color:#bbf7d0}'+
-      '@media (prefers-reduced-motion:reduce){.brdR.on svg{animation:none}}';
+      '@media (prefers-reduced-motion:reduce){.brdR.on svg,.brdK.show,.brdK .dt,.brdEy{animation:none}}';
     document.head.appendChild(s);
   }
+  var brdN = 0;
   function brdBot(c){
-    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 48 56'); s.setAttribute('aria-hidden', 'true');
-    s.innerHTML = '<line x1="24" y1="3" x2="24" y2="11" stroke="' + c + '" stroke-width="2.5"/><circle cx="24" cy="4" r="3" fill="' + c + '"/><rect x="9" y="11" width="30" height="22" rx="9" fill="#dbe7ef" stroke="' + c + '" stroke-width="2.5"/><rect x="14" y="17" width="20" height="9" rx="4.5" fill="#0b2233"/><circle cx="20" cy="21.5" r="2.4" fill="#7dd3fc"/><circle cx="28" cy="21.5" r="2.4" fill="#7dd3fc"/><rect x="12" y="35" width="24" height="15" rx="6" fill="#c9d8e3" stroke="' + c + '" stroke-width="2"/><rect x="4" y="37" width="8" height="11" rx="4" fill="#dbe7ef"/><rect x="36" y="37" width="8" height="11" rx="4" fill="#dbe7ef"/>';
+    var ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), u = 'rb' + (++brdN);
+    s.setAttribute('viewBox', '0 0 64 76'); s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<defs>' +
+      '<linearGradient id="' + u + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#dce8f1"/><stop offset="1" stop-color="#9db5c7"/></linearGradient>' +
+      '<linearGradient id="' + u + 'b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eaf2f8"/><stop offset="1" stop-color="#8aa5b9"/></linearGradient>' +
+      '<radialGradient id="' + u + 'e" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#e0f7ff"/><stop offset=".5" stop-color="#38bdf8"/><stop offset="1" stop-color="#0369a1"/></radialGradient>' +
+      '<radialGradient id="' + u + 'c" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="' + c + '"/><stop offset="1" stop-color="' + c + '" stop-opacity=".2"/></radialGradient>' +
+      '</defs>' +
+      '<ellipse cx="32" cy="73" rx="19" ry="2.6" fill="#000" opacity=".28"/>' +
+      '<line x1="32" y1="3" x2="32" y2="12" stroke="#9db5c7" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="4.5" r="3.6" fill="url(#' + u + 'c)"/>' +
+      '<rect x="3" y="21" width="6" height="12" rx="3" fill="' + c + '" stroke="#0b2233" stroke-opacity=".35"/><rect x="55" y="21" width="6" height="12" rx="3" fill="' + c + '" stroke="#0b2233" stroke-opacity=".35"/>' +
+      '<rect x="8" y="12" width="48" height="31" rx="14" fill="url(#' + u + 'h)" stroke="#6f8ba0" stroke-width="1.6"/>' +
+      '<path d="M15 16.5c4-3 9-3.6 14-3.2" stroke="#fff" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".85"/>' +
+      '<rect x="13" y="20" width="38" height="17" rx="8.5" fill="#081a28" stroke="' + c + '" stroke-width="1.4"/>' +
+      '<g class="brdEy"><ellipse cx="23.5" cy="28.5" rx="4.6" ry="5" fill="url(#' + u + 'e)"/><ellipse cx="40.5" cy="28.5" rx="4.6" ry="5" fill="url(#' + u + 'e)"/><circle cx="22" cy="26.5" r="1.4" fill="#fff"/><circle cx="39" cy="26.5" r="1.4" fill="#fff"/></g>' +
+      '<path d="M27.5 40.5q4.5 2.6 9 0" stroke="' + c + '" stroke-width="1.8" stroke-linecap="round" fill="none"/>' +
+      '<rect x="27" y="43" width="10" height="4" rx="1.5" fill="#6f8ba0"/>' +
+      '<rect x="15" y="46" width="34" height="23" rx="10" fill="url(#' + u + 'b)" stroke="#6f8ba0" stroke-width="1.6"/>' +
+      '<circle cx="32" cy="57" r="5.6" fill="#0b2233"/><circle cx="32" cy="57" r="4" fill="url(#' + u + 'c)"/>' +
+      '<rect x="19" y="62.5" width="8" height="2.2" rx="1.1" fill="' + c + '" opacity=".7"/><rect x="37" y="62.5" width="8" height="2.2" rx="1.1" fill="' + c + '" opacity=".7"/>' +
+      '<rect x="6" y="48" width="9.5" height="18" rx="4.7" fill="url(#' + u + 'b)" stroke="#6f8ba0" stroke-width="1.4"/><rect x="48.5" y="48" width="9.5" height="18" rx="4.7" fill="url(#' + u + 'b)" stroke="#6f8ba0" stroke-width="1.4"/>' +
+      '<circle cx="10.7" cy="64" r="3" fill="' + c + '"/><circle cx="53.3" cy="64" r="3" fill="' + c + '"/>';
     return s;
   }
   function brdOpen(){
@@ -9378,13 +9410,16 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       var st = h('span', { class: 'st', text: 'לא זומן' }), pl = h('div', { class: 'pl' }, h('b', { text: r.n }), st);
       var sc = h('div', { class: 'brdS ' + r.s, style: 'top:' + r.t + '%', title: r.f, on: { click: function(){ BRD.role = BRD.role === r.k ? '' : r.k; draw(); } } }, pl);
       var rb = h('div', { class: 'brdR ' + r.s, style: 'top:' + (r.s === 'b' ? r.t + 6.5 : r.t - 2) + '%;--rc:' + r.c }, h('div', { class: 'ch' }), brdBot(r.c), h('div', { class: 'bd', text: r.b }));
-      seats[r.k] = { s: sc, r: rb, st: st }; stage.append(rb, sc);
+      var kb = h('div', { class: 'brdK' }); rb.append(kb); seats[r.k] = { s: sc, r: rb, st: st, k: kb }; stage.append(rb, sc);
     });
     panel.append(stage, h('div', { class: 'brdFoot' }, h('span', { text: 'ההצבעה לפי חוות הדעת של הסוכנים בלבד' }), h('span', { text: 'הרעיונות נשמרים בחשבון שלך ומסונכרנים' }), h('span', { text: 'אישור כאן רק מסמן, הבנייה מתבצעת בצ\'אט' })));
     var xp = h('div', { class: 'brdX' }); wrap.append(xp);
     var tabs = h('div', { class: 'brdTabs' }); wrap.append(tabs, list, h('div', { class: 'brdNote', text: 'אישור כאן רק מסמן רעיון. הבנייה בפועל מתבצעת כשאתה מבקש ממני בצ\'אט, ורק אחרי אישור שלך להעלאה. לחיצה על סוכן מסננת את הרעיונות שלו.' }));
     document.body.append(page); BRD.els = { page: page }; if (BRD.win) { try { document.title = 'C.I.P · חדר ישיבות הנהלה'; } catch (e) {} }
-    function sit(k, on, txt){ var s = seats[k]; if (!s) return; s.s.classList.toggle('on', !!on); s.r.classList.toggle('on', !!on); if (txt != null) s.st.textContent = txt; }
+    function bub(k, t, act){ var s = seats[k]; if (!s) return; var kb = s.k; kb.classList.toggle('act', !!act); if (t === 'dots') { kb.textContent = ''; for (var i = 0; i < 3; i++) kb.append(h('span', { class: 'dt' })); } else kb.textContent = t; kb.classList.add('show'); }
+    function thoughtOf(k, n){ var own = brdIdeas().filter(function(x){ return x.role === k && x.status === 'new'; }).map(function(x){ return x.title; }), pool = (k === 'dev' && BRD.st && BRD.st.state === 'working' && BRD.st.current) ? [BRD.st.current] : own.concat(BRD.thoughts[k] || []); return pool.length ? pool[n % pool.length] : ''; }
+    var tn = 0; function rotate(){ if (!document.getElementById('brdPage')) return; if (BRD.busy) return; tn++; BRD.roles.forEach(function(r, i){ var s = seats[r.k]; setTimeout(function(){ if (BRD.busy || !document.getElementById('brdPage')) return; s.k.classList.remove('show'); setTimeout(function(){ if (BRD.busy) return; var t = thoughtOf(r.k, tn + i); if (t) bub(r.k, t, false); }, 450); }, i * 700); }); }
+    function sit(k, on, txt){ var s = seats[k]; if (!s) return; if (on && (txt === 'חושב…' || txt === 'מצביע…')) bub(k, 'dots', true); s.s.classList.toggle('on', !!on); s.r.classList.toggle('on', !!on); if (txt != null) s.st.textContent = txt; }
     function idle(){ var all = brdIdeas(); BRD.roles.forEach(function(r){ sit(r.k, false); var n = all.filter(function(x){ return x.role === r.k && x.status === 'new'; }).length; seats[r.k].st.textContent = r.k === 'dev' ? ((BRD.st && BRD.st.state === 'working') ? 'בונה עכשיו' : (BRD.st && BRD.st.state === 'waiting') ? 'ממתין לאישורך' : 'פנוי לבנייה') : (n ? (n === 1 ? 'רעיון אחד' : n + ' רעיונות') : 'לא זומן'); if (r.k === 'dev') { var wk = BRD.st && BRD.st.state === 'working'; seats.dev.s.classList.toggle('on', !!wk); seats.dev.r.classList.toggle('on', !!wk); } seats[r.k].s.classList.toggle('sel', BRD.role === r.k); }); }
     function tabsDraw(){ tabs.textContent = ''; [['new', 'חדשים'], ['approved', 'אושרו'], ['rejected', 'נדחו'], ['all', 'הכל']].forEach(function(t){ tabs.append(h('button', { type: 'button', class: BRD.filter === t[0] ? 'on' : '', text: t[1], on: { click: function(){ BRD.filter = t[0]; draw(); } } })); });
       tabs.append(h('button', { type: 'button', text: 'העתק רשימת אושרו', on: { click: function(){ var ap = brdIdeas().filter(function(x){ return x.status === 'approved'; }), tx = ap.length ? 'רעיונות שאושרו לבנייה:\n' + ap.map(function(x, i){ return (i + 1) + '. ' + x.title + ' — ' + x.why + ' [' + brdRole(x.role).n + ', ערך ' + x.value + ', מאמץ ' + x.effort + ']'; }).join('\n') : 'אין רעיונות מאושרים.';
@@ -9413,7 +9448,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       (Array.isArray(st.items) ? st.items : []).slice(-8).reverse().forEach(function(it){ if (!it || !it.title) return; xp.append(h('div', { class: 'it' }, h('span', { text: it.title + (it.note ? ' · ' + it.note : '') }), h('i', { class: it.status, text: BRD_STT[it.status] || it.status }))); });
     }
     function xload(){ try { fetch('SYNC/claude-status.json?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){ if (j && typeof j === 'object') { BRD.st = j; xdraw(); idle(); draw(); } }, function(){}); } catch (e) {} }
-    function lock(on, t){ BRD.busy = on; goD.disabled = on; goV.disabled = on; if (!on) { goD.textContent = 'פתח דיון'; goV.textContent = 'פתח הצבעה'; } else if (t) t.textContent = 'מתקיים…'; }
+    function lock(on, t){ BRD.busy = on; goD.disabled = on; goV.disabled = on; if (!on) { goD.textContent = 'פתח דיון'; goV.textContent = 'פתח הצבעה'; setTimeout(rotate, 4000); } else if (t) t.textContent = 'מתקיים…'; }
     function fail(e){ BRD.roles.forEach(function(r){ sit(r.k, false); }); draw(); say.textContent = 'הפעולה לא הושלמה: ' + String((e && e.message) || 'שגיאה'); }
     function ask(pr){ return window.claude.use('sample').then(function(sm){ return sm.json(pr, { modelTier: 'default', cache: false }); }); }
     var CTX = 'אתה צוות הנהלה לפיתוח מערכת ניהול לעסק קטן של מתקין מצלמות אבטחה, אזעקות ואינטרקום בישראל. המערכת: אפליקציית ווב בעברית (טאבלט, טלפון, מחשב) עם לקוחות ופרטי מערכות, משימות וביקורים, הצעות מחיר, גבייה וחובות, פרויקטים, פורטל לקוח מאובטח, גיבויים מוצפנים, אימות דו־שלבי, חיבור ל-EasyCount, עוזר AI, סנכרון בין מכשירים, יומן אבטחה, תזכורות מעשרות, מעקב הבטחות תשלום, זיהוי תקלות חוזרות, שיתוף משימות ללא מועד. אל תציע דברים שכבר קיימים, ואל תציע הפקת מסמכי מס אוטומטית. ';
@@ -9429,7 +9464,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
         var dup = 0;
         (Array.isArray(arr) ? arr : []).forEach(function(x, i){ if (!x || typeof x.title !== 'string' || keys.indexOf(x.role) < 0) return;
           if (brdDup(x, cur)) { dup++; return; }
-          cur.push({ id: 'i' + Date.now().toString(36) + i, role: x.role, title: String(x.title).slice(0, 120), why: String(x.why || '').slice(0, 300), value: /^(גבוה|בינוני|נמוך)$/.test(x.value) ? x.value : 'בינוני', effort: /^(גבוה|בינוני|נמוך)$/.test(x.effort) ? x.effort : 'בינוני', status: 'new' }); add++; var k = x.role; setTimeout(function(){ sit(k, true, 'מציע'); }, i * 220); });
+          cur.push({ id: 'i' + Date.now().toString(36) + i, role: x.role, title: String(x.title).slice(0, 120), why: String(x.why || '').slice(0, 300), value: /^(גבוה|בינוני|נמוך)$/.test(x.value) ? x.value : 'בינוני', effort: /^(גבוה|בינוני|נמוך)$/.test(x.effort) ? x.effort : 'בינוני', status: 'new' }); add++; var k = x.role, tt = String(x.title).slice(0, 120); setTimeout(function(){ sit(k, true, 'מציע'); bub(k, tt, true); }, i * 220); });
         brdPut({ ideas: cur }); BRD.filter = 'new'; BRD.role = '';
         setTimeout(function(){ draw(); }, 1700); say.textContent = add ? 'הדיון הסתיים: ' + add + ' רעיונות חדשים' + (dup ? ' (' + dup + ' כפילויות סוננו)' : '') + '. אפשר לפתוח הצבעה או לאשר ישירות.' : (dup ? 'כל ההצעות היו כפילויות של רעיונות קיימים (' + dup + '). נסה שוב.' : 'לא התקבלו רעיונות תקינים, נסה שוב.');
       }, fail).then(function(){ lock(false); });
@@ -9444,10 +9479,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       ask(pr).then(function(arr){
         var cur = brdIdeas(), n = 0, keys = BRD.roles.map(function(r){ return r.k; });
         (Array.isArray(arr) ? arr : []).forEach(function(v){ if (!v || !v.votes) return; cur.forEach(function(x){ if (x.id !== v.id) return; var vt = {}; keys.forEach(function(k){ if (v.votes[k] === 'for' || v.votes[k] === 'against') vt[k] = v.votes[k]; }); if (Object.keys(vt).length) { x.votes = vt; x.vnote = String(v.note || '').slice(0, 240); n++; } }); });
+        BRD.roles.forEach(function(r, i){ var f = 0, a = 0; pend.forEach(function(x){ var y = cur.filter(function(z){ return z.id === x.id; })[0]; if (y && y.votes && y.votes[r.k] === 'for') f++; else if (y && y.votes && y.votes[r.k] === 'against') a++; }); setTimeout(function(){ bub(r.k, 'בעד ' + f + ' · נגד ' + a, true); }, i * 200); });
         brdPut({ ideas: cur }); setTimeout(function(){ draw(); }, 1200); say.textContent = n ? 'ההצבעה הסתיימה על ' + n + ' רעיונות. ההחלטה שלך.' : 'לא התקבלו הצבעות תקינות, נסה שוב.';
       }, fail).then(function(){ lock(false); });
     });
-    draw(); xdraw(); xload(); var xt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(xt); xload(); }, 60000);
+    draw(); xdraw(); xload(); setTimeout(rotate, 600); var rt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(rt); rotate(); }, 6500); var xt = setInterval(function(){ if (!document.getElementById('brdPage')) return clearInterval(xt); xload(); }, 60000);
   }
   (function(){
     function hook(){ var b = document.getElementById('bBoard'); if (b) b.addEventListener('click', brdOpen); }
@@ -12121,4 +12157,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261230-1812";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261230-1826";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
