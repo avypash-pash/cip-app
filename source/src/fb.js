@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification, setPersistence, browserLocalPersistence, getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification, EmailAuthProvider, reauthenticateWithCredential, setPersistence, browserLocalPersistence, getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer, runTransaction } from 'firebase/firestore';
 
 var CFG = window.CIP_FIREBASE;
@@ -116,6 +116,7 @@ window.FBX = {
   verify: function(email, pw){
     return signInWithEmailAndPassword(auth, email, pw).then(function(){ return true; }, function(e){ return !!(e && e.code === 'auth/multi-factor-auth-required'); });
   },
+  reauth: function(pw){ return reauthenticateWithCredential(cur, EmailAuthProvider.credential(cur.email, pw)); },
   mfaCount: function(){ return cur ? multiFactor(cur).enrolledFactors.length : 0; },
   mfaStart: function(){
     return multiFactor(cur).getSession().then(function(s){ return TotpMultiFactorGenerator.generateSecret(s); }).then(function(sec){

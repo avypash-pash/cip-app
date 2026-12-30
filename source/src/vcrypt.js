@@ -182,6 +182,6 @@
     if (m) VC.on = on;
     if (vcNeed(m) && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
     vcLabel(); vcSweep();
-    if (VC.on && VC.key && VC.stat && VC.stat.synced && VC.stat.plainF > 0 && !VC.sweeping && Date.now() - (VC.autoAt || 0) > 300000) { VC.autoAt = Date.now(); vcFix(); }
+    if (VC.on && VC.key && VC.stat && VC.stat.synced && VC.stat.plainF > 0 && !VC.sweeping && Date.now() - (VC.autoAt || 0) > 300000 && (VC.autoN = VC.autoN || 0) < 3) { VC.autoAt = Date.now(); VC.autoN++; vcFix(); }
   }, 1500);
   (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcStatus(); else vcEnable(); }); })();

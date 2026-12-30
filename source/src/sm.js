@@ -15,6 +15,7 @@
         bBackup: { ic: 'download' }, bRestore: { ic: 'restore' }, bBin: { ic: 'trash' },
         bBkPw: { ic: 'lock', lab: function(t){ return ['סיסמת גיבוי', ok(t)]; } },
         bDrive: { ic: 'cloud' }, bSyncNow: { ic: 'refresh' }, bDriveRestore: { ic: 'restore' },
+        bOut: { ic: 'lock', lab: function(){ return ['התנתקות מהחשבון']; } },
         bMfa: { ic: 'lock', lab: function(){ return ['אימות דו־שלבי']; } },
         bAud: { ic: 'check', lab: function(){ return ['יומן אבטחה']; } },
         bVc: { ic: 'lock', lab: function(t){ return [(window.VCX ? VCX.label() : 'הצפנת סיסמאות בענן'), /✓/.test(t) ? 'on' : 'off']; } },
@@ -22,7 +23,7 @@
       };
       if (SM.bSmart) SM.bSmart.lab = function(){ return ['C.I.P Smart']; };
       var G = [['תצוגה ואבטחה', ['bDark', 'bFinger', 'bLock']], ['העסק', ['bSettings', 'bCatalog', 'bImp']], ['עוזרים', ['bAsk', 'bAdvisor', 'bAKey']],
-        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bVc', 'bAud', 'bMfa', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
+        ['חיבורים', ['bGConnect', 'bEZ', 'bSrv', 'bPush']], ['גיבוי', ['bBackup', 'bRestore', 'bBin', 'bBkPw', 'bVc', 'bAud', 'bMfa', 'bOut', 'bDrive', 'bSyncNow', 'bDriveRestore', 'autoWrap', 'driveInfo']], ['בדיקות', ['bCpAu']]];
       function item(b){
         var f = SM[b.id]; if (!f || b.querySelector(':scope > .smt')) return;
         var raw = (b.textContent || '').trim(), r = f.lab ? f.lab(raw) : [raw];

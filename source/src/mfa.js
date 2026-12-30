@@ -39,7 +39,35 @@
           ok.disabled = true;
           FBX.mfaEnroll(s.secret, code.value).then(function(){ try { localStorage.setItem('cip-mfa-at', String(Date.now())); audLog('הופעל אימות דו־שלבי'); } catch (e) {} toast('אימות דו־שלבי פעיל'); d.close(); }, function(e){ msg.textContent = mfaErr(e); ok.disabled = false; });
         });
-      }, function(e){ msg.textContent = mfaErr(e); go.disabled = false; });
+      }, function(e){
+        go.disabled = false;
+        if (e && /requires-recent-login/.test(e.code || '') && FBX.reauth) {
+          go.hidden = true; msg.textContent = 'לאבטחה, הקלד שוב את סיסמת החשבון ונמשיך';
+          var pw = h('input', { id: 'mfaPw', type: 'password', autocomplete: 'current-password', placeholder: 'סיסמת החשבון' });
+          var rb = h('button', { class: 'btn primary', type: 'button', text: 'אמת והמשך' });
+          d.box.append(pw, rb);
+          rb.addEventListener('click', function(){
+            rb.disabled = true; msg.textContent = '';
+            FBX.reauth(pw.value).then(function(){ pw.remove(); rb.remove(); go.hidden = false; go.click(); }, function(){ msg.textContent = 'הסיסמה שגויה'; rb.disabled = false; });
+          });
+          return;
+        }
+        msg.textContent = mfaErr(e);
+      });
     });
   }
   (function(){ var b = document.getElementById('bMfa'); if (b) b.addEventListener('click', mfaOpen); })();
+
+  /* התנתקות מהחשבון: לחיצה ראשונה מזהירה, שנייה מתנתקת. הנתונים נשארים בענן */
+  (function(){
+    var b = document.getElementById('bOut'); if (!b) return; var armed = false, tm = null;
+    b.addEventListener('click', function(){
+      var lab = b.querySelector('.smt') || b;
+      if (!armed) { armed = true; lab.textContent = 'לחץ שוב כדי להתנתק'; clearTimeout(tm); tm = setTimeout(function(){ armed = false; lab.textContent = 'התנתקות מהחשבון'; }, 5000); return; }
+      try { audLog('התנתקות מהחשבון'); } catch (e) {}
+      setTimeout(function(){
+        var done = function(){ try { sessionStorage.removeItem('cip-alive'); localStorage.removeItem('cip-sess'); } catch (e) {} location.reload(); };
+        try { FBX.signOut().then(done, done); } catch (e) { done(); }
+      }, 400);
+    });
+  })();
