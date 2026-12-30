@@ -23,7 +23,7 @@
         if (SRV.st.ezReal && !SRV.st.ezDemo && z.mode === 'demo' && !z.demo.key) { z.mode = 'real'; ch = true; }
         if (ch) ezSet(z);
         if (wiped.length) toast('המפתחות עברו לשרת המאובטח ונמחקו מהמכשיר: ' + wiped.join(', '));
-        else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗'));
+        else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗') + ' · הצפנת פורטל ' + (SRV.st.portalKey === undefined ? '?' : (SRV.st.portalKey ? '✓' : '✗')) + ' · אימות דו־שלבי בשרת ' + (SRV.st.mfaGuard === 'error' ? '✗' : (SRV.st.mfaGuard === 'ok' ? '✓' : '?')));
       } else if (manual) toast('השרת לא ענה');
     } catch (e) {
       SRV.st = null;

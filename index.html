@@ -5588,7 +5588,7 @@ firebase/app/dist/esm/index.esm.js:
         if (SRV.st.ezReal && !SRV.st.ezDemo && z.mode === 'demo' && !z.demo.key) { z.mode = 'real'; ch = true; }
         if (ch) ezSet(z);
         if (wiped.length) toast('המפתחות עברו לשרת המאובטח ונמחקו מהמכשיר: ' + wiped.join(', '));
-        else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗'));
+        else if (manual) toast('השרת מחובר: Gemini ' + (SRV.st.gemini ? '✓' : '✗') + ' · Claude ' + (SRV.st.claude ? '✓' : '✗') + ' · EasyCount אמיתי ' + (SRV.st.ezReal ? '✓' : '✗') + ' · בדיקה ' + (SRV.st.ezDemo ? '✓' : '✗') + ' · הצפנת פורטל ' + (SRV.st.portalKey === undefined ? '?' : (SRV.st.portalKey ? '✓' : '✗')) + ' · אימות דו־שלבי בשרת ' + (SRV.st.mfaGuard === 'error' ? '✗' : (SRV.st.mfaGuard === 'ok' ? '✓' : '?')));
       } else if (manual) toast('השרת לא ענה');
     } catch (e) {
       SRV.st = null;
@@ -11958,4 +11958,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261230-1233";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261230-1255";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
