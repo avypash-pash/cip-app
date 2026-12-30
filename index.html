@@ -2936,7 +2936,7 @@ firebase/app/dist/esm/index.esm.js:
     }); });
   }
   function active(){ try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; } }
-  var wantAuth = false, trying = false, lastTry = 0;
+  var wantAuth = false, trying = false, lastTry = 0, lastBad = false;
   async function ensure(){
     if (has()) return;
     if (!active()) { wantAuth = true; throw { code: 'gauth' }; }
@@ -2948,9 +2948,9 @@ firebase/app/dist/esm/index.esm.js:
   function dirtyNow(){ try { return localStorage.getItem('cip-drive-dirty') === '1'; } catch (e) { return false; } }
   function auto(){
     if (trying || has() || !seenBefore() || !(wantAuth || dirtyNow())) return;
-    if (Date.now() - lastTry < 120000) return;
+    if (Date.now() - lastTry < (lastBad ? 7200000 : 1800000)) return;
     trying = true; lastTry = Date.now();
-    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; });
+    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; lastBad = false; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; lastBad = true; });
   }
   ['pointerup', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, auto, true); });
   async function api(url, opt){
@@ -6770,7 +6770,7 @@ firebase/app/dist/esm/index.esm.js:
   }
   function srBar(){
     var bar = document.getElementById('srBar'), list = srOpen(), app = document.getElementById('app'), locked = !app || app.inert;
-    try { document.title = (list.length && !locked ? '(' + list.length + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, ''); if (navigator.setAppBadge) { list.length ? navigator.setAppBadge(list.length) : navigator.clearAppBadge(); } } catch (e) {}
+    try { var nt = (list.length && !locked ? '(' + list.length + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, ''); if (nt !== document.title) document.title = nt; if (navigator.setAppBadge) { list.length ? navigator.setAppBadge(list.length) : navigator.clearAppBadge(); } } catch (e) {}
     if (!list.length || locked) { if (bar) bar.remove(); return; }
     var r = list[0], c = srClient(r), ph = waPhone((c && c.phone) || r.phone || '');
     var sig = list.map(function(x){ return x.id; }).join(','); if (bar && bar.dataset.sig === sig) return;
@@ -8755,6 +8755,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var pn = document.getElementById('hmBringT'); if (!pn) return;
     var ul = pn.querySelector('ul'), end = new Date(); end.setHours(23, 59, 59, 999);
     var rows = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.bring && t.due && new Date(t.due).getTime() <= end.getTime(); }).sort(function(a, b){ return new Date(a.due) - new Date(b.due); });
+    var sig = rows.map(function(t){ return t.id + '|' + t.bring + '|' + t.title + '|' + t.due + '|' + t.clientId; }).join('~'); if (ul.dataset.sig === sig && ul.childNodes.length) return; ul.dataset.sig = sig;
     ul.textContent = '';
     if (!rows.length) { ul.append(h('li', { text: 'אין משימות להיום עם ציוד להביא.' })); return; }
     rows.forEach(function(t){
@@ -9146,7 +9147,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     if (r) toast('ההצפנה בוטלה. הסיסמאות שמורות רגיל');
     vcLabel();
   }
-  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var st = VC.stat ? ' (' + VC.stat.enc + ' מתוך ' + (VC.stat.enc + VC.stat.plain) + ')' : ''; var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' + st : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; if (lab) lab.textContent = t; else b.textContent = t; } }
+  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var st = VC.stat ? ' (' + VC.stat.enc + ' מתוך ' + (VC.stat.enc + VC.stat.plain) + ')' : ''; var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' + st : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; var tgt = lab || b; if (tgt.textContent !== t) tgt.textContent = t; } }
   function vcStatus(){
     var d = fieldDialog('מצב הצפנת הסיסמאות'); if (!d) return;
     var line = h('div', { class: 'panel', style: 'font-weight:700' }), note = h('div', { class: 'muted' }), bar = h('div', { style: 'height:10px;border-radius:6px;background:var(--line,#ccd);overflow:hidden' }, h('div', { style: 'height:100%;width:0;background:#1b7f4b' }));
@@ -10312,8 +10313,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       render(); setTimeout(function(){ try { inp.focus(); } catch (e) {} }, 30);
     }
     function sync(sel, btn){
-      var t = selText(sel); btn.textContent = t || ph(sel); btn.classList.toggle('empty', !t); btn.disabled = !!sel.disabled;
-      btn.title = sel.getAttribute('aria-label') || '';
+      var t = selText(sel), tx = t || ph(sel), tt = sel.getAttribute('aria-label') || '';
+      if (btn.textContent !== tx) btn.textContent = tx;
+      if (btn.classList.contains('empty') === !!t) btn.classList.toggle('empty', !t);
+      if (btn.disabled !== !!sel.disabled) btn.disabled = !!sel.disabled;
+      if (btn.title !== tt) btn.title = tt;
     }
     function wrap(sel){
       if (sel.getAttribute('data-cb')) return;
@@ -11854,7 +11858,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   var MAIN = document.getElementById('appjs').textContent;
   function boot(fresh){ var g = document.getElementById('fbGate'); if (g) g.hidden = true; if (fresh) { try { sessionStorage.setItem('cip-alive', '1'); localStorage.setItem('cip-sess', String(Date.now())); } catch (e) {} }
     var sc = document.createElement('script'); sc.textContent = MAIN; document.body.appendChild(sc); wireG(); }
-  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; ak.textContent = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ var G = window.GDRV; b.textContent = G.has() ? 'Google Drive מחובר ✓ (עד ' + new Date(G.exp()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ')' : (G.seen() ? 'Google Drive: ייחבר מחדש בלחיצה הבאה (לחץ לחיבור עכשיו)' : 'חבר Google Drive'); } lab(); setInterval(lab, 5000); window.addEventListener('cip-drive-ok', lab);
+  function wireG(){ var ak = document.getElementById('bAKey'); if (ak) { var al = function(){ var sv = window.CIP_SRV && window.CIP_SRV.st; var tx = sv && sv.ai ? 'מפתח לעוזרים בשרת מאובטח ✓ (לחץ לבדיקה)' : 'העוזרים: לא מחובר לשרת (לחץ לבדיקה)'; if (ak.textContent !== tx) ak.textContent = tx; }; al(); setInterval(al, 3000); ak.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; } var sv0 = document.getElementById('bSrv'); if (sv0) sv0.onclick = function(){ if (window.CIP_SRV) window.CIP_SRV.check(true); }; var b = document.getElementById('bGConnect'); if (!b) return; function lab(){ var G = window.GDRV; var tx = G.has() ? 'Google Drive מחובר ✓ (עד ' + new Date(G.exp()).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) + ')' : (G.seen() ? 'Google Drive: ייחבר מחדש בלחיצה הבאה (לחץ לחיבור עכשיו)' : 'חבר Google Drive'); if (b.textContent !== tx) b.textContent = tx; } lab(); setInterval(lab, 5000); window.addEventListener('cip-drive-ok', lab);
     b.onclick = function(){ window.GDRV.connect().then(function(){ lab(); var s = document.getElementById('bSyncNow'); if (s) s.click(); }, function(){ var t = document.getElementById('toast'); if (t) { t.querySelector('span').textContent = 'החיבור ל־Google נכשל או בוטל'; t.classList.add('on'); setTimeout(function(){ t.classList.remove('on'); }, 2500); } }); }; }
   function gate(){
     var g = document.getElementById('fbGate'); g.hidden = false; g.textContent = '';
@@ -11887,4 +11891,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261230-0614";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261230-1052";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -39,7 +39,7 @@
     }); });
   }
   function active(){ try { return !!(navigator.userActivation && navigator.userActivation.isActive); } catch (e) { return false; } }
-  var wantAuth = false, trying = false, lastTry = 0;
+  var wantAuth = false, trying = false, lastTry = 0, lastBad = false;
   async function ensure(){
     if (has()) return;
     if (!active()) { wantAuth = true; throw { code: 'gauth' }; }
@@ -51,9 +51,9 @@
   function dirtyNow(){ try { return localStorage.getItem('cip-drive-dirty') === '1'; } catch (e) { return false; } }
   function auto(){
     if (trying || has() || !seenBefore() || !(wantAuth || dirtyNow())) return;
-    if (Date.now() - lastTry < 120000) return;
+    if (Date.now() - lastTry < (lastBad ? 7200000 : 1800000)) return;
     trying = true; lastTry = Date.now();
-    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; });
+    connect().then(function(){ trying = false; wantAuth = false; lastTry = 0; lastBad = false; try { window.dispatchEvent(new Event('cip-drive-ok')); } catch (e) {} }, function(){ trying = false; lastBad = true; });
   }
   ['pointerup', 'click', 'keydown'].forEach(function(ev){ document.addEventListener(ev, auto, true); });
   async function api(url, opt){

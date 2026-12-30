@@ -153,7 +153,7 @@
     if (r) toast('ההצפנה בוטלה. הסיסמאות שמורות רגיל');
     vcLabel();
   }
-  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var st = VC.stat ? ' (' + VC.stat.enc + ' מתוך ' + (VC.stat.enc + VC.stat.plain) + ')' : ''; var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' + st : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; if (lab) lab.textContent = t; else b.textContent = t; } }
+  function vcLabel(){ var b = document.getElementById('bVc'); if (b) { var lab = b.querySelector('.smt'); var st = VC.stat ? ' (' + VC.stat.enc + ' מתוך ' + (VC.stat.enc + VC.stat.plain) + ')' : ''; var t = VC.on ? (VC.key ? 'הצפנת סיסמאות ✓ פעילה' + st : 'הצפנת סיסמאות (נעולה במכשיר)') : 'הפעלת הצפנת סיסמאות'; var tgt = lab || b; if (tgt.textContent !== t) tgt.textContent = t; } }
   function vcStatus(){
     var d = fieldDialog('מצב הצפנת הסיסמאות'); if (!d) return;
     var line = h('div', { class: 'panel', style: 'font-weight:700' }), note = h('div', { class: 'muted' }), bar = h('div', { style: 'height:10px;border-radius:6px;background:var(--line,#ccd);overflow:hidden' }, h('div', { style: 'height:100%;width:0;background:#1b7f4b' }));

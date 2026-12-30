@@ -109,7 +109,7 @@
   }
   function srBar(){
     var bar = document.getElementById('srBar'), list = srOpen(), app = document.getElementById('app'), locked = !app || app.inert;
-    try { document.title = (list.length && !locked ? '(' + list.length + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, ''); if (navigator.setAppBadge) { list.length ? navigator.setAppBadge(list.length) : navigator.clearAppBadge(); } } catch (e) {}
+    try { var nt = (list.length && !locked ? '(' + list.length + ') ' : '') + document.title.replace(/^\(\d+\)\s*/, ''); if (nt !== document.title) document.title = nt; if (navigator.setAppBadge) { list.length ? navigator.setAppBadge(list.length) : navigator.clearAppBadge(); } } catch (e) {}
     if (!list.length || locked) { if (bar) bar.remove(); return; }
     var r = list[0], c = srClient(r), ph = waPhone((c && c.phone) || r.phone || '');
     var sig = list.map(function(x){ return x.id; }).join(','); if (bar && bar.dataset.sig === sig) return;

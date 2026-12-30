@@ -40,6 +40,7 @@
     var pn = document.getElementById('hmBringT'); if (!pn) return;
     var ul = pn.querySelector('ul'), end = new Date(); end.setHours(23, 59, 59, 999);
     var rows = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.bring && t.due && new Date(t.due).getTime() <= end.getTime(); }).sort(function(a, b){ return new Date(a.due) - new Date(b.due); });
+    var sig = rows.map(function(t){ return t.id + '|' + t.bring + '|' + t.title + '|' + t.due + '|' + t.clientId; }).join('~'); if (ul.dataset.sig === sig && ul.childNodes.length) return; ul.dataset.sig = sig;
     ul.textContent = '';
     if (!rows.length) { ul.append(h('li', { text: 'אין משימות להיום עם ציוד להביא.' })); return; }
     rows.forEach(function(t){

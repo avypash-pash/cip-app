@@ -188,8 +188,11 @@
       render(); setTimeout(function(){ try { inp.focus(); } catch (e) {} }, 30);
     }
     function sync(sel, btn){
-      var t = selText(sel); btn.textContent = t || ph(sel); btn.classList.toggle('empty', !t); btn.disabled = !!sel.disabled;
-      btn.title = sel.getAttribute('aria-label') || '';
+      var t = selText(sel), tx = t || ph(sel), tt = sel.getAttribute('aria-label') || '';
+      if (btn.textContent !== tx) btn.textContent = tx;
+      if (btn.classList.contains('empty') === !!t) btn.classList.toggle('empty', !t);
+      if (btn.disabled !== !!sel.disabled) btn.disabled = !!sel.disabled;
+      if (btn.title !== tt) btn.title = tt;
     }
     function wrap(sel){
       if (sel.getAttribute('data-cb')) return;
