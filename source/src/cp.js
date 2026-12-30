@@ -68,7 +68,7 @@
   /* שדות שעדיין מוצפנים אחרי הפתיחה (למשל הוצפנו במפתח אחר). מחזיר את שמותיהם כדי שאפשר יהיה להקליד אותם מחדש */
   function cpLockedFields(o, path, out){
     out = out || [];
-    if (typeof o === 'string') { if (typeof VCOK !== 'undefined' ? VCOK.test(o) : o.slice(0, 4) === 'vc1:') out.push(path || '?'); return out; }
+    if (typeof o === 'string') { if (path === 'cpCode') return out; if (typeof VCOK !== 'undefined' ? VCOK.test(o) : o.slice(0, 4) === 'vc1:') out.push(path || '?'); return out; }
     if (Array.isArray(o)) { o.forEach(function(v, i){ cpLockedFields(v, (path || '') + '[' + (i + 1) + ']', out); }); return out; }
     if (o && typeof o === 'object') Object.keys(o).forEach(function(k){ cpLockedFields(o[k], path ? path + '.' + k : k, out); });
     return out;
@@ -215,7 +215,7 @@
       var inp = h('input', { type: 'text', readonly: 'readonly', value: url, 'aria-label': 'קישור' });
       box.textContent = '';
       if (cur.cpSrv) {
-        var stEl = h('div', { class: 'warn', text: 'בודק מצב גישה…' }), codeBox = h('div', { style: 'font-size:1.6rem;font-weight:800;letter-spacing:.25em;direction:ltr;text-align:center;padding:6px 0', text: cur.cpCode || '' });
+        var stEl = h('div', { class: 'warn', text: 'בודק מצב גישה…' }), codeBox = h('div', { style: 'font-size:1.6rem;font-weight:800;letter-spacing:.25em;direction:ltr;text-align:center;padding:6px 0', text: (cur.cpCode && cur.cpCode.slice(0, 4) !== 'vc1:') ? cur.cpCode : '' });
         var codeActs = h('div', { class: 'acts' }, h('button', { class: 'btn', type: 'button', text: 'שלח קוד בוואטסאפ (בנפרד)', on: { click: function(){ if (!ph) { toast('חסר טלפון ללקוח'); return; } window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent('קוד הכניסה הראשונה לפרטי המערכות שלך: ' + cur.cpCode + '\nבכניסה הראשונה תבחר סיסמה אישית. הקוד בתוקף 7 ימים.'), '_blank', 'noopener'); } } }));
         function fdt(ms){ return new Date(ms).toLocaleDateString('he-IL') + ' ' + new Date(ms).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }); }
         FBX.fn('portalInfo', { token: tok }).then(function(i){
