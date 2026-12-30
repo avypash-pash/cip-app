@@ -65,9 +65,18 @@
     if (n) d.enc = { salt: cpB64(salt), it: IT, kind: kind };
     return d;
   }
+  /* שדות שעדיין מוצפנים אחרי הפתיחה (למשל הוצפנו במפתח אחר). מחזיר את שמותיהם כדי שאפשר יהיה להקליד אותם מחדש */
+  function cpLockedFields(o, path, out){
+    out = out || [];
+    if (typeof o === 'string') { if (typeof VCOK !== 'undefined' ? VCOK.test(o) : o.slice(0, 4) === 'vc1:') out.push(path || '?'); return out; }
+    if (Array.isArray(o)) { o.forEach(function(v, i){ cpLockedFields(v, (path || '') + '[' + (i + 1) + ']', out); }); return out; }
+    if (o && typeof o === 'object') Object.keys(o).forEach(function(k){ cpLockedFields(o[k], path ? path + '.' + k : k, out); });
+    return out;
+  }
+  function cpAssertOpen(o){ var f = cpLockedFields(o, '', []); if (f.length) throw new Error('הסיסמאות נעולות או לא ניתנות לפענוח בשדות: ' + f.slice(0, 6).join(', ') + '. פתח את הסיסמאות עם הביטוי או הקלד אותן מחדש בעריכה'); }
   async function cpPush(c, force){
     var cur = S.clients.get(c.id) || c;
-    if (JSON.stringify(cur).indexOf('vc1:') >= 0) throw new Error('vault locked');
+    cpAssertOpen(cur);
     if (cur.cpSrv || !cur.cpToken) return cpPushSrv(cur, force);
     if (!cur.cpPin) { cur = Object.assign({}, cur, { cpPin: cpPinGen() }); save('clients', cur); }
     var tok = cur.cpToken, d = cpSnap(cur), sig = cpSigOf(d);
@@ -181,7 +190,7 @@
   }
   (function(){ var b = document.getElementById('bCpAu'); if (b) b.addEventListener('click', cpAuditOpen); })();
   async function cpRenew(c){
-    if (JSON.stringify(S.clients.get(c.id) || c).indexOf('vc1:') >= 0) throw new Error('vault locked');
+    cpAssertOpen(S.clients.get(c.id) || c);
     try { audLog('חידוש קישור לקוח'); } catch (e) {}
     var tok = c.cpToken;
     /* קודם מבטלים את הגישה בשרת. אם זה נכשל, עוצרים ולא נוגעים בכלום, כדי שלא תישאר גישה ישנה פעילה */
