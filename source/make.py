@@ -71,7 +71,7 @@ rep("    var c = e && e.code;\n    if (c === 'approval_required'", "    var c = 
 rep("if (mcp && driveOn() && (!m.liveFiles || getDirty())) scheduleDrive(3000);","if (mcp && driveOn() && window.GDRV.has() && (!m.liveFiles || getDirty())) scheduleDrive(3000);")
 rep("setDirty(true);\n    if (!mcp || !driveOn()) return;","setDirty(true);\n    if (!mcp || !driveOn() || !window.GDRV.has()) return;")
 rep('<button class="btn sm" id="bDrive" type="button" hidden>','<button class="btn sm" id="bGConnect" type="button">חבר Google Drive</button>\n          <button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bImp" type="button">חשבוניות ספקים</button>\n          <button class="btn sm" id="bPush" type="button">התראות בטאבלט</button>\n          <button class="btn sm" id="bAKey" type="button">מפתח לעוזרים (Gemini או Claude)</button>\n          <button class="btn sm" id="bSrv" type="button">בדיקת חיבור לשרת מאובטח</button>\n          <button class="btn sm" id="bDrive" type="button" hidden>')
-rep('<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>','<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>\n          <button class="btn sm" id="bCpAu" type="button">בדיקת הצפנת קישורי לקוחות</button>\n          <button class="btn sm" id="bVc" type="button">הפעלת הצפנת סיסמאות</button>\n          <button class="btn sm" id="bAud" type="button">יומן אבטחה</button>')
+rep('<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>','<button class="btn sm" id="bEZ" type="button">חיבור EasyCount</button>\n          <button class="btn sm" id="bBkPw" type="button">סיסמת גיבוי (הצפנה)</button>\n          <button class="btn sm" id="bCpAu" type="button">בדיקת הצפנת קישורי לקוחות</button>\n          <button class="btn sm" id="bVc" type="button">הפעלת הצפנת סיסמאות</button>\n          <button class="btn sm" id="bAud" type="button">יומן אבטחה</button>\n          <button class="btn sm" id="bMfa" type="button">אימות דו־שלבי</button>')
 rep('<button class="btn sm" id="bAdvisor" type="button">יועץ המערכת</button>','<button class="btn sm" id="bAsk" type="button">שאל את Claude</button>\n          <button class="btn sm" id="bAdvisor" type="button">יועץ המערכת</button>')
 # 1c. separate Drive folder for the standalone site (and ignore Drive ids restored from the artifact)
 rep("if (m.driveFolderId) return m.driveFolderId;","if (m.driveFolderIdX) return m.driveFolderIdX;")
@@ -179,10 +179,26 @@ loader = r"""
     var rs = document.createElement('button'); rs.type = 'button'; rs.className = 'g'; rs.textContent = 'שכחתי סיסמה'; f.appendChild(rs);
     rs.onclick = function(){ var em = f.querySelector('#gEmail').value.trim(); if (!em) { err.textContent = 'הזן אימייל קודם'; return; } FBX.reset(em).then(function(){ err.textContent = 'נשלח אליך מייל לאיפוס הסיסמה'; }, function(){ err.textContent = 'לא ניתן לשלוח מייל איפוס'; }); };
     f.onsubmit = function(ev){ ev.preventDefault(); err.textContent = '';
-      FBX.signIn(f.querySelector('#gEmail').value.trim(), f.querySelector('#gPw').value).then(function(){ boot(true); }, function(){ err.textContent = 'אימייל או סיסמה שגויים'; }); };
+      FBX.signIn(f.querySelector('#gEmail').value.trim(), f.querySelector('#gPw').value).then(function(){ boot(true); }, function(e){
+        if (e && e.mfa) { mfaStep(e.mfa); return; }
+        err.textContent = 'אימייל או סיסמה שגויים'; }); };
     g.appendChild(f);
   }
-  FBX.ready().then(function(u){ if (u) boot(false); else gate(); }, function(){ gate(); });
+  function mfaStep(mfa){
+    var g = document.getElementById('fbGate'); g.textContent = '';
+    var f = document.createElement('form'), err = document.createElement('div'); err.className = 'e';
+    f.innerHTML = '<h2>קוד אימות</h2><div>הקלד את הקוד בן 6 הספרות מאפליקציית האימות</div><input id="gCode" type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="קוד" dir="ltr"><button type="submit">אימות</button>';
+    f.insertBefore(err, f.querySelector('button'));
+    f.onsubmit = function(ev){ ev.preventDefault(); err.textContent = '';
+      FBX.mfaResolve(mfa, f.querySelector('#gCode').value).then(function(){ try { localStorage.setItem('cip-mfa-at', String(Date.now())); } catch (e) {} boot(true); }, function(){ err.textContent = 'הקוד שגוי או שפג תוקפו'; }); };
+    g.appendChild(f); setTimeout(function(){ var c = f.querySelector('#gCode'); if (c) c.focus(); }, 50);
+  }
+  FBX.ready().then(function(u){
+    if (!u) { gate(); return; }
+    var n = 0, at = 0, days = 14; try { n = FBX.mfaCount ? FBX.mfaCount() : 0; at = +localStorage.getItem('cip-mfa-at') || 0; days = parseInt(localStorage.getItem('cip-mfa-days'), 10) || 14; } catch (e) {}
+    if (n > 0 && Date.now() - at > days * 864e5) { FBX.signOut().then(gate, gate); return; }
+    boot(false);
+  }, function(){ gate(); });
 })();
 """
 
@@ -213,7 +229,7 @@ _pu=open('/home/claude/sa/src/push.js',encoding='utf-8').read()
 _ca=open('/home/claude/sa/src/camauto.js',encoding='utf-8').read()
 _ui=open('/home/claude/sa/src/ui.js',encoding='utf-8').read()+open('/home/claude/sa/src/lucide.js',encoding='utf-8').read()
 _cp=open('/home/claude/sa/src/cp.js',encoding='utf-8').read()
-_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()+open('/home/claude/sa/src/bin.js',encoding='utf-8').read()+open('/home/claude/sa/src/rf-quote.js',encoding='utf-8').read()+open('/home/claude/sa/src/share.js',encoding='utf-8').read()+open('/home/claude/sa/src/income.js',encoding='utf-8').read()+open('/home/claude/sa/src/home.js',encoding='utf-8').read()+open('/home/claude/sa/src/promise.js',encoding='utf-8').read()+open('/home/claude/sa/src/debtbar.js',encoding='utf-8').read()+open('/home/claude/sa/src/photos.js',encoding='utf-8').read()+open('/home/claude/sa/src/vcrypt.js',encoding='utf-8').read()+open('/home/claude/sa/src/audit.js',encoding='utf-8').read()
+_qd=open('/home/claude/sa/src/qd.js',encoding='utf-8').read()+open('/home/claude/sa/src/sr.js',encoding='utf-8').read()+open('/home/claude/sa/src/bk.js',encoding='utf-8').read()+open('/home/claude/sa/src/tc.js',encoding='utf-8').read()+open('/home/claude/sa/src/ask.js',encoding='utf-8').read()+open('/home/claude/sa/src/vault.js',encoding='utf-8').read()+open('/home/claude/sa/src/dw.js',encoding='utf-8').read()+open('/home/claude/sa/src/sm.js',encoding='utf-8').read()+open('/home/claude/sa/src/ev.js',encoding='utf-8').read()+open('/home/claude/sa/src/field.js',encoding='utf-8').read()+open('/home/claude/sa/src/oneclick.js',encoding='utf-8').read()+open('/home/claude/sa/src/si.js',encoding='utf-8').read()+open('/home/claude/sa/src/ir.js',encoding='utf-8').read()+open('/home/claude/sa/src/recurring-faults.js',encoding='utf-8').read()+open('/home/claude/sa/src/bin.js',encoding='utf-8').read()+open('/home/claude/sa/src/rf-quote.js',encoding='utf-8').read()+open('/home/claude/sa/src/share.js',encoding='utf-8').read()+open('/home/claude/sa/src/income.js',encoding='utf-8').read()+open('/home/claude/sa/src/home.js',encoding='utf-8').read()+open('/home/claude/sa/src/promise.js',encoding='utf-8').read()+open('/home/claude/sa/src/debtbar.js',encoding='utf-8').read()+open('/home/claude/sa/src/photos.js',encoding='utf-8').read()+open('/home/claude/sa/src/vcrypt.js',encoding='utf-8').read()+open('/home/claude/sa/src/audit.js',encoding='utf-8').read()+open('/home/claude/sa/src/mfa.js',encoding='utf-8').read()
 
 main=main.replace(_oi,_ezc+_mic+_acct+_imp+_qd+_wk+_qa+_cp+_ca+_pu+_ui+_oi)
 _eb="h('a', { class: 'btn rust', href: EZ_URL, target: '_blank', rel: 'noopener', text: 'פתח ב־EZcount' }),"

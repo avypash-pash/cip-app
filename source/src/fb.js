@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { getMessaging, getToken, deleteToken, isSupported } from 'firebase/messaging';
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, setPersistence, browserLocalPersistence } from 'firebase/auth';
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail, sendEmailVerification, setPersistence, browserLocalPersistence, getMultiFactorResolver, multiFactor, TotpMultiFactorGenerator } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, collection, onSnapshot, setDoc, updateDoc, deleteDoc, getDocFromServer, runTransaction } from 'firebase/firestore';
 
 var CFG = window.CIP_FIREBASE;
@@ -101,11 +101,33 @@ window.FBX = {
   },
   ready: function(){ return first; },
   user: function(){ return cur; },
-  signIn: function(email, pw){ return signInWithEmailAndPassword(auth, email, pw); },
-  // re-check the password for the lock screen; true/false
-  verify: function(email, pw){
-    return signInWithEmailAndPassword(auth, email, pw).then(function(){ return true; }, function(){ return false; });
+  signIn: function(email, pw){
+    return signInWithEmailAndPassword(auth, email, pw).catch(function(e){
+      if (e && e.code === 'auth/multi-factor-auth-required') { var r = getMultiFactorResolver(auth, e); var err = new Error('mfa'); err.mfa = { resolver: r }; throw err; }
+      throw e;
+    });
   },
+  // second step of a sign-in that asked for a TOTP code
+  mfaResolve: function(mfa, code){
+    var hint = mfa.resolver.hints.filter(function(h){ return h.factorId === TotpMultiFactorGenerator.FACTOR_ID; })[0] || mfa.resolver.hints[0];
+    return mfa.resolver.resolveSignIn(TotpMultiFactorGenerator.assertionForSignIn(hint.uid, String(code).replace(/\s/g, '')));
+  },
+  // re-check the password for the lock screen; true/false (a correct password that asks for a code still counts as correct)
+  verify: function(email, pw){
+    return signInWithEmailAndPassword(auth, email, pw).then(function(){ return true; }, function(e){ return !!(e && e.code === 'auth/multi-factor-auth-required'); });
+  },
+  mfaCount: function(){ return cur ? multiFactor(cur).enrolledFactors.length : 0; },
+  mfaStart: function(){
+    return multiFactor(cur).getSession().then(function(s){ return TotpMultiFactorGenerator.generateSecret(s); }).then(function(sec){
+      return { secret: sec, key: sec.secretKey, uri: sec.generateQrCodeUrl(cur.email, 'C.I.P') };
+    });
+  },
+  mfaEnroll: function(secret, code){
+    return multiFactor(cur).enroll(TotpMultiFactorGenerator.assertionForEnrollment(secret, String(code).replace(/\s/g, '')), 'C.I.P');
+  },
+  mfaRemove: function(){ var f = multiFactor(cur).enrolledFactors; return f.length ? multiFactor(cur).unenroll(f[0]) : Promise.resolve(); },
+  verifyEmail: function(){ return sendEmailVerification(cur); },
+  emailVerified: function(){ return !!(cur && cur.emailVerified); },
   reset: function(email){ return sendPasswordResetEmail(auth, email); },
   signOut: function(){ return signOut(auth); },
   db: { doc: function(){ return { collection: function(name){ return wrapCol(collection(fs, 'owners/' + cur.uid + '/' + name)); } }; } }
