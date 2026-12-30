@@ -152,22 +152,12 @@
       '<g class="brdUp"><rect x="50" y="22" width="9" height="30" rx="4.5" fill="url(#' + u + 'b)" stroke="#6f8ba0" stroke-width="1.4"/><circle cx="54.5" cy="19" r="6.5" fill="url(#' + u + 'h)" stroke="#6f8ba0" stroke-width="1.4"/><circle cx="54.5" cy="19" r="2.6" fill="' + c + '"/></g>';
     return s;
   }
-  function brdOpen(inPlace){
-    if (!BRD.win && inPlace !== true) {
-      var w = null; try { w = window.open(location.origin + location.pathname + '#board', 'cipboard'); } catch (e) {}
-      if (w) {
-        try { w.focus(); } catch (e) {}
-        var bc = null, got = false, n = 0; try { bc = new BroadcastChannel('cipboard'); bc.onmessage = function(e){ if (e.data === 'ready') got = true; }; } catch (e) {}
-        if (!bc) return;
-        var iv = setInterval(function(){ n++; if (got) { clearInterval(iv); try { bc.close(); } catch (e) {} return; } try { bc.postMessage('ping'); } catch (e) {} try { w.focus(); } catch (e) {} if (w.closed || n >= 6) { clearInterval(iv); try { bc.close(); } catch (e) {} brdOpen(true); } }, 700);
-        return;
-      }
-    }
+  function brdOpen(){
     brdCss(); var old = document.getElementById('brdPage'); if (old) old.remove();
     var page = h('div', { id: 'brdPage', role: 'dialog', 'aria-label': 'חדר הנהלה לפיתוחים' }), wrap = h('div', { class: 'wrap' }); page.append(wrap);
     var say = h('div', { class: 'brdSay', text: '' }), list = h('div', {}), seats = {}, stage = h('div', { class: 'brdStage' });
     function closeP(){ if (BRD.win) { try { window.close(); } catch (e) {} } page.remove(); }
-    wrap.append(h('div', { class: 'bar' }, h('span', { text: 'C.I.P · חדר ישיבות' }), h('button', { type: 'button', text: 'סגור', on: { click: closeP } })));
+    wrap.append(h('div', { class: 'bar' }, h('span', { text: 'C.I.P · חדר ישיבות' }), BRD.win ? null : h('button', { type: 'button', text: 'חלון נפרד', on: { click: function(){ var w = null; try { w = window.open(location.origin + location.pathname + '#board', 'cipboard'); } catch (e) {} if (w) page.remove(); else toast('הדפדפן חסם חלון חדש'); } } }), h('button', { type: 'button', text: 'סגור', on: { click: closeP } })));
     var goD = h('button', { class: 'w', type: 'button', text: 'פתח דיון' }), goV = h('button', { class: 'g', type: 'button', text: 'פתח הצבעה' });
     var goE = h('button', { class: 'e', type: 'button', text: 'סיים הצבעה' }), panel = h('div', { class: 'brdPanel' }); wrap.append(panel);
     panel.append(h('div', { class: 'brdH' }, h('div', { class: 'tt' }, h('span', { text: 'מסך ההנהלה' }), h('img', { src: 'logo-192.png', alt: '', on: { error: function(e){ e.target.style.display = 'none'; } } })), h('div', { class: 'l1', text: 'דיווח מה הוצע לשיפור המערכת ומה אושר לבנייה' }), h('div', { class: 'l2', id: 'brdSub', text: 'חוות דעת מוכנות · ממתין לפתיחת דיון' }), h('div', { class: 'brdTal', id: 'brdTal' }, h('div', { class: 'n' }, h('b', { id: 'brdNo', text: '0' }), 'נגד / מתנגד'), h('div', { class: 'y' }, h('b', { id: 'brdYes', text: '0' }), 'בעד')), h('div', { class: 'bt' }, goD, goV, goE)), say);
