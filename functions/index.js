@@ -20,13 +20,18 @@ const SECRETS = [PORTAL_KEY, GEMINI_KEY, CLAUDE_KEY, EZ_REAL_KEY, EZ_REAL_EMAIL,
 
 /* אם לבעלים רשום אימות דו־שלבי, כל קריאה חייבת להגיע מכניסה שעברה אימות דו־שלבי. הבדיקה נשמרת בזיכרון דקה.
    אם בדיקת המצב עצמה נכשלת (תקלה זמנית), לא חוסמים כדי לא לנעול את הבעלים החוצה. איפוס האימות מהמערכת מבטל את הדרישה אוטומטית */
-let mfaCache = { at: 0, need: false };
+let mfaCache = { at: 0, need: false, known: false }, mfaHealth = 'unknown';
 async function ownerNeedsMfa() {
   if (Date.now() - mfaCache.at < 60000) return mfaCache.need;
   try {
     const u = await admin.auth().getUser(OWNER_UID);
-    mfaCache = { at: Date.now(), need: ((u.multiFactor && u.multiFactor.enrolledFactors) || []).length > 0 };
-  } catch (e) { console.error('mfa-state-check-failed'); return false; }
+    mfaCache = { at: Date.now(), need: ((u.multiFactor && u.multiFactor.enrolledFactors) || []).length > 0, known: true };
+    mfaHealth = 'ok';
+  } catch (e) {
+    console.error('mfa-state-check-failed'); mfaHealth = 'error';
+    /* בכשל זמני משתמשים במצב האחרון שידוע בשרת הזה. רק אם לא ידוע בכלל (שרת שהרגע עלה) לא חוסמים, כדי לא לנעול את הבעלים */
+    return mfaCache.known ? mfaCache.need : false;
+  }
   return mfaCache.need;
 }
 async function guard(req) {
@@ -42,7 +47,8 @@ async function guard(req) {
 const PE = 'pe1:';
 function portalKey() { const b = Buffer.from(val(PORTAL_KEY), 'base64'); return b.length === 32 ? b : null; }
 function peEnc(s) {
-  const k = portalKey(); if (!k || typeof s !== 'string' || !s || s.startsWith(PE)) return s;
+  if (typeof s !== 'string' || !s || s.startsWith(PE)) return s;
+  const k = portalKey(); if (!k) throw new HttpsError('failed-precondition', 'מפתח ההצפנה בשרת חסר. לא שומרים סיסמאות בלי הצפנה');
   const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', k, iv);
   const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]);
   return PE + iv.toString('base64') + '.' + ct.toString('base64') + '.' + c.getAuthTag().toString('base64');
@@ -71,6 +77,8 @@ exports.status = onCall({ region: REGION, secrets: SECRETS, maxInstances: 2, cor
     claude: ok(val(CLAUDE_KEY)),
     ezReal: ok(val(EZ_REAL_KEY)) && ok(val(EZ_REAL_EMAIL)),
     ezDemo: ok(val(EZ_DEMO_KEY)) && ok(val(EZ_DEMO_EMAIL)),
+    portalKey: !!portalKey(),
+    mfaGuard: mfaHealth,
   };
 });
 
