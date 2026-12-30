@@ -2,14 +2,14 @@
   /* ---------- הצפנת סיסמאות לקוחות במסד הנתונים (ביטוי סודי; AES-GCM, PBKDF2) ----------
      ההצפנה נעשית בנקודת השמירה והקריאה בלבד. בתוך האפליקציה הנתונים נשארים גלויים כרגיל.
      ערכים שלא הוצפנו עדיין נקראים כרגיל. בלי ביטוי במכשיר, הערכים המוצפנים נשארים כמו שהם ולא נמחקים. */
-  var VCP = 'vc1:', VCSEC = /pass|pwd|^alMain$|^alInst$|^cpPin$|^cpCode/i, VCARR = /^(logins|camLogins|icPanels|icScreens)$/;
+  var VCP = 'vc1:', VCSEC = /pass|pwd|^alMain$|^alInst$|^cpPin$|^cpCode|^taxId$|^(sys|app|rt|ic|cam)User$/i, VCARR = /^(logins|camLogins|icPanels|icScreens)$/;
   var VC = { key: null, on: false, seq: 0, asked: false };
   function vcLeaves(x, parent, out){
     if (Array.isArray(x)) { x.forEach(function(v){ vcLeaves(v, parent, out); }); return out; }
     if (!x || typeof x !== 'object') return out;
     Object.keys(x).forEach(function(k){
       var v = x[k];
-      if (typeof v === 'string' && v && (VCSEC.test(k) || (k === 'p' && VCARR.test(parent || '')))) out.push([x, k]);
+      if (typeof v === 'string' && v && (VCSEC.test(k) || ((k === 'p' || k === 'u') && VCARR.test(parent || '')))) out.push([x, k]);
       else vcLeaves(v, k, out);
     });
     return out;
@@ -81,6 +81,11 @@
   async function vcResaveClients(prog){
     var arr = Array.from(S.clients.values()), i, n = arr.length;
     for (i = 0; i < n; i += 8) { await Promise.all(arr.slice(i, i + 8).map(function(c){ return vcSaveT('clients', c); })); if (prog) prog(Math.min(i + 8, n), n); }
+  }
+  async function vcFix(){
+    VC.sweeping = true;
+    try { await vcResaveClients(); if (await vcWait(false)) toast('שדות רגישים נוספים הוצפנו בענן ואומתו'); } catch (e) {}
+    VC.sweeping = false;
   }
   async function vcSweep(){
     var m = vcMeta(); if (!m || m.done || !VC.key || VC.sweeping) return;
@@ -177,5 +182,6 @@
     if (m) VC.on = on;
     if (vcNeed(m) && !VC.key) { if (!VC.loading) { VC.loading = true; vcLoadKey().then(function(ok){ VC.loading = false; if (ok) { var cur = vcInMap(S.clients); if (cur) cur.then(function(mm){ S.clients = mm; renderAll(); }); vcLabel(); } else vcAsk(); }); } }
     vcLabel(); vcSweep();
+    if (VC.on && VC.key && VC.stat && VC.stat.synced && VC.stat.plainF > 0 && !VC.sweeping && Date.now() - (VC.autoAt || 0) > 300000) { VC.autoAt = Date.now(); vcFix(); }
   }, 1500);
   (function(){ var b = document.getElementById('bVc'); if (b) b.addEventListener('click', function(){ if (VC.on) vcStatus(); else vcEnable(); }); })();
