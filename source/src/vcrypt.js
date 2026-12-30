@@ -42,9 +42,9 @@
   }
   /* כתיבה: מוצפן רק אם ההצפנה פעילה. בלי מפתח במכשיר לא כותבים סיסמאות גלויות */
   function vcOut(kind, obj){
-    if (kind === 'clients' && !(window.__snapSig && window.__snapSig.settings !== undefined)) return Promise.reject(new Error('vault state unknown'));
+    if (kind === 'clients' && !(window.__snapSig && window.__snapSig.settings !== undefined)) return Promise.reject(new Error('הנתונים עדיין נטענים, נסה שוב בעוד רגע'));
     if (kind !== 'clients' || !VC.on) return Promise.resolve(obj);
-    if (!VC.key) { vcAsk(); return Promise.reject(new Error('vault locked')); }
+    if (!VC.key) { vcAsk(); return Promise.reject(new Error('הסיסמאות נעולות במכשיר הזה. רענן והקלד את ביטוי ההצפנה')); }
     return vcApply(obj, vcEncStr);
   }
   /* קריאה: מפענח לקוחות מוצפנים. אם אין מה לפענח, ממשיך מיד כמו קודם */
@@ -173,7 +173,8 @@
     });
     var tm = setInterval(function(){ if (!document.body.contains(line)) { clearInterval(tm); return; } if (!VC.sweeping) paint(); }, 1000);
     paint();
-    d.box.append(line, bar, note, go, off, h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: d.close } }));
+    var un = h('button', { class: 'btn primary', type: 'button', text: 'פתח את הסיסמאות עם הביטוי', on: { click: function(){ d.close(); VC.asked = false; vcAsk(); } } });
+    d.box.append(VC.key ? '' : h('div', { class: 'panel', style: 'font-weight:700', text: 'הסיסמאות נעולות במכשיר הזה (מפתח ההצפנה הוסר בהתנתקות). הקלד את ביטוי ההצפנה כדי לפתוח.' }), VC.key ? '' : un, line, bar, note, go, off, h('button', { class: 'btn ghost', type: 'button', text: 'סגור', on: { click: d.close } }));
   }
   function vcLabelText(){ var s = VC.stat; return VC.on ? 'הצפנת סיסמאות בענן' + (s ? ' (' + s.enc + ' מתוך ' + (s.enc + s.plain) + ')' : '') : 'הצפנת סיסמאות בענן'; }
   window.VCX = { label: vcLabelText, state: function(){ return { on: VC.on, key: !!VC.key }; } };
