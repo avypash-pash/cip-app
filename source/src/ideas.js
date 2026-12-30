@@ -73,6 +73,7 @@
       '.idh{margin:6px 0 4px;font-size:1.05rem;font-weight:800;color:#0b2a3f}.idn{color:#4a5b68;line-height:1.5;margin:6px 0}.idpre{white-space:pre-wrap;margin:8px 0;font:inherit;line-height:1.55;background:#f2f6f9;border:1px solid #d5dde5;padding:12px;border-radius:14px;color:#0b2a3f}.idv{border:1px solid #d5dde5;border-radius:12px;padding:8px 10px;margin:6px 0;background:#f8fafc;display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
       '.idv b{font-weight:800}.idv .chip{border-radius:8px;padding:3px 8px;font-size:.85rem}';
     document.head.appendChild(st); }
+  window.ideaCss = function(){ idCss(); };
   function sec(title){ return h('div', { class: 'idh', text: title }); }
   function copyBtn(txt, label){ return fieldButton(label || 'העתק', function(){ try { navigator.clipboard.writeText(txt); toast('הועתק'); } catch (e) {} }, 'ghost'); }
 
@@ -140,8 +141,8 @@
   }
 
   function ideasOpen(){
-    var d = fieldDialog('כלים חכמים'); if (!d) return; var b = d.box;
-    var TABS = [['visit', 'תזכורות'], ['day', 'סוף יום'], ['rep', 'דוח ושרטוט'], ['risk', 'גבייה'], ['prof', 'רווחיות'], ['bk', 'גיבוי'], ['dev', 'מכשירים']], cur = 'visit';
+    var d = fieldDialog('גבייה ורווחיות'); if (!d) return; var b = d.box;
+    var TABS = [['risk', 'גבייה'], ['prof', 'רווחיות']], cur = 'risk';
     try { var sv = localStorage.getItem('cip-ideas-tab'); if (sv && TABS.some(function(t){ return t[0] === sv; })) cur = sv; } catch (e) {}
     idCss(); var bar = h('div', { class: 'idtabs' }), body = h('div', {});
     var V = {
@@ -184,6 +185,7 @@
     if (tk.length) box.append(h('span', { class: 'chip', style: 'background:#e0f2fe;color:#0b2a3f', text: 'ציוד: ' + gearFor(tk[0]).slice(0, 4).join(' · ') }));
     var sk = sget('sketch-' + cid);
     if (sk && sk.img) box.append(h('button', { type: 'button', class: 'btn sm ghost', text: 'שרטוט האתר', on: { click: function(){ var w = window.open(); if (w) { w.document.write('<img style="max-width:100%" src="' + sk.img + '">'); } } } }));
+    box.append(h('button', { type: 'button', class: 'btn sm', text: 'מילוי מהיר', on: { click: function(){ window.quickFill(cid); } } }));
     return box;
   };
   /* מיון ההכתבה לדוח מובנה, בתוך חלון סיכום הביקור */

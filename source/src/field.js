@@ -232,6 +232,7 @@
     var panel=h('div',{id:'cipField',dir:'rtl'});
     var start=fieldButton('כניסה ללקוח',fieldCheckin,'fd-primary');start.disabled=active.length>0||Array.from(FVIS.pending.values()).some(function(v){return v.kind===FVIS.kind&&v.endAt==null;});
     panel.append(h('div',{class:'fd-grid'},start,fieldButton('סיכומי ביקורים',function(){fieldHistory();},'ghost')));
+    if(window.quickFill)panel.append(fieldButton('מילוי מהיר',function(){window.quickFill();},'ghost'));
     if(active.length>1)panel.append(h('div',{class:'fd-error',text:'נמצאו מספר ביקורים פתוחים. סגור כל ביקור לפי השעות בפועל.'}));
     active.forEach(function(v){panel.append(fieldVisitRow(v));});
     panel.append(h('div',{class:'fd-sub',text:'היום: '+closed.length+' ביקורים סגורים · '+active.length+' פתוחים · זמן מדווח '+fieldClock(fieldDayTotal(closed,now))}));
