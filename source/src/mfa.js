@@ -58,16 +58,22 @@
   }
   (function(){ var b = document.getElementById('bMfa'); if (b) b.addEventListener('click', mfaOpen); })();
 
-  /* התנתקות מהחשבון: לחיצה ראשונה מזהירה, שנייה מתנתקת. הנתונים נשארים בענן */
+  /* התנתקות מהחשבון: חלון אישור אחד, אחר כך יציאה מלאה (כולל ניקוי ההתחברות השמורה בדפדפן). הנתונים נשארים בענן */
   (function(){
-    var b = document.getElementById('bOut'); if (!b) return; var armed = false, tm = null;
+    var b = document.getElementById('bOut'); if (!b) return;
     b.addEventListener('click', function(){
-      var lab = b.querySelector('.smt') || b;
-      if (!armed) { armed = true; lab.textContent = 'לחץ שוב כדי להתנתק'; clearTimeout(tm); tm = setTimeout(function(){ armed = false; lab.textContent = 'התנתקות מהחשבון'; }, 5000); return; }
-      try { audLog('התנתקות מהחשבון'); } catch (e) {}
-      setTimeout(function(){
-        var done = function(){ try { sessionStorage.removeItem('cip-alive'); localStorage.removeItem('cip-sess'); } catch (e) {} location.reload(); };
-        try { FBX.signOut().then(done, done); } catch (e) { done(); }
-      }, 400);
+      var d = fieldDialog('התנתקות מהחשבון'); if (!d) return;
+      var go = h('button', { class: 'btn primary', type: 'button', text: 'התנתק עכשיו' }), msg = h('div', { class: 'muted' });
+      d.box.append(h('div', { class: 'panel', text: 'אחרי ההתנתקות תצטרך להיכנס שוב עם אימייל וסיסמה' + ((window.FBX && FBX.mfaCount && FBX.mfaCount() > 0) ? ' וקוד אימות' : '') + '. הנתונים נשארים שמורים בחשבון בענן.' }), go, msg, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: d.close } }));
+      go.addEventListener('click', function(){
+        go.disabled = true; msg.textContent = 'מתנתק...';
+        try { audLog('התנתקות מהחשבון'); } catch (e) {}
+        var fin = function(){
+          try { sessionStorage.removeItem('cip-alive'); localStorage.removeItem('cip-sess'); } catch (e) {}
+          var go2 = function(){ location.replace(location.pathname); };
+          try { var rq = indexedDB.deleteDatabase('firebaseLocalStorageDb'); rq.onsuccess = rq.onerror = rq.onblocked = go2; setTimeout(go2, 1500); } catch (e) { go2(); }
+        };
+        setTimeout(function(){ try { FBX.signOut().then(fin, fin); } catch (e) { fin(); } }, 600);
+      });
     });
   })();
