@@ -200,6 +200,7 @@
   function acRows(){
     var box = AC.rowsEl; if (!box) return; box.textContent = '';
     if (!AC.rows.length) { box.append(h('div', { class: 'ac-empty', text: 'עוד אין פריטים. הוסף מהקטלוג, מהצעה, בקול או ידנית.' })); return; }
+    box.append(h('div', { class: 'qhead' }, h('span', { text: 'שם המוצר / תיאור' }), h('span', { text: 'כמות' }), h('span', { text: 'מחיר ליחידה (לפני מע״מ)' }), h('span', { text: 'סה״כ' }), h('span', {})));
     AC.rows.forEach(function(r){
       var tot = h('span', { class: 'ac-lt', text: money2(r.qty * r.price) });
       var upd = function(){ r.desc = d.value; r.qty = Number(q.value) || 0; r.price = Number(pr.value) || 0; tot.textContent = money2(r.qty * r.price); acTotals(); };
@@ -232,9 +233,11 @@
       var d = h('input', { value: r.desc || '', placeholder: 'תיאור הפריט (התחל להקליד לחיפוש בקטלוג)', 'aria-label': 'תיאור', autocomplete: 'off', on: { input: function(){ upd(); sugShow(); }, focus: function(){ if (d.value) sugShow(); }, blur: function(){ setTimeout(sugHide, 150); } } }),
         q = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: String(r.qty), 'aria-label': 'כמות', on: { input: upd } }),
         pr = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', value: r.price ? String(r.price) : '', placeholder: '0', 'aria-label': 'מחיר לפני מע״מ', on: { input: upd } });
-      box.append(h('div', { class: 'ac-row' }, h('div', { class: 'ac-descw' }, d, sug),
-        h('div', { class: 'ac-nums' }, h('div', {}, h('label', { text: 'כמות' }), q), h('div', {}, h('label', { text: 'מחיר לפני מע״מ' }), pr), tot),
-        h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר פריט', on: { click: function(){ AC.rows.splice(AC.rows.indexOf(r), 1); acRows(); acTotals(); } } })));
+      d.classList.add('q-desc-in'); q.placeholder = 'כמות'; q.classList.add('ltr'); pr.classList.add('ltr'); pr.placeholder = 'מחיר';
+      box.append(h('div', { class: 'qrow' }, h('div', { class: 'ac-descw q-desc' }, d, sug), q, pr, tot,
+        h('div', { class: 'qact' },
+          h('button', { class: 'btn sm ghost', type: 'button', text: 'שמור כמוצר', on: { click: function(){ var dd = d.value.trim(), pv = pr.value; if (!dd || pv === '' || Number(pv) < 0) { toast('הזן תיאור ומחיר כדי לשמור בקטלוג'); return; } addProduct(dd, pv); toast('נשמר בקטלוג'); } } }),
+          h('button', { class: 'btn sm ghost', type: 'button', text: 'הסר', on: { click: function(){ AC.rows.splice(AC.rows.indexOf(r), 1); acRows(); acTotals(); } } }))));
     });
   }
   function acOpenInvs(c){
@@ -321,7 +324,7 @@
       cS.value = AC.inv;
       rcpt = h('div', { class: 'ac-rc' }, h('label', { text: 'חשבונית לזיכוי (לא חובה, אפשר לשנות את הסכום לזיכוי חלקי)' }), cS);
     }
-    var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ if (catS.value === '__newprod') { catS.value = ''; productQuickAdd('', function(np){ AC.rows.push({ desc: np.name, qty: 1, price: Number(np.price) || 0 }); acRows(); acTotals(); }); return; } var p = S.products.get(catS.value); if (p) { AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); } catS.value = ''; } } },
+    var catS = h('select', { 'aria-label': 'מהקטלוג', on: { change: function(){ if (catS.value === '__newprod') { catS.value = ''; productQuickAdd('', function(np){ AC.rows.push({ desc: np.name, qty: 1, price: Number(np.price) || 0 }); acRows(); acTotals(); }); return; } } } },
       h('option', { value: '', text: cat.length ? 'הוסף מוצר מהקטלוג…' : 'הקטלוג ריק' }), h('option', { value: '__newprod', text: '＋ מוצר חדש' }), cat.map(function(p){ return h('option', { value: p.id, text: p.name + ' · ' + money2(p.price) }); }));
     var qs = Array.from(S.quotes.values()).filter(function(q){ return !AC.cid || q.clientId === AC.cid || (!q.clientId && q.name === AC.f.name); }).sort(function(a, b){ return (b.createdAt || 0) - (a.createdAt || 0); });
     var qsS = h('select', { 'aria-label': 'מהצעת מחיר', on: { change: function(){
@@ -349,7 +352,7 @@
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פרטי לקוח' }), 
         h('div', { class: 'ac-grid' }, fi('name', 'לקוח: הקלד או הקלט שם, ויוצעו לקוחות מהרשימה', false, true), fi('taxId', 'מספר ת.ז. / ח.פ', true), fi('phone', 'טלפון', true), fi('email', 'אימייל', true, false, 'email'), fi('address', 'כתובת', false)), saveW),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'פריטים' }),
-        rcpt, (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, catS, qsS), (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
+        rcpt, (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'qpick' }, catS, h('button', { class: 'btn', type: 'button', text: 'הוסף לשורות', on: { click: function(){ var p = S.products.get(catS.value); if (!p) { toast('בחר מוצר מהקטלוג'); return; } AC.rows.push({ desc: p.name, qty: 1, price: Number(p.price) || 0 }); acRows(); acTotals(); try { catS.value = ''; catS.dispatchEvent(new Event('change', { bubbles: true })); } catch (e) {} } } })), (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, qsS), (AC.mode === '400' && AC.inv) ? null : h('div', { class: 'ac-tools' }, mic, h('button', { class: 'btn', type: 'button', text: '+ פריט ידני', on: { click: function(){ AC.rows.push({ desc: '', qty: 1, price: 0 }); acRows(); acTotals(); } } })),
         AC.rowsEl),
       h('section', { class: 'panel ac-sec' }, h('h3', { text: 'סיכום' }),
         h('div', { class: 'ac-grid' }, h('div', {}, h('label', { text: 'מע״מ %' }), pct), et.pay ? h('div', {}, h('label', { text: 'אמצעי תשלום' }), pay) : h('div', {})),

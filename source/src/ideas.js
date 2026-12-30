@@ -63,7 +63,7 @@
     var cur = devList().map(function(d){ return d.id; });
     if (!known) { try { localStorage.setItem('cip-dev-known', JSON.stringify(cur)); } catch (e) {} return; }
     var fresh = devList().filter(function(d){ return known.indexOf(d.id) < 0 && d.id !== 'dev-' + devId(); });
-    if (fresh.length) { toast('התחבר מכשיר חדש: ' + fresh[0].name + '. אם זה לא אתה, נתק אותו ב"כלים חכמים".'); try { localStorage.setItem('cip-dev-known', JSON.stringify(known.concat(fresh.map(function(d){ return d.id; })))); } catch (e) {} }
+    if (fresh.length) { toast('התחבר מכשיר חדש: ' + fresh[0].name + '. אם זה לא אתה, אפשר לנתק אותו.'); try { window.guardRaise('dev', 'נכנס מכשיר חדש לחשבון: ' + fresh[0].name); } catch (e) {} try { localStorage.setItem('cip-dev-known', JSON.stringify(known.concat(fresh.map(function(d){ return d.id; })))); } catch (e) {} }
   }
 
   /* ---------- דיאלוגים ---------- */
@@ -203,15 +203,8 @@
     return bt;
   };
 
-  /* ---------- 5. מצב לא מקוון ---------- */
-  function offBar(){
-    var bar = document.getElementById('ideaOff');
-    if (navigator.onLine) { if (bar) bar.remove(); return; }
-    if (bar) return;
-    bar = h('div', { id: 'ideaOff', role: 'status', style: 'position:fixed;left:0;right:0;top:0;z-index:99990;background:#92400e;color:#fff;text-align:center;padding:6px 10px;font-size:.9rem', text: 'אין קליטה. אפשר להמשיך לעבוד: השינויים נשמרים במכשיר ויסתנכרנו אוטומטית כשהקליטה תחזור.' });
-    document.body.appendChild(bar);
-  }
-  window.addEventListener('online', function(){ offBar(); toast('הקליטה חזרה, מסנכרן'); }); window.addEventListener('offline', offBar); offBar();
+  /* ההודעה העליונה על חוסר קליטה הוסרה לבקשת המשתמש */
+  (function(){ var b = document.getElementById('ideaOff'); if (b) b.remove(); })();
 
   /* ---------- הפעלה ---------- */
   var tries = 0, tt = setInterval(function(){

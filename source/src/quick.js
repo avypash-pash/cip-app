@@ -19,6 +19,7 @@
     sel.value = cur;
     var holder = h('div', {});
     function client(){ return S.clients.get(cur); }
+    function cid2(){ return cur; }
     function saved(){ st.textContent = 'נשמר ✓ ' + now(); }
     function sched(k, fn){ dirty[k] = fn; clearTimeout(timers[k]); st.textContent = 'שומר…'; timers[k] = setTimeout(function(){ run(k); }, 1300); }
     function run(k){ var fn = dirty[k]; if (!fn) return; delete dirty[k]; clearTimeout(timers[k]); var c = client(); if (!c) return; try { fn(c); saved(); } catch (e) { st.textContent = 'השמירה נכשלה: ' + e.message; } }
@@ -70,12 +71,33 @@
       var sn = h('textarea', { rows: 2, placeholder: 'הערות על המערכת (בלי סיסמאות, אותן שומרים בכרטיס הלקוח)', 'aria-label': 'הערות מערכת' }); sn.value = c.sysNote || '';
       function saveSys(cc){ var n = Number(cams.value) || 0; save('clients', Object.assign({}, cc, { cams: n, recorder: rec.value.trim(), sysNote: sn.value.trim(), hasCams: n > 0 ? true : cc.hasCams })); }
       [cams, rec, sn].forEach(function(e){ e.addEventListener('input', function(){ sched('sys', saveSys); }); });
-      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn]));
+      var scanB = fieldButton('צלם תווית ציוד', function(){ labelScan(cid2(), function(){ flush(); build(); }); }, 'ghost');
+      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB]));
     }
     sel.addEventListener('change', function(){ flush(); cur = sel.value; build(); });
     build();
     b.append(h('div', { class: 'idc' }, h('div', { class: 'idh', text: 'לקוח' }), sel), st, holder, h('div', { class: 'fd-actions' }, fieldButton('סיום', function(){ d.close(); }, 'fd-primary')));
     window.addEventListener('pagehide', flush);
+  }
+  var LBL = 'בתמונה תווית של ציוד אבטחה: מצלמה, מקליט NVR או DVR, או מרכזיית אזעקה. החזר JSON בלבד בצורה {"type":"סוג הציוד","model":"יצרן ודגם","serial":"מספר סידורי","mac":"כתובת MAC"}. אל תנחש: ערך לא קריא השאר ריק. התעלם מסיסמאות וקודים.';
+  function labelScan(cid, done){
+    if (typeof irPick !== 'function' || typeof irAsk !== 'function') { toast('זיהוי מתמונה לא זמין כרגע'); return; }
+    irPick(function(file){
+      toast('קורא את התווית…');
+      irAsk(LBL, file).then(function(r){
+        r = r || {}; var v = { type: String(r.type || '').slice(0, 40), model: String(r.model || '').slice(0, 60), serial: String(r.serial || '').slice(0, 40), mac: String(r.mac || '').toUpperCase().replace(/[^0-9A-F:\-]/g, '').slice(0, 17) };
+        if (!v.model && !v.serial && !v.mac) { toast('לא נמצאה תווית קריאה בתמונה'); return; }
+        var d = fieldDialog('נקרא מהתווית'); if (!d) return; var inps = {};
+        function line(lab, k, ltr){ var i = h('input', { type: 'text', value: v[k], dir: ltr ? 'ltr' : 'rtl', 'aria-label': lab, placeholder: lab }); i.addEventListener('input', function(){ v[k] = i.value; }); inps[k] = i; return h('label', { text: lab }, i); }
+        d.box.append(h('div', { class: 'idn', text: 'בדוק ותקן. ההוספה נשמרת בכרטיס הלקוח.' }), line('סוג ציוד', 'type'), line('יצרן ודגם', 'model', true), line('מספר סידורי', 'serial', true), line('כתובת MAC', 'mac', true),
+          h('div', { class: 'fd-actions' }, fieldButton('הוסף לכרטיס', function(){
+            var c = S.clients.get(cid); if (!c) return; var parts = [v.model.trim(), v.serial.trim() && 'S/N ' + v.serial.trim(), v.mac.trim() && 'MAC ' + v.mac.trim()].filter(Boolean).join(' · ');
+            var line1 = (v.type.trim() || 'ציוד') + ': ' + parts, isRec = /מקליט|NVR|DVR/i.test(v.type + ' ' + v.model), upd = { sysNote: ((c.sysNote || '') + (c.sysNote ? '\n' : '') + line1).slice(0, 2000) };
+            if (isRec && !c.recorder && v.model.trim()) upd.recorder = v.model.trim(); if (isRec && !c.serial && v.serial.trim()) upd.serial = v.serial.trim();
+            save('clients', Object.assign({}, c, upd)); d.close(); toast('נוסף לכרטיס הלקוח'); if (done) done();
+          }, 'fd-primary'), fieldButton('ביטול', d.close, 'ghost')));
+      }, function(){ toast('הקריאה מהתמונה נכשלה'); });
+    });
   }
   window.quickFill = quickFill;
   /* חלון קופץ כשפותחים הצעה ללקוח עם חוב */

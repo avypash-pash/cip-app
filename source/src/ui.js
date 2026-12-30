@@ -159,8 +159,10 @@
       var ov = h('div', { id: 'cbOv', role: 'dialog', 'aria-label': 'בחירה' }), box = h('div', { class: 'cbBox' });
       var inp = h('input', { type: 'search', class: 'cbQ', placeholder: 'הקלד שם לחיפוש…', autocomplete: 'off', 'aria-label': 'חיפוש' });
       var list = h('div', { class: 'cbList', role: 'listbox' });
-      ov.append(box); box.append(inp, list); document.body.append(ov);
+      var back = h('button', { type: 'button', class: 'cbBack', 'aria-label': 'חזרה', text: '→ חזרה', style: 'display:block;width:100%;text-align:right;border:0;background:transparent;font:inherit;font-weight:700;padding:10px 12px;min-height:44px;color:inherit' });
+      ov.append(box); box.append(back, inp, list); document.body.append(ov);
       function close(){ ov.remove(); try { btn.focus(); } catch (e) {} }
+      back.addEventListener('click', close);
       function pick(v){ sel.value = v; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); sync(sel, btn); close(); }
       var opts = Array.from(sel.options).filter(function(o){ return !o.hidden; }).map(function(o){ return { v: o.value, t: o.text, n: norm(o.text), dis: o.disabled }; });
       var first = null;

@@ -1285,6 +1285,34 @@ firebase/app/dist/esm/index.esm.js:
     return box;
   }
   var sentFlag = false;
+  var slotSent = false;
+  function slotCard(d){
+    var sl = (d.slots || []).filter(function(s){ return s && /^[A-Za-z0-9]+$/.test(String(s.id || '')) && typeof s.l === 'string'; }).slice(0, 12);
+    if (!sl.length) return null;
+    var box = el('div', { class: 'card rq' }, el('h2', { text: 'קביעת ביקור' }));
+    if (slotSent) { box.append(el('div', { class: 'empty', text: 'הבקשה נשלחה. נאשר את המועד ונעדכן אותך כאן.' })); return box; }
+    var pick = null, msg = el('div', { class: 'small', role: 'status' }), btns = [];
+    box.append(el('div', { class: 'small', text: 'בחר חלון שנוח לך, ונאשר אותו בהקדם.' }));
+    var wrap = el('div', { class: 'kw', style: 'flex-wrap:wrap' });
+    sl.forEach(function(s){
+      var b = el('button', { type: 'button', class: 'kb', text: s.l, 'aria-pressed': 'false', style: 'flex:1 1 45%' });
+      b.addEventListener('click', function(){ pick = s; btns.forEach(function(x){ x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); });
+      btns.push(b); wrap.append(b);
+    });
+    var go = el('button', { type: 'button', class: 'sm2', text: 'בקש את המועד' });
+    go.addEventListener('click', function(){
+      if (!pick) { msg.textContent = 'בחר חלון מהרשימה.'; return; }
+      var key = 'cip-sl-' + t, last = 0; try { last = Number(localStorage.getItem(key)) || 0; } catch (e) {}
+      if (Date.now() - last < 60000) { msg.textContent = 'הבקשה נשלחה הרגע.'; return; }
+      go.disabled = true; msg.textContent = 'שולח…'; var at = Date.now(), desc = ('[קביעת ביקור] ' + pick.l + ' #' + pick.id).slice(0, 200);
+      window.QPUBX.req({ token: t, desc: desc, phone: '', name: String(d0.clientName || '').slice(0, 80), at: at, status: 'new' }).then(function(rid){
+        try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+        if (rid) { var a = rqLocal(); a.push({ id: rid, at: at, d: desc }); rqLocalSet(a); }
+        slotSent = true; render(d0);
+      }, function(){ go.disabled = false; msg.textContent = 'השליחה נכשלה. נסה שוב, או התקשר ישירות.'; });
+    });
+    box.append(wrap, go, msg); return box;
+  }
   function reqCard(){
     if (sentFlag) return el('div', { class: 'card' }, el('h2', { text: 'הפנייה נשלחה' }), el('div', { class: 'empty', text: 'קיבלנו את הדיווח ונחזור אליך בהקדם. את הסטטוס אפשר לראות למעלה, בכרטיס "הפניות שלי".' }));
     var key = 'cip-rq-' + t, box = el('div', { class: 'card rq' }, el('h2', { text: 'דיווח על תקלה או בקשת שירות' }));
@@ -1455,6 +1483,7 @@ firebase/app/dist/esm/index.esm.js:
     });
     app.append(dc);
     printView(d);
+    var slc = slotCard(d); if (slc) app.append(slc);
     app.append(reqCard());
     app.append(el('div', { class: 'card' }, el('h2', { text: 'הורדת הנתונים' }), el('div', { class: 'empty', text: 'הקבצים כוללים את הסיסמאות. שמור אותם במקום בטוח.' }), el('div', { class: 'dl' }, el('button', { type: 'button', text: 'הורד PDF', on: { click: function(){ window.print(); } } }), el('button', { type: 'button', class: 'o', text: 'הורד Excel', on: { click: function(){ save(xlsx(d), 'פרטי-מערכות-' + (d.clientName || 'לקוח').replace(/[^0-9A-Za-z\u0590-\u05ff ]/g, '') + '.xlsx'); } } }))));
     app.append(el('div', { class: 'small', text: 'הדף הזה אישי. אל תשתף את הקישור עם אחרים.' }));

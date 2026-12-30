@@ -78,6 +78,7 @@
       h('label', { text: 'תגובה' }), reply,
       h('div', { class: 'acts' },
         h('button', { class: 'btn primary', type: 'button', text: 'שמור ועדכן את הלקוח', on: { click: function(){ var o = { status: pick, reply: reply.value.trim(), seenAt: r.seenAt || Date.now() }; if (o.reply !== (r.reply || '')) o.replyAt = Date.now(); if (pick === 'done') o.doneAt = Date.now(); srSet(r, o).then(function(){ toast('עודכן, הלקוח יראה בדף שלו'); close(); srHomeRefresh(); }); } } }),
+        (window.slotApproveBtn ? window.slotApproveBtn(r, c, close) : null),
         h('button', { class: 'btn', type: 'button', text: 'שלח בוואטסאפ', on: { click: function(){ if (!ph) { toast('אין טלפון'); return; } var tmp = Object.assign({}, r, { status: pick, reply: reply.value.trim() }); window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(srWaText(tmp)), '_blank', 'noopener'); } } }),
         h('button', { class: 'btn', type: 'button', text: 'סגור', on: { click: close } }),
         confirmBtn('מחק קריאה', function(){ FBX.reqs.del(r.id).then(function(){ SR.list.delete(r.id); srBar(); try { cpSync(); } catch (e) {} close(); srHomeRefresh(); toast('הקריאה נמחקה'); }, function(){ toast('המחיקה נכשלה'); }); })));
