@@ -11,6 +11,8 @@ on:
         type: boolean
         default: false
 concurrency: weekly
+permissions:
+  contents: read
 jobs:
   weekly:
     runs-on: ubuntu-latest

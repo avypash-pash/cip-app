@@ -1,4 +1,4 @@
-// ניהול אימות דו־שלבי לחשבון הבעלים: status | enable | reset | verify-email.
+// ניהול אימות דו־שלבי לחשבון הבעלים: status | enable | reset | verify-email | revoke (ניתוק כל המכשירים).
 // reset הוא רשת הביטחון במקרה שהטלפון אבד: מוחק את גורם האימות, והכניסה חוזרת לסיסמה בלבד.
 // אין סודות בקוד. לא מדפיסים אימייל או מזהים ללוג.
 import { createRequire } from 'node:module';
@@ -21,6 +21,9 @@ try {
     await auth.updateUser(uid, { multiFactor: { enrolledFactors: null } });
     await auth.revokeRefreshTokens(uid);
     console.log('האימות הדו־שלבי אופס. הכניסה חזרה לסיסמה בלבד');
+  } else if (action === 'revoke') {
+    await auth.revokeRefreshTokens(uid);
+    console.log('כל ההתחברויות בוטלו. בכל מכשיר תידרש כניסה מחדש');
   } else if (action === 'verify-email') {
     await auth.updateUser(uid, { emailVerified: true });
     console.log('האימייל סומן כמאומת');

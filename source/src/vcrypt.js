@@ -2,7 +2,7 @@
   /* ---------- הצפנת סיסמאות לקוחות במסד הנתונים (ביטוי סודי; AES-GCM, PBKDF2) ----------
      ההצפנה נעשית בנקודת השמירה והקריאה בלבד. בתוך האפליקציה הנתונים נשארים גלויים כרגיל.
      ערכים שלא הוצפנו עדיין נקראים כרגיל. בלי ביטוי במכשיר, הערכים המוצפנים נשארים כמו שהם ולא נמחקים. */
-  var VCP = 'vc1:', VCSEC = /pass|pwd|^alMain$|^alInst$|^cpPin$|^cpCode|^taxId$|^(sys|app|rt|ic|cam)User$/i, VCARR = /^(logins|camLogins|icPanels|icScreens)$/;
+  var VCP = 'vc1:', VCOK = /^vc1:[A-Za-z0-9+\/]{16}\.[A-Za-z0-9+\/]{22,}={0,2}$/, VCSEC = /pass|pwd|^alMain$|^alInst$|^cpPin$|^cpCode|^taxId$|^(sys|app|rt|ic|cam)User$/i, VCARR = /^(logins|camLogins|icPanels|icScreens)$/;
   var VC = { key: null, on: false, seq: 0, asked: false };
   function vcLeaves(x, parent, out){
     if (Array.isArray(x)) { x.forEach(function(v){ vcLeaves(v, parent, out); }); return out; }
@@ -19,19 +19,19 @@
     var enc = 0, plain = 0, encF = 0, plainF = 0;
     m.forEach(function(o){
       var ls = vcLeaves(o, '', []); if (!ls.length) return;
-      var e = 0, p = 0; ls.forEach(function(l){ if (l[0][l[1]].slice(0, VCP.length) === VCP) e++; else p++; });
+      var e = 0, p = 0; ls.forEach(function(l){ if (VCOK.test(l[0][l[1]])) e++; else p++; });
       encF += e; plainF += p; if (p) plain++; else enc++;
     });
     VC.stat = { enc: enc, plain: plain, encF: encF, plainF: plainF, synced: !pending };
   }
-  function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return l[0][l[1]].slice(0, VCP.length) === VCP; }); }
+  function vcHasEnc(o){ return vcLeaves(o, '', []).some(function(l){ return VCOK.test(l[0][l[1]]); }); }
   async function vcEncStr(s){
-    if (!s || s.slice(0, VCP.length) === VCP) return s;
+    if (!s || VCOK.test(s)) return s;
     var iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, VC.key, new TextEncoder().encode(s));
     return VCP + bkB64(iv) + '.' + bkB64(ct);
   }
   async function vcDecStr(s){
-    if (!s || s.slice(0, VCP.length) !== VCP || !VC.key) return s;
+    if (!s || !VCOK.test(s) || !VC.key) return s;
     try { var p = s.slice(VCP.length).split('.'); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bkUn(p[0]) }, VC.key, bkUn(p[1]))); }
     catch (e) { return s; }
   }
@@ -42,6 +42,7 @@
   }
   /* כתיבה: מוצפן רק אם ההצפנה פעילה. בלי מפתח במכשיר לא כותבים סיסמאות גלויות */
   function vcOut(kind, obj){
+    if (kind === 'clients' && !(window.__snapSig && window.__snapSig.settings !== undefined)) return Promise.reject(new Error('vault state unknown'));
     if (kind !== 'clients' || !VC.on) return Promise.resolve(obj);
     if (!VC.key) { vcAsk(); return Promise.reject(new Error('vault locked')); }
     return vcApply(obj, vcEncStr);

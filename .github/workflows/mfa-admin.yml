@@ -3,11 +3,13 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'status בדיקה | verify-email אימות האימייל | enable הפעלה בפרויקט | reset איפוס האימות (אם הטלפון אבד)'
+        description: 'status בדיקה | verify-email אימות האימייל | enable הפעלה בפרויקט | reset איפוס האימות (אם הטלפון אבד) | revoke ניתוק כל המכשירים'
         type: choice
-        options: [status, verify-email, enable, reset]
+        options: [status, verify-email, enable, reset, revoke]
         default: status
 concurrency: mfa-admin
+permissions:
+  contents: read
 jobs:
   run:
     runs-on: ubuntu-latest

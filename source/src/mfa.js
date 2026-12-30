@@ -64,11 +64,12 @@
     b.addEventListener('click', function(){
       var d = fieldDialog('התנתקות מהחשבון'); if (!d) return;
       var go = h('button', { class: 'btn primary', type: 'button', text: 'התנתק עכשיו' }), msg = h('div', { class: 'muted' });
-      d.box.append(h('div', { class: 'panel', text: 'אחרי ההתנתקות תצטרך להיכנס שוב עם אימייל וסיסמה' + ((window.FBX && FBX.mfaCount && FBX.mfaCount() > 0) ? ' וקוד אימות' : '') + '. הנתונים נשארים שמורים בחשבון בענן.' }), go, msg, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: d.close } }));
+      d.box.append(h('div', { class: 'panel', text: 'אחרי ההתנתקות תצטרך להיכנס שוב עם אימייל וסיסמה' + ((window.FBX && FBX.mfaCount && FBX.mfaCount() > 0) ? ' וקוד אימות' : '') + '. הנתונים נשארים שמורים בחשבון בענן, ומפתח ההצפנה יוסר מהמכשיר הזה.' }), go, msg, h('button', { class: 'btn ghost', type: 'button', text: 'ביטול', on: { click: d.close } }));
       go.addEventListener('click', function(){
         go.disabled = true; msg.textContent = 'מתנתק...';
         try { audLog('התנתקות מהחשבון'); } catch (e) {}
         var fin = function(){
+          try { VC.key = null; vcIdb('readwrite', function(st){ return st.delete('vc'); }).catch(function(){}); } catch (e) {}
           try { sessionStorage.removeItem('cip-alive'); localStorage.removeItem('cip-sess'); } catch (e) {}
           var go2 = function(){ location.replace(location.pathname); };
           try { var rq = indexedDB.deleteDatabase('firebaseLocalStorageDb'); rq.onsuccess = rq.onerror = rq.onblocked = go2; setTimeout(go2, 1500); } catch (e) { go2(); }

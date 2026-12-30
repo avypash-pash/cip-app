@@ -15,17 +15,55 @@ const EZ_REAL_KEY = defineSecret('EZ_REAL_KEY');
 const EZ_REAL_EMAIL = defineSecret('EZ_REAL_EMAIL');
 const EZ_DEMO_KEY = defineSecret('EZ_DEMO_KEY');
 const EZ_DEMO_EMAIL = defineSecret('EZ_DEMO_EMAIL');
-const SECRETS = [GEMINI_KEY, CLAUDE_KEY, EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_DEMO_KEY, EZ_DEMO_EMAIL];
+const PORTAL_KEY = defineSecret('PORTAL_KEY');
+const SECRETS = [PORTAL_KEY, GEMINI_KEY, CLAUDE_KEY, EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_DEMO_KEY, EZ_DEMO_EMAIL];
 
-function guard(req) {
+/* אם לבעלים רשום אימות דו־שלבי, כל קריאה חייבת להגיע מכניסה שעברה אימות דו־שלבי. הבדיקה נשמרת בזיכרון דקה.
+   אם בדיקת המצב עצמה נכשלת (תקלה זמנית), לא חוסמים כדי לא לנעול את הבעלים החוצה. איפוס האימות מהמערכת מבטל את הדרישה אוטומטית */
+let mfaCache = { at: 0, need: false };
+async function ownerNeedsMfa() {
+  if (Date.now() - mfaCache.at < 60000) return mfaCache.need;
+  try {
+    const u = await admin.auth().getUser(OWNER_UID);
+    mfaCache = { at: Date.now(), need: ((u.multiFactor && u.multiFactor.enrolledFactors) || []).length > 0 };
+  } catch (e) { console.error('mfa-state-check-failed'); return false; }
+  return mfaCache.need;
+}
+async function guard(req) {
   if (!req.auth || req.auth.uid !== OWNER_UID) throw new HttpsError('permission-denied', 'אין הרשאה');
+  if (await ownerNeedsMfa()) {
+    const f = req.auth.token && req.auth.token.firebase;
+    if (!f || !f.sign_in_second_factor) throw new HttpsError('permission-denied', 'נדרשת כניסה מחדש עם קוד אימות');
+  }
+}
+
+/* הצפנת סיסמאות הלקוחות בפורטל לפני שמירה ב־Firestore: AES-256-GCM, המפתח ב־Secret Manager בלבד.
+   ערכים ישנים שנשמרו בלי הצפנה נקראים כרגיל ויוצפנו בשמירה הבאה */
+const PE = 'pe1:';
+function portalKey() { const b = Buffer.from(val(PORTAL_KEY), 'base64'); return b.length === 32 ? b : null; }
+function peEnc(s) {
+  const k = portalKey(); if (!k || typeof s !== 'string' || !s || s.startsWith(PE)) return s;
+  const iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', k, iv);
+  const ct = Buffer.concat([c.update(s, 'utf8'), c.final()]);
+  return PE + iv.toString('base64') + '.' + ct.toString('base64') + '.' + c.getAuthTag().toString('base64');
+}
+function peDec(s) {
+  if (typeof s !== 'string' || !s.startsWith(PE)) return s;
+  const k = portalKey(); if (!k) throw new HttpsError('failed-precondition', 'מפתח ההצפנה בשרת חסר');
+  const p = s.slice(PE.length).split('.');
+  const d = crypto.createDecipheriv('aes-256-gcm', k, Buffer.from(p[0], 'base64'));
+  d.setAuthTag(Buffer.from(p[2], 'base64'));
+  return Buffer.concat([d.update(Buffer.from(p[1], 'base64')), d.final()]).toString('utf8');
+}
+function peSecrets(sec, fn) {
+  const out = {}; for (const k of Object.keys(sec || {})) { const v = sec[k] || {}, o = {}; if (typeof v.v === 'string') o.v = fn(v.v); if (typeof v.p === 'string') o.p = fn(v.p); out[k] = o; } return out;
 }
 function val(s) { try { return String(s.value() || '').trim(); } catch (e) { return ''; } }
 function ok(v) { return v && v !== 'none' && v !== '-'; }
 
 /* בדיקת חיבור: מחזיר אילו מפתחות קיימים בשרת, בלי לחשוף אותם */
 exports.status = onCall({ region: REGION, secrets: SECRETS, maxInstances: 2, cors: true }, async (req) => {
-  guard(req);
+  await guard(req);
   return {
     ok: true,
     ai: ok(val(GEMINI_KEY)) || ok(val(CLAUDE_KEY)),
@@ -78,7 +116,7 @@ async function callGemini(key, msgs, system, imgs) {
   const e = new Error((last && last.message) || 'שגיאה'); e.status = last && last.status; throw e;
 }
 exports.ai = onCall({ region: REGION, secrets: [GEMINI_KEY, CLAUDE_KEY], timeoutSeconds: 120, memory: '256MiB', maxInstances: 3, cors: true }, async (req) => {
-  guard(req);
+  await guard(req);
   const gk = val(GEMINI_KEY), ck = val(CLAUDE_KEY), hasG = ok(gk), hasC = ok(ck);
   if (!hasG && !hasC) throw new HttpsError('failed-precondition', 'לא הוגדר מפתח AI בשרת');
   const d = req.data || {};
@@ -121,7 +159,7 @@ async function takeLock(id) {
 
 /* הפקת מסמך ב-EasyCount: המפתח והאימייל מתווספים כאן בשרת */
 exports.ez = onCall({ region: REGION, secrets: [EZ_REAL_KEY, EZ_REAL_EMAIL, EZ_DEMO_KEY, EZ_DEMO_EMAIL], timeoutSeconds: 60, memory: '256MiB', maxInstances: 3, cors: true }, async (req) => {
-  guard(req);
+  await guard(req);
   const d = req.data || {};
   /* הורדת קובץ ה-PDF של מסמך שהופק: רק מכתובות EasyCount, ורק PDF עד 8MB */
   if (d.action === 'pdf') {
@@ -218,15 +256,15 @@ function portalSecretsOf(d) {
 function portalContent(js) { try { return js ? JSON.parse(js) : null; } catch (e) { return null; } }
 
 /* הבעלים: שמירת הסיסמאות של לקוח. אם נשלח code, נוצר קוד ראשוני חדש (תוקף 7 ימים) והסיסמה של הלקוח מתאפסת */
-exports.portalSave = onCall({ region: REGION, maxInstances: 3, cors: true }, async (req) => {
-  guard(req);
+exports.portalSave = onCall({ region: REGION, secrets: [PORTAL_KEY], maxInstances: 3, cors: true }, async (req) => {
+  await guard(req);
   const d = req.data || {}, tok = portalTok(d.token), secrets = portalSecretsOf(d);
-  const upd = { secrets, savedAt: Date.now() };
+  const upd = { secrets: peSecrets(secrets, peEnc), savedAt: Date.now() };
   if (d.content != null) {
     if (typeof d.content !== 'object' || Array.isArray(d.content)) throw new HttpsError('invalid-argument', 'תוכן לא תקין');
     const js = JSON.stringify(d.content);
     if (js.length > 700000) throw new HttpsError('invalid-argument', 'התוכן גדול מדי');
-    upd.content = js;
+    upd.content = peEnc(js);
   }
   const F = admin.firestore.FieldValue;
   if (d.code != null) {
@@ -240,14 +278,14 @@ exports.portalSave = onCall({ region: REGION, maxInstances: 3, cors: true }, asy
 });
 
 exports.portalDelete = onCall({ region: REGION, maxInstances: 2, cors: true }, async (req) => {
-  guard(req);
+  await guard(req);
   await portalRef(portalTok((req.data || {}).token)).delete();
   return { ok: true };
 });
 
 /* הבעלים: מצב הגישה של הלקוח, בלי לחשוף שום סוד */
 exports.portalInfo = onCall({ region: REGION, maxInstances: 2, cors: true }, async (req) => {
-  guard(req);
+  await guard(req);
   const s = await portalRef(portalTok((req.data || {}).token)).get();
   if (!s.exists) return { ok: true, exists: false };
   const d = s.data();
@@ -282,7 +320,7 @@ async function portalAttempt(tok, secret, want, newPw) {
       Object.assign(upd, { pwSalt: h.salt, pwHash: h.hash, codeSalt: F.delete(), codeHash: F.delete(), codeExp: F.delete(), pwSetAt: now });
     }
     t.update(ref, upd);
-    return { ok: true, mode, secrets: d.secrets || {}, content: d.content || '' };
+    return { ok: true, mode, secrets: peSecrets(d.secrets || {}, peDec), content: peDec(d.content || '') };
   });
 }
 function portalFail(r) {
@@ -291,7 +329,7 @@ function portalFail(r) {
 }
 
 /* הלקוח: כניסה. עם קוד ראשוני מקבלים needPw, עם סיסמה מקבלים את הסיסמאות */
-exports.portalOpen = onCall({ region: REGION, maxInstances: 5, cors: true }, async (req) => {
+exports.portalOpen = onCall({ region: REGION, secrets: [PORTAL_KEY], maxInstances: 5, cors: true }, async (req) => {
   const d = req.data || {}, tok = portalTok(d.token);
   const r = await portalAttempt(tok, d.secret, null, null);
   if (!r.ok) portalFail(r);
@@ -299,7 +337,7 @@ exports.portalOpen = onCall({ region: REGION, maxInstances: 5, cors: true }, asy
 });
 
 /* הלקוח: הגדרת סיסמה אישית בכניסה הראשונה, עם הקוד הראשוני */
-exports.portalSetPw = onCall({ region: REGION, maxInstances: 5, cors: true }, async (req) => {
+exports.portalSetPw = onCall({ region: REGION, secrets: [PORTAL_KEY], maxInstances: 5, cors: true }, async (req) => {
   const d = req.data || {}, tok = portalTok(d.token);
   if (!portalPwOk(d.pw)) throw new HttpsError('invalid-argument', 'הסיסמה צריכה להיות באורך 8 תווים לפחות ולכלול לפחות אות אחת');
   if (String(d.pw).trim().toUpperCase() === String(d.secret || '').trim().toUpperCase()) throw new HttpsError('invalid-argument', 'בחר סיסמה שונה מהקוד שקיבלת');

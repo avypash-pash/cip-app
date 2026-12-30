@@ -11,6 +11,8 @@ on:
         type: boolean
         default: false
 concurrency: commitments-summary
+permissions:
+  contents: read
 jobs:
   commitments:
     runs-on: ubuntu-latest

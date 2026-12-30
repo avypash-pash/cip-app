@@ -11,6 +11,8 @@ on:
         type: boolean
         default: false
 concurrency: digest
+permissions:
+  contents: read
 jobs:
   digest:
     runs-on: ubuntu-latest

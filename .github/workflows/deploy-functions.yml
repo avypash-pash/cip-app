@@ -2,6 +2,8 @@ name: פריסת השרת המאובטח
 on:
   workflow_dispatch:
 concurrency: deploy-functions
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -16,6 +18,16 @@ jobs:
         run: printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - name: יצירת מפתח הצפנה לפורטל (רק אם עדיין לא קיים)
+        run: |
+          if npx --yes firebase-tools@latest functions:secrets:get PORTAL_KEY --project cip-pc >/dev/null 2>&1; then
+            echo "המפתח כבר קיים, לא משנים אותו"
+          else
+            openssl rand -base64 32 | npx --yes firebase-tools@latest functions:secrets:set PORTAL_KEY --data-file - --project cip-pc --non-interactive --force
+            echo "נוצר מפתח חדש"
+          fi
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/sa.json
       - name: פריסה
         run: npx --yes firebase-tools@latest deploy --only functions --project cip-pc --non-interactive --force
         env:

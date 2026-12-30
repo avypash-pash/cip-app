@@ -4,6 +4,8 @@ on:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 concurrency: service-alert
+permissions:
+  contents: read
 jobs:
   alert:
     runs-on: ubuntu-latest

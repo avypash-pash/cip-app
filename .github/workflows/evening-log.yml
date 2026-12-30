@@ -11,6 +11,8 @@ on:
         type: boolean
         default: false
 concurrency: evening
+permissions:
+  contents: read
 jobs:
   evening:
     runs-on: ubuntu-latest

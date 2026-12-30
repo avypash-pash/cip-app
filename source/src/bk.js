@@ -17,7 +17,7 @@
   function bkpwGet(){ if (BKMEM) return BKMEM; var r = bkRaw(); return r && r.slice(0, 3) !== 'v2:' ? r : ''; }
   async function bkpwStore(pw){
     BKMEM = pw;
-    var out = pw; try { out = await bkSeal(pw); } catch (e) { out = pw; }
+    var out = await bkSeal(pw); /* אם ההצפנה במכשיר נכשלת, לא שומרים גלוי: הסיסמה נשארת בזיכרון בלבד ונזרקת שגיאה */
     localStorage.setItem(BKK, out);
   }
   BKREADY = (async function(){
@@ -48,7 +48,7 @@
     if (Array.isArray(x)) { x.forEach(function(v){ bkStrip(v, parent); }); return x; }
     if (!x || typeof x !== 'object') return x;
     Object.keys(x).forEach(function(k){
-      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$|^cpCode/i.test(k) || (k === 'p' && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
+      if (/pass|pwd|^alMain$|^alInst$|^cpPin|^cpPinUsed$|^cpCode|^taxId$|^(sys|app|rt|ic|cam)User$/i.test(k) || ((k === 'p' || k === 'u') && /^(logins|camLogins|icPanels|icScreens)$/.test(parent || ''))) delete x[k];
       else bkStrip(x[k], k);
     });
     return x;

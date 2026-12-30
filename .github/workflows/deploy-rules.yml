@@ -2,6 +2,8 @@ name: פריסת כללי ההרשאות
 on:
   workflow_dispatch:
 concurrency: deploy-rules
+permissions:
+  contents: read
 jobs:
   deploy:
     runs-on: ubuntu-latest
