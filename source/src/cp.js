@@ -160,9 +160,24 @@
       out.textContent = 'הועברו ' + ok + (bad ? ', נכשלו ' + bad : '') + '. הקישורים הישנים בוטלו. פתח כל לקוח ושלח לו את הקישור והקוד החדשים בנפרד.';
       mig.textContent = 'העבר קישורים ישנים לגרסה המאובטחת (' + cpLeg().length + ')'; mig.disabled = false; if (!cpLeg().length) mig.hidden = true;
     });
+    var enc2 = h('button', { class: 'btn', type: 'button', text: 'הצפן בשרת את כל הפורטלים הקיימים' });
+    enc2.addEventListener('click', async function(){
+      if (!cpOk()) { out.textContent = 'צריך להיות מחובר לחשבון.'; return; }
+      var list = Array.from(S.clients.values()).filter(function(c){ return c.cpToken && c.cpSrv; });
+      if (!list.length) { out.textContent = 'אין קישורי לקוחות מאובטחים לעדכן.'; return; }
+      enc2.disabled = true; var ok = 0, skip = [], bad = 0;
+      for (var i = 0; i < list.length; i++) {
+        out.textContent = 'מצפין בשרת ' + (i + 1) + ' מתוך ' + list.length + '…';
+        var cur = S.clients.get(list[i].id) || list[i];
+        try { cpAssertOpen(cur); } catch (e0) { skip.push(cur.name || cur.id); continue; }
+        try { await cpPushSrv(cur, true); ok++; } catch (e1) { bad++; }
+      }
+      out.textContent = 'הוצפנו בשרת ' + ok + ' מתוך ' + list.length + (skip.length ? '. דולגו כי יש בהם סיסמאות נעולות: ' + skip.slice(0, 6).join(', ') : '') + (bad ? '. נכשלו ' + bad : '') + '. הקישורים והקודים לא השתנו.';
+      enc2.disabled = false;
+    });
     var go = h('button', { class: 'btn primary', type: 'button', text: 'בדוק' }), fx = h('button', { class: 'btn', type: 'button', text: 'בדוק והצפן את מה שלא מוצפן' }), cl = h('button', { class: 'btn ghost', type: 'button', text: 'סגור' });
     var dlg = h('div', { id: 'cpAu', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'בדיקת הצפנת קישורים' }, h('div', { class: 'askbox' },
-      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, mig, cl)));
+      h('h3', { text: 'בדיקת הצפנת קישורי לקוחות' }), out, h('div', { class: 'invbtns' }, go, fx, mig, enc2, cl)));
     cl.addEventListener('click', function(){ dlg.remove(); });
     dlg.addEventListener('click', function(e){ if (e.target === dlg) dlg.remove(); });
     var run = async function(fix){
