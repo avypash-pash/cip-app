@@ -67,7 +67,13 @@
   }
 
   /* ---------- דיאלוגים ---------- */
-  function sec(title){ return h('h4', { style: 'margin:16px 0 6px', text: title }); }
+  function idCss(){ if (document.getElementById('idCss')) return; var st = document.createElement('style'); st.id = 'idCss';
+    st.textContent = '.idtabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:0 -2px;scrollbar-width:none}.idtabs::-webkit-scrollbar{display:none}.idtabs .btn{flex:0 0 auto;min-height:40px;border-radius:999px;padding:0 16px;white-space:nowrap}' +
+      '.idc{display:flex;flex-direction:column;align-items:stretch;gap:8px;border:1px solid #d5dde5;border-radius:14px;padding:12px;margin:8px 0;background:#fff;color:#0b2a3f}.idc>span:first-child{font-weight:700}.idc .chip{align-self:flex-start;border-radius:10px;padding:6px 10px;line-height:1.35;white-space:normal;text-align:right}.idc .btn{align-self:flex-start}' +
+      '.idh{margin:6px 0 4px;font-size:1.05rem;font-weight:800;color:#0b2a3f}.idn{color:#4a5b68;line-height:1.5;margin:6px 0}.idpre{white-space:pre-wrap;margin:8px 0;font:inherit;line-height:1.55;background:#f2f6f9;border:1px solid #d5dde5;padding:12px;border-radius:14px;color:#0b2a3f}.idv{border:1px solid #d5dde5;border-radius:12px;padding:8px 10px;margin:6px 0;background:#f8fafc;display:flex;gap:8px;align-items:center;flex-wrap:wrap}' +
+      '.idv b{font-weight:800}.idv .chip{border-radius:8px;padding:3px 8px;font-size:.85rem}';
+    document.head.appendChild(st); }
+  function sec(title){ return h('div', { class: 'idh', text: title }); }
   function copyBtn(txt, label){ return fieldButton(label || 'העתק', function(){ try { navigator.clipboard.writeText(txt); toast('הועתק'); } catch (e) {} }, 'ghost'); }
 
   function endDayText(){
@@ -97,7 +103,7 @@
       rec.onend = function(){ rec = null; mic.textContent = 'הכתב'; }; try { rec.start(); } catch (e) { rec = null; mic.textContent = 'הכתב'; }
     }, 'ghost');
     var F = { found: h('textarea', { rows: 2, placeholder: 'מה נמצא', style: 'width:100%' }), done: h('textarea', { rows: 2, placeholder: 'מה בוצע', style: 'width:100%' }), parts: h('textarea', { rows: 2, placeholder: 'חלקים שהוחלפו', style: 'width:100%' }), next: h('textarea', { rows: 2, placeholder: 'מה נדרש להמשך', style: 'width:100%' }) };
-    var msg = h('div', { class: 'muted', text: '' });
+    var msg = h('div', { class: 'idn', text: '' });
     var sortBtn = fieldButton('מיין לשדות', function(){
       var v = txt.value.trim(); if (v.length < 5) { msg.textContent = 'הכתב או הקלד קודם מה היה בביקור.'; return; }
       msg.textContent = 'ממיין…'; sortBtn.disabled = true;
@@ -122,7 +128,7 @@
     var file = h('input', { type: 'file', accept: 'image/*', style: 'margin:6px 0' });
     var kinds = [['מצלמה', '#2563eb', 'מ'], ['אינטרקום', '#16a34a', 'א'], ['חיישן', '#ea580c', 'ח'], ['לוח ראשי', '#7c3aed', 'ל'], ['נקודת רשת', '#0891b2', 'ר'], ['אחר', '#6b7280', '•']];
     var ks = h('select', {}, kinds.map(function(k, i){ return h('option', { value: i, text: k[0] }); })), lbl = h('input', { type: 'text', placeholder: 'תיוג, למשל חצר קדמית', maxlength: 40, style: 'flex:1' });
-    var cv = h('canvas', { style: 'width:100%;max-width:100%;border:1px solid #ccd;border-radius:10px;touch-action:manipulation;background:#fff' }), msg = h('div', { class: 'muted', text: 'בחר לקוח והעלה שרטוט או תמונה, ואז לחץ על המקום שבו נמצא הרכיב.' });
+    var cv = h('canvas', { style: 'width:100%;max-width:100%;border:1px solid #ccd;border-radius:10px;touch-action:manipulation;background:#fff' }), msg = h('div', { class: 'idn', text: 'בחר לקוח והעלה שרטוט או תמונה, ואז לחץ על המקום שבו נמצא הרכיב.' });
     var img = null, marks = [], ctx = cv.getContext('2d');
     function paint(){ if (!img) return; cv.width = img.width; cv.height = img.height; ctx.drawImage(img, 0, 0); var r = Math.max(14, img.width / 40); marks.forEach(function(m, i){ var k = kinds[m.t] || kinds[5]; ctx.fillStyle = k[1]; ctx.beginPath(); ctx.arc(m.x * img.width, m.y * img.height, r, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = 'bold ' + Math.round(r * 1.1) + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(k[2], m.x * img.width, m.y * img.height); if (m.l) { ctx.font = Math.round(r * .95) + 'px sans-serif'; var w = ctx.measureText(m.l).width + 10; ctx.fillStyle = 'rgba(255,255,255,.9)'; ctx.fillRect(m.x * img.width - w / 2, m.y * img.height + r + 2, w, r * 1.2); ctx.fillStyle = '#111'; ctx.fillText(m.l, m.x * img.width, m.y * img.height + r * 1.6 + 2); } }); }
     function loadData(u){ var i = new Image(); i.onload = function(){ img = i; paint(); }; i.src = u; }
@@ -137,39 +143,63 @@
     var d = fieldDialog('כלים חכמים'); if (!d) return; var b = d.box;
     var TABS = [['visit', 'תזכורות'], ['day', 'סוף יום'], ['rep', 'דוח ושרטוט'], ['risk', 'גבייה'], ['prof', 'רווחיות'], ['bk', 'גיבוי'], ['dev', 'מכשירים']], cur = 'visit';
     try { var sv = localStorage.getItem('cip-ideas-tab'); if (sv && TABS.some(function(t){ return t[0] === sv; })) cur = sv; } catch (e) {}
-    var bar = h('div', { class: 'fd-row', style: 'flex-wrap:wrap;gap:6px;margin:6px 0' }), body = h('div', {});
+    idCss(); var bar = h('div', { class: 'idtabs' }), body = h('div', {});
     var V = {
       visit: function(){
         var tm = tomorrowStr(), vs = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.due && t.due.slice(0, 10) === tm; }).sort(function(x, y){ return x.due < y.due ? -1 : 1; });
         body.append(sec('ביקורים מחר (' + vs.length + '): תזכורת בוואטסאפ'));
-        if (!vs.length) body.append(h('div', { class: 'muted', text: 'אין ביקורים מתוזמנים למחר.' }));
-        vs.forEach(function(t){ var l = visitLink(t); body.append(h('div', { class: 'fd-row' }, h('span', { text: t.due.slice(11, 16) + ' · ' + (t.clientId ? clientName(t.clientId) : t.clientName || '') + ' · ' + t.title }), l || h('span', { class: 'muted', text: 'אין טלפון ללקוח' }))); });
-        body.append(h('div', { class: 'muted', style: 'margin-top:12px', text: 'ציוד מומלץ וסיכון גבייה מופיעים בפרטי כל משימה. מעקב הצעות שלא נענו וחיפוש גלובלי קיימים ביועץ החכם ובכפתור החיפוש.' }));
+        if (!vs.length) body.append(h('div', { class: 'idn', text: 'אין ביקורים מתוזמנים למחר.' }));
+        vs.forEach(function(t){ var l = visitLink(t); body.append(h('div', { class: 'idc' }, h('span', { text: t.due.slice(11, 16) + ' · ' + (t.clientId ? clientName(t.clientId) : t.clientName || '') + ' · ' + t.title }), l || h('span', { class: 'muted', text: 'אין טלפון ללקוח' }))); });
+        body.append(h('div', { class: 'idn', text: 'ציוד מומלץ וסיכון גבייה מופיעים בפרטי כל משימה. מעקב הצעות שלא נענו וחיפוש גלובלי קיימים ביועץ החכם ובכפתור החיפוש.' }));
       },
-      day: function(){ var ed = endDayText(); body.append(sec('סיכום סוף יום'), h('pre', { style: 'white-space:pre-wrap;margin:0;font:inherit;background:rgba(0,0,0,.05);padding:8px;border-radius:10px', text: ed }), copyBtn(ed, 'העתק סיכום')); },
+      day: function(){ var ed = endDayText(); body.append(sec('סיכום סוף יום'), h('pre', { class: 'idpre', text: ed }), copyBtn(ed, 'העתק סיכום')); },
       rep: function(){ body.append(sec('דוח ביקור ושרטוט אתר'), h('div', { class: 'fd-row' }, fieldButton('דוח ביקור קולי', function(){ d.close(); voiceOpen(); }), fieldButton('שרטוט אתר', function(){ d.close(); sketchOpen(); }))); },
       risk: function(){
         var rk = Array.from(S.clients.values()).map(function(c){ return [c, riskOf(c)]; }).filter(function(x){ return x[1].lv !== 'low'; }).sort(function(x, y){ return y[1].open - x[1].open; }).slice(0, 12);
-        body.append(sec('סיכון גבייה (' + rk.length + ')')); if (!rk.length) body.append(h('div', { class: 'muted', text: 'אין לקוחות בסיכון כרגע.' })); rk.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x[0].name }), riskNode(x[0]))); });
+        body.append(sec('סיכון גבייה (' + rk.length + ')')); if (!rk.length) body.append(h('div', { class: 'idn', text: 'אין לקוחות בסיכון כרגע.' })); rk.forEach(function(x){ body.append(h('div', { class: 'idc' }, h('span', { text: x[0].name }), riskNode(x[0]))); });
       },
       prof: function(){
         var pj = Array.from(S.projects.values()).map(function(p){ var rev = projRev(p), cost = projCost(p); return { p: p, rev: rev, cost: cost, pf: rev - cost, mg: rev > 0 ? (rev - cost) / rev : null }; }).filter(function(x){ return x.rev > 0; }).sort(function(x, y){ return (x.mg == null ? 9 : x.mg) - (y.mg == null ? 9 : y.mg); }).slice(0, 12);
-        body.append(sec('רווחיות פרויקטים: תכנון מול ביצוע (לפני מע"מ)')); if (!pj.length) body.append(h('div', { class: 'muted', text: 'אין פרויקטים עם שורות.' })); pj.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x.p.name || x.p.title || 'פרויקט' }), h('span', { class: 'chip', style: 'background:' + (x.pf < 0 ? '#fecaca' : x.mg < .15 ? '#fde68a' : '#bbf7d0') + ';color:#1f2937', text: 'הצעה ' + money(x.rev) + ' · עלות ' + money(x.cost) + ' · רווח ' + money(x.pf) + ' (' + Math.round(x.mg * 100) + '%)' }))); });
+        body.append(sec('רווחיות פרויקטים: תכנון מול ביצוע (לפני מע"מ)')); if (!pj.length) body.append(h('div', { class: 'idn', text: 'אין פרויקטים עם שורות.' })); pj.forEach(function(x){ body.append(h('div', { class: 'idc' }, h('span', { text: x.p.name || x.p.title || 'פרויקט' }), h('span', { class: 'chip', style: 'background:' + (x.pf < 0 ? '#fecaca' : x.mg < .15 ? '#fde68a' : '#bbf7d0') + ';color:#1f2937', text: 'הצעה ' + money(x.rev) + ' · עלות ' + money(x.cost) + ' · רווח ' + money(x.pf) + ' (' + Math.round(x.mg * 100) + '%)' }))); });
       },
       bk: function(){
         var age = restoreAge(), rs = sget('restore-check');
-        body.append(sec('בדיקת שחזור גיבוי'), h('div', { class: 'muted', text: (rs && rs.at ? 'נבדק לפני ' + age + ' ימים. ' : 'טרם סומן שנבדק. ') + 'גיבוי שלא נבדק הוא לא גיבוי: פעם בחודש הורד את הגיבוי האחרון, פתח אותו בכלי השחזור וודא שהלקוחות והמשימות שם.' }), fieldButton('סימנתי: הגיבוי נבדק', function(){ sput('restore-check', 'restore-check', { at: Date.now() }); toast('נרשם. תזכורת הבאה בעוד 30 יום'); d.close(); }, 'ghost'));
+        body.append(sec('בדיקת שחזור גיבוי'), h('div', { class: 'idn', text: (rs && rs.at ? 'נבדק לפני ' + age + ' ימים. ' : 'טרם סומן שנבדק. ') + 'גיבוי שלא נבדק הוא לא גיבוי: פעם בחודש הורד את הגיבוי האחרון, פתח אותו בכלי השחזור וודא שהלקוחות והמשימות שם.' }), fieldButton('סימנתי: הגיבוי נבדק', function(){ sput('restore-check', 'restore-check', { at: Date.now() }); toast('נרשם. תזכורת הבאה בעוד 30 יום'); d.close(); }, 'ghost'));
       },
       dev: function(){
         var dl = devList(), me = 'dev-' + devId();
-        body.append(sec('מכשירים מחוברים (' + dl.length + ')')); if (!dl.length) body.append(h('div', { class: 'muted', text: 'המכשירים יופיעו אחרי שכל מכשיר יפתח את האפליקציה פעם אחת.' }));
-        dl.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x.name + (x.id === me ? ' · המכשיר הזה' : '') + ' · נראה ' + new Date(x.seen || 0).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (x.revoked ? ' · נותק' : '') }), (x.id === me || x.revoked) ? null : fieldButton('נתק', function(){ sput(x.id, 'device', { revoked: true }); toast('המכשיר ינותק ברגע שיפתח את האפליקציה'); d.close(); ideasOpen(); }, 'ghost'))); });
+        body.append(sec('מכשירים מחוברים (' + dl.length + ')')); if (!dl.length) body.append(h('div', { class: 'idn', text: 'המכשירים יופיעו אחרי שכל מכשיר יפתח את האפליקציה פעם אחת.' }));
+        dl.forEach(function(x){ body.append(h('div', { class: 'idc' }, h('span', { text: x.name + (x.id === me ? ' · המכשיר הזה' : '') + ' · נראה ' + new Date(x.seen || 0).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (x.revoked ? ' · נותק' : '') }), (x.id === me || x.revoked) ? null : fieldButton('נתק', function(){ sput(x.id, 'device', { revoked: true }); toast('המכשיר ינותק ברגע שיפתח את האפליקציה'); d.close(); ideasOpen(); }, 'ghost'))); });
       }
     };
     function draw(){ bar.textContent = ''; body.textContent = ''; TABS.forEach(function(t){ bar.append(h('button', { type: 'button', class: 'btn sm' + (t[0] === cur ? '' : ' ghost'), 'aria-pressed': String(t[0] === cur), text: t[1], on: { click: function(){ cur = t[0]; try { localStorage.setItem('cip-ideas-tab', cur); } catch (e) {} draw(); } } })); }); V[cur](); }
     b.append(bar, body); draw();
   }
   window.ideasOpen = ideasOpen;
+  /* רמזים בחלון יציאה מלקוח: סיכון גבייה, ציוד שתוכנן ושרטוט שמור */
+  window.ideaVisitHints = function(cid){
+    var box = h('div', { class: 'idv' }), c = S.clients.get(cid); idCss(); if (!c) return h('span');
+    box.append(riskNode(c));
+    var tk = Array.from(S.tasks.values()).filter(function(t){ return t.clientId === cid && !t.done; });
+    if (tk.length) box.append(h('span', { class: 'chip', style: 'background:#e0f2fe;color:#0b2a3f', text: 'ציוד: ' + gearFor(tk[0]).slice(0, 4).join(' · ') }));
+    var sk = sget('sketch-' + cid);
+    if (sk && sk.img) box.append(h('button', { type: 'button', class: 'btn sm ghost', text: 'שרטוט האתר', on: { click: function(){ var w = window.open(); if (w) { w.document.write('<img style="max-width:100%" src="' + sk.img + '">'); } } } }));
+    return box;
+  };
+  /* מיון ההכתבה לדוח מובנה, בתוך חלון סיכום הביקור */
+  window.ideaSortBtn = function(note, msg){
+    var bt = h('button', { type: 'button', class: 'btn sm ghost', text: 'מיין לדוח מובנה' });
+    bt.addEventListener('click', function(){
+      var v = note.value.trim(); if (v.length < 8) { msg.textContent = 'הכתב או כתוב קודם מה היה בביקור.'; return; }
+      msg.textContent = 'ממיין…'; bt.disabled = true;
+      var pr = 'מתקין מצלמות ואזעקות מתאר ביקור. מיין את הטקסט לארבעה שדות בעברית. אל תוסיף מידע שלא נאמר. החזר JSON בלבד: {"found":"מה נמצא","done":"מה בוצע","parts":"חלקים שהוחלפו","next":"מה נדרש להמשך"}. שדה ריק אם לא נאמר. הטקסט: ' + v;
+      window.claude.use('sample').then(function(sm){ return sm.json(pr, { modelTier: 'default', cache: false }); }).then(function(j){
+        var L = []; [['found', 'נמצא'], ['done', 'בוצע'], ['parts', 'חלקים'], ['next', 'להמשך']].forEach(function(k){ var x = String((j && j[k[0]]) || '').trim(); if (x) L.push(k[1] + ': ' + x); });
+        if (L.length) { note.value = L.join('\n'); msg.textContent = 'מוין. בדוק ותקן לפני השמירה.'; } else msg.textContent = 'לא הצלחתי למיין, הטקסט נשאר כמו שהוא.';
+      }, function(){ msg.textContent = 'המיון האוטומטי לא זמין כרגע.'; }).then(function(){ bt.disabled = false; });
+    });
+    return bt;
+  };
 
   /* ---------- 5. מצב לא מקוון ---------- */
   function offBar(){

@@ -320,8 +320,9 @@
     }
     start.addEventListener('change',paint);end.addEventListener('change',paint);st.addEventListener('change',paint);
     fieldSpeech(note,mic,msg,dlg);
-    box.append(h('h4',{text:fieldName(v.clientId)}),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
+    box.append(h('h4',{text:fieldName(v.clientId)}),(window.ideaVisitHints?window.ideaVisitHints(v.clientId):h('span')),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
     paint();
+    if(window.ideaSortBtn)note.after(window.ideaSortBtn(note,msg));
   }
   /* מסך סיכום ביקור אחד: כותרת, נתונים, סיכום הטכנאי ופעולות. נפתח בלחיצה על שורה ברשימה */
   function fieldDetailBody(v,dlg,after,back){
