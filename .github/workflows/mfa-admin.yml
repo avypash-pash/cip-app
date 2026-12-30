@@ -1,0 +1,24 @@
+name: ניהול אימות דו־שלבי
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status בדיקה | verify-email אימות האימייל | enable הפעלה בפרויקט | reset איפוס האימות (אם הטלפון אבד)'
+        type: choice
+        options: [status, verify-email, enable, reset]
+        default: status
+concurrency: mfa-admin
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install --prefix notify --no-audit --no-fund
+      - run: node notify/mfa-admin.mjs "$ACTION"
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          OWNER_UID: yCNMVCO9LpUBhpIspd65M7vdCRd2
+          ACTION: ${{ inputs.action }}
