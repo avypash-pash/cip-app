@@ -43,6 +43,7 @@
     if (vl) out.push(iRow('תזכורת ללקוח', [vl, t.remindedAt ? h('span', { class: 'muted', text: 'נשלחה ' + new Date(t.remindedAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) }) : null]));
     if (!t.done) { var g = gearFor(t); out.push(iRow('ציוד מומלץ', [h('span', { text: g.join(' · ') }), h('button', { class: 'btn sm ghost', type: 'button', text: 'העתק', on: { click: function(){ try { navigator.clipboard.writeText('ציוד ל' + t.title + ':\n- ' + g.join('\n- ')); toast('הרשימה הועתקה'); } catch (e) {} } } })])); }
     if (c) out.push(iRow('גבייה', [riskNode(c)]));
+    if (c && !t.done) out.push(iRow('תדריך', [h('button', { class: 'btn sm', type: 'button', text: 'תדריך AI לפני ביקור', on: { click: function(){ window.visitBrief(c.id); } } })]));
     return out;
   };
 
@@ -186,6 +187,7 @@
     var sk = sget('sketch-' + cid);
     if (sk && sk.img) box.append(h('button', { type: 'button', class: 'btn sm ghost', text: 'שרטוט האתר', on: { click: function(){ var w = window.open(); if (w) { w.document.write('<img style="max-width:100%" src="' + sk.img + '">'); } } } }));
     box.append(h('button', { type: 'button', class: 'btn sm', text: 'מילוי מהיר', on: { click: function(){ window.quickFill(cid); } } }));
+    box.append(h('button', { type: 'button', class: 'btn sm ghost', text: 'תדריך AI', on: { click: function(){ window.visitBrief(cid); } } }));
     return box;
   };
   /* מיון ההכתבה לדוח מובנה, בתוך חלון סיכום הביקור */

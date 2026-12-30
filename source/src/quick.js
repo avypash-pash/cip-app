@@ -76,7 +76,7 @@
     }
     sel.addEventListener('change', function(){ flush(); cur = sel.value; build(); });
     build();
-    b.append(h('div', { class: 'idc' }, h('div', { class: 'idh', text: 'לקוח' }), sel), st, holder, h('div', { class: 'fd-actions' }, fieldButton('סיום', function(){ d.close(); }, 'fd-primary')));
+    b.append(h('div', { class: 'idc' }, h('div', { class: 'idh', text: 'לקוח' }), sel, fieldButton('תדריך AI לפני ביקור', function(){ if (!sel.value) { toast('בחר לקוח'); return; } visitBrief(sel.value); }, 'ghost')), st, holder, h('div', { class: 'fd-actions' }, fieldButton('סיום', function(){ d.close(); }, 'fd-primary')));
     window.addEventListener('pagehide', flush);
   }
   var LBL = 'בתמונה תווית של ציוד אבטחה: מצלמה, מקליט NVR או DVR, או מרכזיית אזעקה. החזר JSON בלבד בצורה {"type":"סוג הציוד","model":"יצרן ודגם","serial":"מספר סידורי","mac":"כתובת MAC"}. אל תנחש: ערך לא קריא השאר ריק. התעלם מסיסמאות וקודים.';
@@ -99,6 +99,28 @@
       }, function(){ toast('הקריאה מהתמונה נכשלה'); });
     });
   }
+  /* תדריך AI לפני ביקור: מרכז היסטוריה, תקלות פתוחות, הערות וחובות לטקסט קצר */
+  function briefData(c){
+    var day = toDay(new Date()), tasks = Array.from(S.tasks.values()).filter(function(t){ return t.clientId === c.id; }).sort(function(a, b){ return (b.due || '') < (a.due || '') ? -1 : 1; });
+    var open = tasks.filter(function(t){ return !t.done; }).slice(0, 8).map(function(t){ return { מה: String(t.title || '').slice(0, 120), מועד: t.due ? String(t.due).slice(0, 16) : 'ללא', סטטוס: t.status || '' }; });
+    var done = tasks.filter(function(t){ return t.done; }).slice(0, 5).map(function(t){ return { מה: String(t.title || '').slice(0, 120), הושלם: t.doneAt ? toDay(new Date(t.doneAt)) : '' }; });
+    var work = (c.work || []).slice().sort(function(a, b){ return (b.at || '') < (a.at || '') ? -1 : 1; }).slice(0, 6).map(function(w){ return { תאריך: String(w.at || '').slice(0, 10), טקסט: String(w.text || '').slice(0, 400) }; });
+    var debts = openDebtOf(c.id).map(function(d){ return { נשאר: debtLeft(d), מועד: d.due || '', הערה: String(d.note || '').slice(0, 80) }; });
+    var reqs = []; try { if (typeof SR !== 'undefined' && c.cpToken) SR.list.forEach(function(r){ if (r.token === c.cpToken && r.status !== 'withdrawn' && r.status !== 'done') reqs.push({ בקשה: String(r.desc || '').slice(0, 200), סטטוס: r.status || '' }); }); } catch (e) {}
+    var pays = (c.payments || []).slice(-3).map(function(p){ return { סכום: Number(p.amount) || 0, תאריך: String(p.at || '').slice(0, 10) }; });
+    return { היום: day, לקוח: c.name || '', כתובת: c.address || '', מערכת: { מצלמות: c.cams || '', מקליט: c.recorder || '', הערות: String(c.sysNote || '').slice(0, 600) }, משימות_פתוחות: open, משימות_אחרונות_שהושלמו: done, הערות_ביקורים_קודמים: work, קריאות_שירות_פתוחות: reqs, חובות_פתוחים: debts, תשלומים_אחרונים: pays };
+  }
+  function visitBrief(cid){
+    var c = S.clients.get(cid); if (!c) { toast('בחר לקוח'); return; }
+    var d = fieldDialog('תדריך לפני ביקור'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var out = h('pre', { class: 'idpre', text: 'מכין תדריך…' }), data = briefData(c);
+    d.box.append(h('div', { class: 'idh', text: c.name || '' }), out, h('div', { class: 'fd-actions' }, fieldButton('העתק', function(){ try { navigator.clipboard.writeText(out.textContent); toast('הועתק'); } catch (e) {} }, 'ghost'), fieldButton('סגור', d.close, 'fd-primary')));
+    var pr = 'אתה עוזר לטכנאי אבטחה ואינסטלציה חלשה. הנה נתוני לקוח בפורמט JSON. כתוב תדריך קצר בעברית לפני ביקור, עד 8 שורות קצרות, בלי כותרות ארוכות, בסדר הזה: מצב כללי, תקלות או בקשות פתוחות, מה כדאי לבדוק, ציוד שכדאי לקחת, חוב פתוח אם יש, הערות חשובות מביקורים קודמים. השתמש רק במה שכתוב בנתונים. אם אין מידע על נושא, דלג עליו. אל תמציא. הנתונים: ' + JSON.stringify(data);
+    window.claude.use('sample').then(function(sm){ return sm(pr, { modelTier: 'default', cache: false }); }).then(function(r){
+      var t = String((r && r.text) || '').trim(); out.textContent = t || 'לא התקבל תדריך.';
+    }, function(){ out.textContent = 'התדריך האוטומטי לא זמין כרגע.\n\nמה שכן יש בנתונים:\n' + (data.משימות_פתוחות.map(function(x){ return '• ' + x.מה; }).join('\n') || 'אין משימות פתוחות') + (data.חובות_פתוחים.length ? '\nחוב פתוח: ' + money(data.חובות_פתוחים.reduce(function(t, x){ return t + x.נשאר; }, 0)) : ''); });
+  }
+  window.visitBrief = visitBrief;
   window.quickFill = quickFill;
   /* חלון קופץ כשפותחים הצעה ללקוח עם חוב */
   window.ideaDebtAsk = function(cid){

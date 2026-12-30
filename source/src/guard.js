@@ -129,4 +129,27 @@
       toast('המועד אושר, נוספה משימה והלקוח יראה את האישור'); close();
     } } });
   };
+  /* ---------- בדיקת תקינות הצעת מחיר לפני הפקה ---------- */
+  window.quoteCheck = function(){
+    var W = [], rows = Array.from(document.querySelectorAll('#qLines .qrow')), pos = 0, neg = 0, seen = {};
+    rows.forEach(function(r, i){
+      var dsc = (r.querySelector('.q-desc') || {}).value || '', qt = (r.querySelector('.q-qty') || {}).value, pr = Number((r.querySelector('.q-price') || {}).value) || 0, q = Number(qt), n = 'שורה ' + (i + 1) + (dsc.trim() ? ' (' + dsc.trim().slice(0, 25) + ')' : '');
+      if (!dsc.trim() && !pr) return;
+      if (dsc.trim() && !pr) W.push(n + ': אין מחיר');
+      if (qt === '' || !(q > 0)) W.push(n + ': כמות ריקה או אפס, תחושב כ־1');
+      if (pr * (q > 0 ? q : 1) > 100000) W.push(n + ': סכום גבוה מאוד, ' + money(pr * (q > 0 ? q : 1)));
+      var k = dsc.trim().toLowerCase(); if (k) { if (seen[k]) W.push(n + ': מופיעה פעמיים'); seen[k] = 1; }
+      var tot = pr * (q > 0 ? q : 1); if (tot < 0) neg += -tot; else pos += tot;
+    });
+    if (neg > 0 && pos > 0 && neg / pos > 0.25) W.push('הנחה גדולה: ' + Math.round(neg / pos * 100) + '% מסך הפריטים');
+    if (pos - neg <= 0 && rows.length) W.push('הסכום הכולל אפס או שלילי');
+    var v = Number((document.getElementById('qVat') || {}).value); if (isFinite(v) && v !== 0 && v !== 17 && v !== 18) W.push('מע״מ חריג: ' + v + '%');
+    return W;
+  };
+  window.quoteWarn = function(W, go){
+    var d = fieldDialog('בדוק לפני שליחה'); if (!d) return; idc();
+    d.box.append(h('div', { class: 'idn', text: 'נמצאו דברים שכדאי לבדוק בהצעה:' }));
+    W.forEach(function(x){ d.box.append(h('div', { class: 'idc' }, h('span', { text: x }))); });
+    d.box.append(h('div', { class: 'fd-actions' }, fieldButton('חזרה לתיקון', d.close, 'fd-primary'), fieldButton('המשך בכל זאת', function(){ d.close(); go(); }, 'ghost')));
+  };
 })();
