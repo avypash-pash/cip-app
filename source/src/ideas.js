@@ -135,29 +135,39 @@
 
   function ideasOpen(){
     var d = fieldDialog('כלים חכמים'); if (!d) return; var b = d.box;
-    /* ביקורים מחר */
-    var tm = tomorrowStr(), vs = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.due && t.due.slice(0, 10) === tm; }).sort(function(x, y){ return x.due < y.due ? -1 : 1; });
-    b.append(sec('תזכורות ללקוחות, ביקורים מחר (' + vs.length + ')'));
-    if (!vs.length) b.append(h('div', { class: 'muted', text: 'אין ביקורים מתוזמנים למחר.' }));
-    vs.forEach(function(t){ var l = visitLink(t); b.append(h('div', { class: 'fd-row' }, h('span', { text: t.due.slice(11, 16) + ' · ' + (t.clientId ? clientName(t.clientId) : t.clientName || '') + ' · ' + t.title }), l || h('span', { class: 'muted', text: 'אין טלפון ללקוח' }))); });
-    /* סיכום סוף יום */
-    var ed = endDayText(); b.append(sec('סיכום סוף יום'), h('pre', { style: 'white-space:pre-wrap;margin:0;font:inherit;background:rgba(0,0,0,.05);padding:8px;border-radius:10px', text: ed }), copyBtn(ed, 'העתק סיכום'));
-    /* פעולות */
-    b.append(sec('דוח ביקור ושרטוט'), h('div', { class: 'fd-row' }, fieldButton('דוח ביקור קולי', function(){ d.close(); voiceOpen(); }), fieldButton('שרטוט אתר', function(){ d.close(); sketchOpen(); })));
-    /* סיכון גבייה */
-    var rk = Array.from(S.clients.values()).map(function(c){ return [c, riskOf(c)]; }).filter(function(x){ return x[1].lv !== 'low'; }).sort(function(x, y){ return y[1].open - x[1].open; }).slice(0, 8);
-    b.append(sec('סיכון גבייה (' + rk.length + ')')); if (!rk.length) b.append(h('div', { class: 'muted', text: 'אין לקוחות בסיכון כרגע.' })); rk.forEach(function(x){ b.append(h('div', { class: 'fd-row' }, h('span', { text: x[0].name }), riskNode(x[0]))); });
-    /* רווחיות */
-    var pj = Array.from(S.projects.values()).map(function(p){ var rev = projRev(p), cost = projCost(p); return { p: p, rev: rev, cost: cost, pf: rev - cost, mg: rev > 0 ? (rev - cost) / rev : null }; }).filter(function(x){ return x.rev > 0; }).sort(function(x, y){ return (x.mg == null ? 9 : x.mg) - (y.mg == null ? 9 : y.mg); }).slice(0, 8);
-    b.append(sec('רווחיות פרויקטים: תכנון מול ביצוע (לפני מע"מ)')); if (!pj.length) b.append(h('div', { class: 'muted', text: 'אין פרויקטים עם שורות.' })); pj.forEach(function(x){ b.append(h('div', { class: 'fd-row' }, h('span', { text: x.p.name || x.p.title || 'פרויקט' }), h('span', { class: 'chip', style: 'background:' + (x.pf < 0 ? '#fecaca' : x.mg < .15 ? '#fde68a' : '#bbf7d0') + ';color:#1f2937', text: 'הצעה ' + money(x.rev) + ' · עלות ' + money(x.cost) + ' · רווח ' + money(x.pf) + ' (' + Math.round(x.mg * 100) + '%)' }))); });
-    /* בדיקת שחזור */
-    var age = restoreAge(), rs = sget('restore-check');
-    b.append(sec('בדיקת שחזור גיבוי'), h('div', { class: 'muted', text: (rs && rs.at ? 'נבדק לפני ' + age + ' ימים. ' : 'טרם סומן שנבדק. ') + 'גיבוי שלא נבדק הוא לא גיבוי: פעם בחודש הורד את הגיבוי האחרון, פתח אותו בכלי השחזור וודא שהלקוחות והמשימות שם.' }), fieldButton('סימנתי: הגיבוי נבדק', function(){ sput('restore-check', 'restore-check', { at: Date.now() }); toast('נרשם. תזכורת הבאה בעוד 30 יום'); d.close(); }, 'ghost'));
-    /* מכשירים */
-    var dl = devList(), me = 'dev-' + devId();
-    b.append(sec('מכשירים מחוברים (' + dl.length + ')')); if (!dl.length) b.append(h('div', { class: 'muted', text: 'המכשירים יופיעו אחרי שכל מכשיר יפתח את האפליקציה פעם אחת.' }));
-    dl.forEach(function(x){ b.append(h('div', { class: 'fd-row' }, h('span', { text: x.name + (x.id === me ? ' · המכשיר הזה' : '') + ' · נראה ' + new Date(x.seen || 0).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (x.revoked ? ' · נותק' : '') }), (x.id === me || x.revoked) ? null : fieldButton('נתק', function(){ sput(x.id, 'device', { revoked: true }); toast('המכשיר ינותק ברגע שיפתח את האפליקציה'); d.close(); ideasOpen(); }, 'ghost'))); });
-    b.append(h('div', { class: 'muted', style: 'margin-top:12px', text: 'מעקב הצעות שלא נענו וחיפוש גלובלי כבר קיימים: היועץ החכם במסך הבית וכפתור החיפוש.' }));
+    var TABS = [['visit', 'תזכורות'], ['day', 'סוף יום'], ['rep', 'דוח ושרטוט'], ['risk', 'גבייה'], ['prof', 'רווחיות'], ['bk', 'גיבוי'], ['dev', 'מכשירים']], cur = 'visit';
+    try { var sv = localStorage.getItem('cip-ideas-tab'); if (sv && TABS.some(function(t){ return t[0] === sv; })) cur = sv; } catch (e) {}
+    var bar = h('div', { class: 'fd-row', style: 'flex-wrap:wrap;gap:6px;margin:6px 0' }), body = h('div', {});
+    var V = {
+      visit: function(){
+        var tm = tomorrowStr(), vs = Array.from(S.tasks.values()).filter(function(t){ return !t.done && t.due && t.due.slice(0, 10) === tm; }).sort(function(x, y){ return x.due < y.due ? -1 : 1; });
+        body.append(sec('ביקורים מחר (' + vs.length + '): תזכורת בוואטסאפ'));
+        if (!vs.length) body.append(h('div', { class: 'muted', text: 'אין ביקורים מתוזמנים למחר.' }));
+        vs.forEach(function(t){ var l = visitLink(t); body.append(h('div', { class: 'fd-row' }, h('span', { text: t.due.slice(11, 16) + ' · ' + (t.clientId ? clientName(t.clientId) : t.clientName || '') + ' · ' + t.title }), l || h('span', { class: 'muted', text: 'אין טלפון ללקוח' }))); });
+        body.append(h('div', { class: 'muted', style: 'margin-top:12px', text: 'ציוד מומלץ וסיכון גבייה מופיעים בפרטי כל משימה. מעקב הצעות שלא נענו וחיפוש גלובלי קיימים ביועץ החכם ובכפתור החיפוש.' }));
+      },
+      day: function(){ var ed = endDayText(); body.append(sec('סיכום סוף יום'), h('pre', { style: 'white-space:pre-wrap;margin:0;font:inherit;background:rgba(0,0,0,.05);padding:8px;border-radius:10px', text: ed }), copyBtn(ed, 'העתק סיכום')); },
+      rep: function(){ body.append(sec('דוח ביקור ושרטוט אתר'), h('div', { class: 'fd-row' }, fieldButton('דוח ביקור קולי', function(){ d.close(); voiceOpen(); }), fieldButton('שרטוט אתר', function(){ d.close(); sketchOpen(); }))); },
+      risk: function(){
+        var rk = Array.from(S.clients.values()).map(function(c){ return [c, riskOf(c)]; }).filter(function(x){ return x[1].lv !== 'low'; }).sort(function(x, y){ return y[1].open - x[1].open; }).slice(0, 12);
+        body.append(sec('סיכון גבייה (' + rk.length + ')')); if (!rk.length) body.append(h('div', { class: 'muted', text: 'אין לקוחות בסיכון כרגע.' })); rk.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x[0].name }), riskNode(x[0]))); });
+      },
+      prof: function(){
+        var pj = Array.from(S.projects.values()).map(function(p){ var rev = projRev(p), cost = projCost(p); return { p: p, rev: rev, cost: cost, pf: rev - cost, mg: rev > 0 ? (rev - cost) / rev : null }; }).filter(function(x){ return x.rev > 0; }).sort(function(x, y){ return (x.mg == null ? 9 : x.mg) - (y.mg == null ? 9 : y.mg); }).slice(0, 12);
+        body.append(sec('רווחיות פרויקטים: תכנון מול ביצוע (לפני מע"מ)')); if (!pj.length) body.append(h('div', { class: 'muted', text: 'אין פרויקטים עם שורות.' })); pj.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x.p.name || x.p.title || 'פרויקט' }), h('span', { class: 'chip', style: 'background:' + (x.pf < 0 ? '#fecaca' : x.mg < .15 ? '#fde68a' : '#bbf7d0') + ';color:#1f2937', text: 'הצעה ' + money(x.rev) + ' · עלות ' + money(x.cost) + ' · רווח ' + money(x.pf) + ' (' + Math.round(x.mg * 100) + '%)' }))); });
+      },
+      bk: function(){
+        var age = restoreAge(), rs = sget('restore-check');
+        body.append(sec('בדיקת שחזור גיבוי'), h('div', { class: 'muted', text: (rs && rs.at ? 'נבדק לפני ' + age + ' ימים. ' : 'טרם סומן שנבדק. ') + 'גיבוי שלא נבדק הוא לא גיבוי: פעם בחודש הורד את הגיבוי האחרון, פתח אותו בכלי השחזור וודא שהלקוחות והמשימות שם.' }), fieldButton('סימנתי: הגיבוי נבדק', function(){ sput('restore-check', 'restore-check', { at: Date.now() }); toast('נרשם. תזכורת הבאה בעוד 30 יום'); d.close(); }, 'ghost'));
+      },
+      dev: function(){
+        var dl = devList(), me = 'dev-' + devId();
+        body.append(sec('מכשירים מחוברים (' + dl.length + ')')); if (!dl.length) body.append(h('div', { class: 'muted', text: 'המכשירים יופיעו אחרי שכל מכשיר יפתח את האפליקציה פעם אחת.' }));
+        dl.forEach(function(x){ body.append(h('div', { class: 'fd-row' }, h('span', { text: x.name + (x.id === me ? ' · המכשיר הזה' : '') + ' · נראה ' + new Date(x.seen || 0).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) + (x.revoked ? ' · נותק' : '') }), (x.id === me || x.revoked) ? null : fieldButton('נתק', function(){ sput(x.id, 'device', { revoked: true }); toast('המכשיר ינותק ברגע שיפתח את האפליקציה'); d.close(); ideasOpen(); }, 'ghost'))); });
+      }
+    };
+    function draw(){ bar.textContent = ''; body.textContent = ''; TABS.forEach(function(t){ bar.append(h('button', { type: 'button', class: 'btn sm' + (t[0] === cur ? '' : ' ghost'), 'aria-pressed': String(t[0] === cur), text: t[1], on: { click: function(){ cur = t[0]; try { localStorage.setItem('cip-ideas-tab', cur); } catch (e) {} draw(); } } })); }); V[cur](); }
+    b.append(bar, body); draw();
   }
   window.ideasOpen = ideasOpen;
 
