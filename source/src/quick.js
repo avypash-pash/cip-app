@@ -11,7 +11,7 @@
     return Array.from(S.debts.values()).filter(function(d){ return d.clientId === cid && debtLeft(d) > 0; });
   }
   function quickFill(cid){
-    var d = fieldDialog('מילוי מהיר'); if (!d) return; var b = d.box, timers = [], dirty = {}, cur = cid || '';
+    var d = fieldDialog('מילוי מהיר', true); if (!d) return; var b = d.box, timers = [], dirty = {}, cur = cid || '';
     if (window.ideaCss) window.ideaCss();
     var st = h('div', { class: 'idn', role: 'status', text: 'מה שמקלידים נשמר לבד.' });
     var sel = h('select', { 'aria-label': 'לקוח' }); sel.append(h('option', { value: '', text: 'בחר לקוח' }));
@@ -91,6 +91,26 @@
         holder.append(card('רישום מקדמה או תשלום חלקי', [h('div', { class: 'fd-grid' }, h('label', { text: 'שלב' }, stg), h('label', { text: 'סכום העסקה' }, base)), h('div', { class: 'fd-grid' }, h('label', { text: 'אחוז' }, pct), h('label', { text: 'סכום שנגבה' }, am)), nt, addB, sum, list, h('div', { class: 'idn', text: 'רישום בלבד. לא מופק שום מסמך. תשלום שנרשם סוגר משימת גבייה מתאימה.' })]));
         paintList();
       })();
+      /* תוספות ושינויים מההצעה */
+      (function(){
+        var ds = h('input', { type: 'text', maxlength: 100, placeholder: 'מה נוסף או שונה (מינוס = הורדה או זיכוי)', 'aria-label': 'תיאור התוספת' });
+        var qt = h('input', { type: 'number', step: 'any', inputmode: 'decimal', placeholder: 'כמות', 'aria-label': 'כמות' }); qt.value = '1';
+        var pr = h('input', { type: 'number', step: 'any', inputmode: 'decimal', placeholder: 'מחיר ליחידה לפני מע״מ', 'aria-label': 'מחיר ליחידה' });
+        var list = h('div'), sum = h('div', { class: 'fd-sub', role: 'status' });
+        function paintX(){
+          var cc = S.clients.get(cid2()) || c, ex = cc.extras || [], t = ex.reduce(function(a, x){ return a + x.qty * x.price * (1 + x.vat / 100); }, 0);
+          list.textContent = '';
+          ex.forEach(function(x){ list.append(h('div', { class: 'fd-sub', style: 'display:flex;gap:8px;align-items:center;justify-content:space-between' }, h('span', { text: new Date(x.at).toLocaleDateString('he-IL') + ' · ' + x.desc + ' · ' + x.qty + ' × ' + money(x.price) }), confirmBtn('הסר', function(){ window.extrasRemove(cid2(), x.id); paintX(); }, 'ghost'))); });
+          sum.textContent = ex.length ? 'סה"כ תוספות ' + money(Math.round(t * 100) / 100) + ' כולל מע"מ. סכום העסקה בכרטיס: ' + money(Number(cc.dealTotal) || 0) : 'עדיין לא נרשמו תוספות.';
+        }
+        var addB = fieldButton('הוסף תוספת', function(){
+          var q2 = Number(qt.value), p2 = Number(pr.value), t2 = ds.value.trim(); if (!t2 || !q2 || !p2) { toast('כתוב תיאור, כמות ומחיר'); return; }
+          flush(); var cc = S.clients.get(cid2()) || c; var g = window.extrasAdd(cid2(), { desc: t2, qty: q2, price: p2, vat: window.extrasVat(cc) });
+          toast('נוספה תוספת ' + money(g) + ' כולל מע"מ לעסקה'); ds.value = ''; pr.value = ''; qt.value = '1'; paintX();
+        }, 'fd-primary');
+        holder.append(card('תוספות ושינויים מההצעה', [ds, h('div', { class: 'fd-grid' }, h('label', { text: 'כמות' }, qt), h('label', { text: 'מחיר' }, pr)), addB, sum, list, fieldButton('הכנת טיוטת חשבונית', function(){ flush(); window.invProto(cid2()); }, 'ghost'), h('div', { class: 'idn', text: 'התוספת נכנסת לסכום העסקה ולרווחיות. לא מופק שום מסמך.' })]));
+        paintX();
+      })();
       var open = openDebtOf(c.id).filter(function(x){ return x.id !== debtId; }), olds = open.reduce(function(t, x){ return t + debtLeft(x); }, 0);
       holder.append(card('תשלום וגבייה', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצב' }, stS), h('label', { text: 'סכום' }, amt)), olds > 0 ? h('div', { class: 'chip', style: 'background:#fee2e2;color:#7f1d1d', text: 'חוב קודם פתוח: ' + money(olds) }) : null, h('div', { class: 'idn', text: 'רישום בלבד. לא מופק שום מסמך.' })]));
       /* פרטי מערכת */
@@ -116,7 +136,7 @@
       irAsk(LBL, file).then(function(r){
         r = r || {}; var v = { type: String(r.type || '').slice(0, 40), model: String(r.model || '').slice(0, 60), serial: String(r.serial || '').slice(0, 40), mac: String(r.mac || '').toUpperCase().replace(/[^0-9A-F:\-]/g, '').slice(0, 17) };
         if (!v.model && !v.serial && !v.mac) { toast('לא נמצאה תווית קריאה בתמונה'); return; }
-        var d = fieldDialog('נקרא מהתווית'); if (!d) return; var inps = {};
+        var d = fieldDialog('נקרא מהתווית', true); if (!d) return; var inps = {};
         function line(lab, k, ltr){ var i = h('input', { type: 'text', value: v[k], dir: ltr ? 'ltr' : 'rtl', 'aria-label': lab, placeholder: lab }); i.addEventListener('input', function(){ v[k] = i.value; }); inps[k] = i; return h('label', { text: lab }, i); }
         d.box.append(h('div', { class: 'idn', text: 'בדוק ותקן. ההוספה נשמרת בכרטיס הלקוח.' }), line('סוג ציוד', 'type'), line('יצרן ודגם', 'model', true), line('מספר סידורי', 'serial', true), line('כתובת MAC', 'mac', true),
           h('div', { class: 'fd-actions' }, fieldButton('הוסף לכרטיס', function(){
@@ -141,7 +161,7 @@
   }
   function visitBrief(cid){
     var c = S.clients.get(cid); if (!c) { toast('בחר לקוח'); return; }
-    var d = fieldDialog('תדריך לפני ביקור'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var d = fieldDialog('תדריך לפני ביקור', true); if (!d) return; if (window.ideaCss) window.ideaCss();
     var out = h('pre', { class: 'idpre', text: 'מכין תדריך…' }), data = briefData(c);
     d.box.append(h('div', { class: 'idh', text: c.name || '' }), out, h('div', { class: 'fd-actions' }, fieldButton('העתק', function(){ try { navigator.clipboard.writeText(out.textContent); toast('הועתק'); } catch (e) {} }, 'ghost'), fieldButton('סגור', d.close, 'fd-primary')));
     var pr = 'אתה עוזר לטכנאי אבטחה ואינסטלציה חלשה. הנה נתוני לקוח בפורמט JSON. כתוב תדריך קצר בעברית לפני ביקור, עד 8 שורות קצרות, בלי כותרות ארוכות, בסדר הזה: מצב כללי, תקלות או בקשות פתוחות, מה כדאי לבדוק, ציוד שכדאי לקחת, חוב פתוח אם יש, הערות חשובות מביקורים קודמים. השתמש רק במה שכתוב בנתונים. אם אין מידע על נושא, דלג עליו. אל תמציא. הנתונים: ' + JSON.stringify(data);

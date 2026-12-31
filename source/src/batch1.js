@@ -51,7 +51,7 @@
   window.netNextFree = function(list){ var base = null; (list || []).some(function(r){ if (ipOk(r.ip)) { base = r.ip.split('.').slice(0, 3).join('.'); return true; } return false; }); if (!base) return ''; var used = {}; list.forEach(function(r){ used[String(r.ip || '').trim()] = 1; }); for (var i = 2; i < 255; i++) { if (!used[base + '.' + i]) return base + '.' + i; } return ''; };
   window.netMap = function(cid){
     var c0 = S.clients.get(cid); if (!c0) { toast('בחר לקוח'); return; }
-    var d = fieldDialog('מפת רשת'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var d = fieldDialog('מפת רשת', true); if (!d) return; if (window.ideaCss) window.ideaCss();
     var list = (c0.net || []).map(function(x){ return Object.assign({}, x); }), body = h('div'), warn = h('div', { class: 'chip', style: 'background:#fee2e2;color:#7f1d1d', hidden: true, role: 'alert' }), hint = h('div', { class: 'fd-sub' }), tmr = null;
     function persist(){ var cc = S.clients.get(cid) || c0; save('clients', Object.assign({}, cc, { net: list })); }
     function sched(){ clearTimeout(tmr); tmr = setTimeout(persist, 900); }
@@ -77,7 +77,7 @@
   /* ---------- 5. היסטוריית בדיקות קבלה ---------- */
   window.handoverHist = function(cid){
     var c = S.clients.get(cid); if (!c) { toast('בחר לקוח'); return; }
-    var d = fieldDialog('בדיקות קבלה קודמות'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var d = fieldDialog('בדיקות קבלה קודמות', true); if (!d) return; if (window.ideaCss) window.ideaCss();
     var hs = (c.handovers || []).slice().reverse();
     d.box.append(h('div', { class: 'idh', text: c.name || '' }));
     if (!hs.length) d.box.append(h('div', { class: 'fd-sub', text: 'עדיין לא נשמרו בדיקות קבלה. הן נשמרות כשסוגרים ביקור ומסמנים את הרשימה.' }));

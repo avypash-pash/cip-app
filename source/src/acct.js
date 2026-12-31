@@ -366,5 +366,9 @@
   function acOpenDoc(type, c){
     setView('quote', false, function(){ acSet(type); if (c) { acFillClient(c.id); acRender(); } window.scrollTo(0, 0); });
   }
+  window.invDraft = function(cid, type, rows, pct){
+    var c = S.clients.get(cid); if (!c) return;
+    setView('quote', false, function(){ acSet(type); acFillClient(c.id); AC.rows = (rows || []).map(function(r){ return { desc: String(r.desc || ''), qty: Number(r.qty) || 1, price: Number(r.price) || 0 }; }); if (pct != null) AC.pct = Number(pct) || 0; acRender(); window.scrollTo(0, 0); });
+  };
   acRender();
 

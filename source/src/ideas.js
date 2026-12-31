@@ -93,7 +93,7 @@
   }
 
   function voiceOpen(){
-    var d = fieldDialog('דוח ביקור קולי'); if (!d) return; var b = d.box;
+    var d = fieldDialog('דוח ביקור קולי', true); if (!d) return; var b = d.box;
     var cs = Array.from(S.clients.values()).sort(function(x, y){ return String(x.name).localeCompare(String(y.name), 'he'); });
     var sel = h('select', { style: 'width:100%;margin:8px 0' }, h('option', { value: '', text: 'בחר לקוח' }), cs.map(function(c){ return h('option', { value: c.id, text: c.name }); }));
     var txt = h('textarea', { rows: 5, placeholder: 'הכתב או הקלד בחופשיות: מה נמצא, מה עשית, אילו חלקים הוחלפו, מה נדרש להמשך', style: 'width:100%' });
@@ -124,7 +124,7 @@
   }
 
   function sketchOpen(){
-    var d = fieldDialog('שרטוט אתר'); if (!d) return; var b = d.box;
+    var d = fieldDialog('שרטוט אתר', true); if (!d) return; var b = d.box;
     var cs = Array.from(S.clients.values()).sort(function(x, y){ return String(x.name).localeCompare(String(y.name), 'he'); });
     var sel = h('select', { style: 'width:100%;margin:8px 0' }, h('option', { value: '', text: 'בחר לקוח' }), cs.map(function(c){ return h('option', { value: c.id, text: c.name }); }));
     var file = h('input', { type: 'file', accept: 'image/*', style: 'margin:6px 0' });

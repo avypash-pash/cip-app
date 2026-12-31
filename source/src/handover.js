@@ -21,7 +21,7 @@
       'חיבור הרשת יציב והציוד לא מתנתק',
       'ספקי כוח וכבלים מסודרים ומקובעים' ] }
   ];
-  var BASE = ['הציוד והמספרים הסידוריים תועדו בכרטיס הלקוח (מילוי מהיר)', 'האתר נוקה והכלים נאספו'];
+  var BASE = ['הציוד והמספרים הסידוריים תועדו בכרטיס הלקוח (מילוי מהיר)', 'תוספות ושינויים מההצעה נרשמו בכרטיס הלקוח', 'האתר נוקה והכלים נאספו'];
   function sysText(c, note){
     var tk = Array.from(S.tasks.values()).filter(function(t){ return t.clientId === c.id && !t.done; }).map(function(t){ return t.title; }).join(' ');
     return [c.recorder, c.sysNote, c.cams ? 'מצלמות' : '', c.hasCams ? 'מצלמות' : '', tk, note].join(' ');

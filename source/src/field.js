@@ -121,10 +121,14 @@
     document.querySelectorAll('[data-fd-start]').forEach(function(el){el.textContent=fieldClock(Date.now()-Number(el.dataset.fdStart));});
   }
   function fieldButton(txt,fn,cls){return h('button',{class:'btn '+(cls||''),type:'button',text:txt,on:{click:fn}});}
-  function fieldDialog(title){
-    if(document.getElementById('fdDialog'))return null;
+  function fieldDialog(title,nested){
+    var did='fdDialog';
+    if(nested){
+      var ex=document.querySelectorAll('.askov');for(var xi=0;xi<ex.length;xi++){if(ex[xi].getAttribute('aria-label')===title)return null;}
+      did=['fdDialog','fdDialog2','fdDialog3'].filter(function(i){return !document.getElementById(i);})[0];if(!did)return null;
+    }else if(document.getElementById(did))return null;
     fieldCss();
-    var box=h('div',{class:'askbox invbox fd-dialog'}), dlg=h('div',{id:'fdDialog',class:'askov',role:'dialog','aria-modal':'true','aria-label':title},box);
+    var box=h('div',{class:'askbox invbox fd-dialog'}), dlg=h('div',{id:did,class:'askov',role:'dialog','aria-modal':'true','aria-label':title},box);
     var state={box:box,modal:dlg,stop:null,busy:false,close:function(){
       if(state.busy)return;
       if(state.stop)state.stop();
