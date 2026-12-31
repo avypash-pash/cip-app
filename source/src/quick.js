@@ -63,6 +63,34 @@
         else if (ex) save('debts', Object.assign({}, ex, { amount: 0 }));
       }
       stS.addEventListener('change', function(){ sched('pay', savePay); }); amt.addEventListener('input', function(){ sched('pay', savePay); });
+      /* רישום מקדמה או תשלום חלקי: אחוז מסכום העסקה או סכום ישיר */
+      (function(){
+        var base = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', placeholder: 'סכום העסקה', 'aria-label': 'סכום העסקה' }); base.value = c.dealTotal != null && c.dealTotal !== '' ? c.dealTotal : '';
+        var stg = h('select', { 'aria-label': 'שלב' }); ['מקדמה', 'אחרי התקנה', 'בסיום', 'אחר'].forEach(function(x){ stg.append(h('option', { value: x, text: x })); });
+        var pct = h('input', { type: 'number', min: '0', max: '100', step: 'any', inputmode: 'decimal', placeholder: 'אחוז', 'aria-label': 'אחוז מהעסקה' });
+        var am = h('input', { type: 'number', min: '0', step: 'any', inputmode: 'decimal', placeholder: 'סכום שנגבה', 'aria-label': 'סכום שנגבה' });
+        var nt = h('input', { type: 'text', maxlength: 100, placeholder: 'הערה (לא חובה)', 'aria-label': 'הערה' }), list = h('div'), sum = h('div', { class: 'fd-sub', role: 'status' });
+        pct.addEventListener('input', function(){ var b = Number(base.value) || 0, p = Number(pct.value) || 0; if (b > 0 && p > 0) am.value = Math.round(b * p) / 100; });
+        base.addEventListener('input', function(){ pct.dispatchEvent(new Event('input')); });
+        am.addEventListener('input', function(){ var b = Number(base.value) || 0, a = Number(am.value) || 0; pct.value = b > 0 && a > 0 ? Math.round(a / b * 1000) / 10 : ''; });
+        function paintList(){
+          var cc = S.clients.get(cid2()) || c, pays = (cc.payments || []).slice().sort(function(x, y){ return String(y.at).localeCompare(String(x.at)); }), paid = pays.reduce(function(t, x){ return t + (Number(x.amount) || 0); }, 0), dt = Number(cc.dealTotal) || 0;
+          list.textContent = '';
+          pays.slice(0, 6).forEach(function(x){ list.append(h('div', { class: 'fd-sub', style: 'display:flex;gap:8px;align-items:center;justify-content:space-between' }, h('span', { text: new Date(x.at).toLocaleDateString('he-IL') + ' · ' + (x.stage || 'תשלום') + ' · ' + money(x.amount) + (x.note ? ' · ' + x.note : '') }), confirmBtn('בטל', function(){ var c2 = S.clients.get(cid2()) || cc; save('clients', Object.assign({}, c2, { payments: (c2.payments || []).filter(function(y){ return y.id !== x.id; }) })); paintList(); }, 'ghost'))); });
+          sum.textContent = pays.length ? 'שולם עד כה ' + money(paid) + (dt > 0 ? ' · נשאר ' + money(Math.max(0, dt - paid)) + ' מתוך ' + money(dt) : '') : 'עדיין לא נרשמו תשלומים.';
+        }
+        var addB = fieldButton('רשום תשלום', function(){
+          var a = Number(am.value) || 0; if (a <= 0) { toast('הקלד אחוז וסכום עסקה, או סכום שנגבה'); return; }
+          flush(); var cc = S.clients.get(cid2()) || c, b = Number(base.value) || 0, p = Number(pct.value) || 0, note = nt.value.trim() || (p > 0 && b > 0 ? p + '% מתוך ' + money(b) : '');
+          var upd = { payments: (cc.payments || []).concat([{ id: newId(), amount: a, stage: stg.value, at: new Date().toISOString(), note: note }]) };
+          if ((cc.dealTotal == null || cc.dealTotal === '' || Number(cc.dealTotal) === 0) && b > 0) upd.dealTotal = b;
+          save('clients', Object.assign({}, cc, upd));
+          Array.from(S.tasks.values()).forEach(function(t){ if (!t.done && String(t.id).indexOf('ms-') === 0 && t.clientId === cc.id && String(t.title).indexOf('גבייה: ' + stg.value) === 0) save('tasks', Object.assign({}, t, { done: true, doneAt: Date.now() })); });
+          toast('נרשם תשלום ' + money(a)); am.value = ''; pct.value = ''; nt.value = ''; paintList();
+        }, 'fd-primary');
+        holder.append(card('רישום מקדמה או תשלום חלקי', [h('div', { class: 'fd-grid' }, h('label', { text: 'שלב' }, stg), h('label', { text: 'סכום העסקה' }, base)), h('div', { class: 'fd-grid' }, h('label', { text: 'אחוז' }, pct), h('label', { text: 'סכום שנגבה' }, am)), nt, addB, sum, list, h('div', { class: 'idn', text: 'רישום בלבד. לא מופק שום מסמך. תשלום שנרשם סוגר משימת גבייה מתאימה.' })]));
+        paintList();
+      })();
       var open = openDebtOf(c.id).filter(function(x){ return x.id !== debtId; }), olds = open.reduce(function(t, x){ return t + debtLeft(x); }, 0);
       holder.append(card('תשלום וגבייה', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצב' }, stS), h('label', { text: 'סכום' }, amt)), olds > 0 ? h('div', { class: 'chip', style: 'background:#fee2e2;color:#7f1d1d', text: 'חוב קודם פתוח: ' + money(olds) }) : null, h('div', { class: 'idn', text: 'רישום בלבד. לא מופק שום מסמך.' })]));
       /* פרטי מערכת */
