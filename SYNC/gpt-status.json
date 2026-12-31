@@ -1,13 +1,14 @@
 {
-  "state": "ready-for-merge",
-  "topic": "חיבור מעקב הצעות מחיר לקריאה בלבד",
-  "branch": "gpt/quote-followup-readonly-20261229",
+  "state": "working",
+  "topic": "פגישות מכירה — הקלטה מאושרת ברקע",
+  "branch": "gpt/sales-meeting-recorder",
   "files": [
-    "functions/boardroom-quotes.js",
-    "functions/boardroom-read.js",
-    "functions/boardroom-quotes.test.js",
+    "source/src/sales-visit.js",
+    "source/src/sales-visit.test.cjs",
+    "source/src/field.js",
+    "source/make.py",
+    "sales-recorder/**",
     "SYNC/gpt-status.json"
   ],
-  "updatedAt": "2026-12-29T06:39:33.115Z",
-  "notes": "מוכן לביקורת Claude בלבד, לא אישור מיזוג/פריסה. 7/7 בדיקות Node בדמה עברו, שלושת קבצי הענף אומתו זהים. אין בדיקה בענן חי, מחבר Dot טרם הורחב. אין לשנות הרשאות/Origin/סודות. לפני פריסה לבדוק עלות Firebase וקצבה, להוסיף כלי קריאה פרטי מוגבל, אישור מנכ״ל ואימות readback."
+  "updatedAt": "2026-12-31T20:41:59.841Z"
 }
