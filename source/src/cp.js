@@ -32,7 +32,7 @@
       .sort(function(a, b){ return (b.at || 0) - (a.at || 0); })
       .map(function(d){ return { t: cpStr((d.typeName || 'מסמך') + (d.number ? ' ' + d.number : '')), date: new Date(d.at || 0).toLocaleDateString('he-IL'), total: Number(d.total) || 0, url: d.url }; });
     var b = biz();
-    return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs, reqs: srMirror(c), slots: (window.slotsFree ? window.slotsFree() : []), flow: isSvc(c.status) ? [] : flStages(c).filter(function(x){ return x.k !== 'pay' && x.k !== 'meet'; }).map(function(x){ return { t: x.t, d: !!x.d }; }) };
+    return { clientName: cpStr(c.name), bizName: cpStr(b.name), bizPhone: cpStr(b.phone), bizEmail: cpStr(b.email), sections: secs, docs: docs, reqs: srMirror(c), slots: (window.slotsFree ? window.slotsFree() : []), guides: (window.guidesFor ? window.guidesFor(c) : []), flow: isSvc(c.status) ? [] : flStages(c).filter(function(x){ return x.k !== 'pay' && x.k !== 'meet'; }).map(function(x){ return { t: x.t, d: !!x.d }; }) };
   }
   function cpSigOf(d){ var x = JSON.stringify(d), a = 2166136261, b = 5381; for (var i = 0; i < x.length; i++) { var ch = x.charCodeAt(i); a = Math.imul(a ^ ch, 16777619) >>> 0; b = (Math.imul(b, 33) + ch) >>> 0; } return 'h' + x.length + '.' + a.toString(36) + b.toString(36); }
   var CP_CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';

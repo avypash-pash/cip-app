@@ -1286,6 +1286,20 @@ firebase/app/dist/esm/index.esm.js:
   }
   var sentFlag = false;
   var slotSent = false;
+  function guideCard(d){
+    var gs = (d.guides || []).filter(function(g){ return g && typeof g.t === 'string' && Array.isArray(g.s) && g.s.length; }).slice(0, 6);
+    if (!gs.length) return null;
+    var box = el('div', { class: 'card rq' }, el('h2', { text: 'מדריכים' }));
+    gs.forEach(function(g){
+      var ol = el('ol', { style: 'margin:8px 0 6px;padding-inline-start:22px;line-height:1.7' });
+      g.s.slice(0, 12).forEach(function(x){ ol.append(el('li', { text: String(x) })); });
+      var dt = el('details', { style: 'margin:8px 0;border-top:1px solid var(--line,#d5dde5);padding-top:8px' }, el('summary', { text: g.t, style: 'font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center' }), ol);
+      if (typeof g.u === 'string' && /^https:\/\//.test(g.u)) dt.append(el('a', { href: g.u, target: '_blank', rel: 'noopener noreferrer', text: 'מדריך רשמי של היצרן (באנגלית)', class: 'small' }));
+      if (typeof g.p === 'string' && /^https:\/\/app\.cip-pc\.com\/guides\//.test(g.p)) dt.append(el('div', {}, el('a', { href: g.p, target: '_blank', rel: 'noopener noreferrer', text: 'הורד כקובץ PDF', class: 'small' })));
+      box.append(dt);
+    });
+    return box;
+  }
   function slotCard(d){
     var sl = (d.slots || []).filter(function(s){ return s && /^[A-Za-z0-9]+$/.test(String(s.id || '')) && typeof s.l === 'string'; }).slice(0, 12);
     if (!sl.length) return null;
@@ -1483,7 +1497,7 @@ firebase/app/dist/esm/index.esm.js:
     });
     app.append(dc);
     printView(d);
-    var slc = slotCard(d); if (slc) app.append(slc);
+    var slc = slotCard(d); if (slc) app.append(slc); var gdc = guideCard(d); if (gdc) app.append(gdc);
     app.append(reqCard());
     app.append(el('div', { class: 'card' }, el('h2', { text: 'הורדת הנתונים' }), el('div', { class: 'empty', text: 'הקבצים כוללים את הסיסמאות. שמור אותם במקום בטוח.' }), el('div', { class: 'dl' }, el('button', { type: 'button', text: 'הורד PDF', on: { click: function(){ window.print(); } } }), el('button', { type: 'button', class: 'o', text: 'הורד Excel', on: { click: function(){ save(xlsx(d), 'פרטי-מערכות-' + (d.clientName || 'לקוח').replace(/[^0-9A-Za-z\u0590-\u05ff ]/g, '') + '.xlsx'); } } }))));
     app.append(el('div', { class: 'small', text: 'הדף הזה אישי. אל תשתף את הקישור עם אחרים.' }));

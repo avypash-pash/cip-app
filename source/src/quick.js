@@ -68,11 +68,12 @@
       /* פרטי מערכת */
       var cams = h('input', { type: 'number', min: '0', inputmode: 'numeric', placeholder: 'כמות מצלמות', 'aria-label': 'כמות מצלמות' }); cams.value = c.cams || '';
       var rec = h('input', { type: 'text', placeholder: 'מקליט או מותג', 'aria-label': 'מקליט או מותג', maxlength: 120 }); rec.value = c.recorder || '';
+      var br = h('select', { 'aria-label': 'מותג המערכת' }); [['', 'לא נבחר'], ['hikvision', 'Hikvision'], ['provision', 'Provision'], ['pima', 'פימה (Pima)'], ['visonic', 'ויזוניק (Visonic)']].forEach(function(o){ br.append(h('option', { value: o[0], text: o[1] })); }); br.value = c.brand || '';
       var sn = h('textarea', { rows: 2, placeholder: 'הערות על המערכת (בלי סיסמאות, אותן שומרים בכרטיס הלקוח)', 'aria-label': 'הערות מערכת' }); sn.value = c.sysNote || '';
-      function saveSys(cc){ var n = Number(cams.value) || 0; save('clients', Object.assign({}, cc, { cams: n, recorder: rec.value.trim(), sysNote: sn.value.trim(), hasCams: n > 0 ? true : cc.hasCams })); }
-      [cams, rec, sn].forEach(function(e){ e.addEventListener('input', function(){ sched('sys', saveSys); }); });
+      function saveSys(cc){ var n = Number(cams.value) || 0; save('clients', Object.assign({}, cc, { cams: n, recorder: rec.value.trim(), brand: br.value, sysNote: sn.value.trim(), hasCams: n > 0 ? true : cc.hasCams })); }
+      [cams, rec, sn].forEach(function(e){ e.addEventListener('input', function(){ sched('sys', saveSys); }); }); br.addEventListener('change', function(){ sched('sys', saveSys); });
       var scanB = fieldButton('צלם תווית ציוד', function(){ labelScan(cid2(), function(){ flush(); build(); }); }, 'ghost');
-      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB, fieldButton('מפת רשת וכתובות IP', function(){ flush(); window.netMap(cid2()); }, 'ghost'), fieldButton('בדיקות קבלה קודמות', function(){ window.handoverHist(cid2()); }, 'ghost')]));
+      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), h('label', { text: 'מותג המערכת (קובע אילו מדריכים הלקוח יראה בפורטל)' }, br), sn, scanB, fieldButton('מפת רשת וכתובות IP', function(){ flush(); window.netMap(cid2()); }, 'ghost'), fieldButton('בדיקות קבלה קודמות', function(){ window.handoverHist(cid2()); }, 'ghost')]));
     }
     sel.addEventListener('change', function(){ flush(); cur = sel.value; build(); });
     build();
