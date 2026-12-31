@@ -72,7 +72,7 @@
       function saveSys(cc){ var n = Number(cams.value) || 0; save('clients', Object.assign({}, cc, { cams: n, recorder: rec.value.trim(), sysNote: sn.value.trim(), hasCams: n > 0 ? true : cc.hasCams })); }
       [cams, rec, sn].forEach(function(e){ e.addEventListener('input', function(){ sched('sys', saveSys); }); });
       var scanB = fieldButton('צלם תווית ציוד', function(){ labelScan(cid2(), function(){ flush(); build(); }); }, 'ghost');
-      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB]));
+      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB, fieldButton('מפת רשת וכתובות IP', function(){ flush(); window.netMap(cid2()); }, 'ghost'), fieldButton('בדיקות קבלה קודמות', function(){ window.handoverHist(cid2()); }, 'ghost')]));
     }
     sel.addEventListener('change', function(){ flush(); cur = sel.value; build(); });
     build();

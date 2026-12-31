@@ -4328,7 +4328,7 @@ firebase/app/dist/esm/index.esm.js:
       ql.append(h('li', { class: 'task hmrow' },
         h('div', { class: 'hmmain' }, h('div', { class: 't-title', text: q.name + ' · ' + money(quoteTotals(q).total) }), h('div', { class: 'muted', text: 'נשלחה לפני ' + days + ' ימים · הצעה ' + q.number })),
         ph ? h('a', { class: 'btn sm', href: 'https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', text: 'וואטסאפ' }) : null,
-        h('button', { class: 'btn sm', type: 'button', text: 'אושרה', on: { click: function(){ approveQuote(q); } } }),
+        h('button', { class: 'btn sm', type: 'button', text: 'אושרה', on: { click: function(){ approveAsk(q); } } }),
         h('button', { class: 'btn sm ghost', type: 'button', text: 'נדחתה', on: { click: function(){ setQuoteStatus(q, 'lost'); } } })));
     });
     var ll = $('#hmLate'); ll.textContent = '';
@@ -5331,7 +5331,7 @@ firebase/app/dist/esm/index.esm.js:
     else if (q.status === 'lost') out.push(h('span', { class: 'chip', text: 'נדחתה' }));
     else {
       if (q.sentAt) out.push(h('span', { class: 'chip today', text: 'ממתינה לתשובה' }));
-      out.push(h('button', { class: 'btn sm', type: 'button', text: 'אושרה', on: { click: function(){ approveQuote(q); } } }));
+      out.push(h('button', { class: 'btn sm', type: 'button', text: 'אושרה', on: { click: function(){ approveAsk(q); } } }));
       out.push(h('button', { class: 'btn sm ghost', type: 'button', text: 'נדחתה', on: { click: function(){ setQuoteStatus(q, 'lost'); } } }));
     }
     return out;
@@ -9951,7 +9951,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
       function saveSys(cc){ var n = Number(cams.value) || 0; save('clients', Object.assign({}, cc, { cams: n, recorder: rec.value.trim(), sysNote: sn.value.trim(), hasCams: n > 0 ? true : cc.hasCams })); }
       [cams, rec, sn].forEach(function(e){ e.addEventListener('input', function(){ sched('sys', saveSys); }); });
       var scanB = fieldButton('צלם תווית ציוד', function(){ labelScan(cid2(), function(){ flush(); build(); }); }, 'ghost');
-      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB]));
+      holder.append(card('פרטי מערכת', [h('div', { class: 'fd-grid' }, h('label', { text: 'מצלמות' }, cams), h('label', { text: 'מקליט' }, rec)), sn, scanB, fieldButton('מפת רשת וכתובות IP', function(){ flush(); window.netMap(cid2()); }, 'ghost'), fieldButton('בדיקות קבלה קודמות', function(){ window.handoverHist(cid2()); }, 'ghost')]));
     }
     sel.addEventListener('change', function(){ flush(); cur = sel.value; build(); });
     build();
@@ -10275,12 +10275,135 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var cnt = h('div', { class: 'fd-sub', role: 'status' }), cont = fieldButton('', function(){
       var no = boxes.filter(function(b){ return !b.cb.checked; }).map(function(b){ return b.t; }), n = boxes.length - no.length, line;
       line = no.length ? 'בדיקות סיום: בוצעו ' + n + ' מתוך ' + boxes.length + '. לא נבדק: ' + no.join('; ') + '.' : 'בדיקות סיום: בוצעו כל ' + boxes.length + ' הבדיקות.';
+      try { var cc = S.clients.get(cid); if (cc) save('clients', Object.assign({}, cc, { handovers: (cc.handovers || []).concat([{ id: newId(), at: Date.now(), done: boxes.filter(function(b){ return b.cb.checked; }).map(function(b){ return b.t; }), missing: no }]).slice(-30) })); } catch (e) {}
       dlg.close(); go(line);
     }, 'fd-primary');
     function paint(){ var n = boxes.filter(function(b){ return b.cb.checked; }).length; cnt.textContent = 'סומנו ' + n + ' מתוך ' + boxes.length; cont.textContent = n === boxes.length ? 'בוצעו הכול, המשך ליציאה' : 'המשך בלי הבדיקות שלא סומנו'; }
     boxes.forEach(function(b){ b.cb.addEventListener('change', paint); });
     var acts = h('div', { class: 'fd-actions' }, cont, fieldButton('מילוי מהיר', function(){ if (window.quickFill) window.quickFill(cid); }, 'ghost'), fieldButton('חזרה', function(){ dlg.close(); }, 'ghost'));
     box.append(cnt, acts); paint();
+  };
+})();
+/* חילוץ משימות משיחה, מפת רשת, היסטוריית בדיקות קבלה */
+(function(){
+  function today(){ var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function parseJson(t){ t = String(t || ''); var a = t.indexOf('['), b = t.lastIndexOf(']'); if (a < 0 || b < a) return null; try { var r = JSON.parse(t.slice(a, b + 1)); return Array.isArray(r) ? r : null; } catch (e) { return null; } }
+  function clientSelect(cid){
+    var sel = h('select', { 'aria-label': 'לקוח' }, h('option', { value: '', text: 'ללא לקוח מסוים' }));
+    Array.from(S.clients.values()).sort(function(a, b){ return String(a.name || '').localeCompare(String(b.name || ''), 'he'); }).forEach(function(c){ sel.append(h('option', { value: c.id, text: c.name || c.id })); });
+    if (cid) sel.value = cid; return sel;
+  }
+
+  /* ---------- 1. חילוץ משימות והתחייבויות משיחת וואטסאפ ---------- */
+  window.waExtract = function(cid){
+    var d = fieldDialog('חילוץ משימות משיחה'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var sel = clientSelect(cid), ta = h('textarea', { rows: 7, maxlength: 12000, placeholder: 'הדבק כאן את השיחה מוואטסאפ', 'aria-label': 'השיחה' }), out = h('div'), st = h('div', { class: 'fd-sub', role: 'status' });
+    var go = fieldButton('חלץ משימות והבטחות', function(){
+      var txt = ta.value.trim(); if (txt.length < 15) { toast('הדבק שיחה'); return; }
+      st.textContent = 'קורא את השיחה…'; out.textContent = ''; go.disabled = true;
+      var pr = 'אתה עוזר לטכנאי אבטחה שעובד לבד. להלן שיחת וואטסאפ בינו לבין לקוח. התאריך היום: ' + today() + '. חלץ ממנה רק מה שבאמת נאמר, בלי להמציא: (1) משימות שהטכנאי צריך לבצע, (2) הבטחות או מועדים שהטכנאי נתן, (3) דברים שהלקוח התחייב לשלוח או לעשות. החזר JSON בלבד, מערך של אובייקטים עם השדות: kind (task או promise או client), title (עד 70 תווים, בעברית, בלשון פעולה), due (תאריך בפורמט YYYY-MM-DD רק אם נאמר מועד מפורש או יחסי כמו מחר או יום שלישי, אחרת מחרוזת ריקה). אל תכלול סיסמאות או קודים. אם אין כלום, החזר []. השיחה:\n' + txt.slice(0, 12000);
+      window.claude.use('sample').then(function(sm){ return sm(pr, { modelTier: 'default', cache: false }); }).then(function(r){
+        go.disabled = false; var arr = parseJson(r && r.text);
+        if (!arr) { st.textContent = 'לא הצלחתי לקרוא את התשובה. נסה שוב או קצר את השיחה.'; return; }
+        if (!arr.length) { st.textContent = 'לא נמצאו משימות או הבטחות בשיחה.'; return; }
+        st.textContent = 'סמן מה ליצור, אפשר לתקן טקסט ותאריך. מה שלא סימנת לא יישמר.';
+        var rows = arr.slice(0, 20).map(function(it){
+          var kind = it.kind === 'client' ? 'client' : it.kind === 'promise' ? 'promise' : 'task';
+          var cb = h('input', { type: 'checkbox', 'aria-label': 'ליצור' }); cb.checked = true;
+          var ti = h('input', { type: 'text', maxlength: 120, 'aria-label': 'כותרת' }); ti.value = String(it.title || '').slice(0, 120);
+          var di = h('input', { type: 'date', 'aria-label': 'מועד' }); if (/^\d{4}-\d{2}-\d{2}$/.test(String(it.due || ''))) di.value = it.due;
+          var lbl = kind === 'client' ? 'הלקוח התחייב' : kind === 'promise' ? 'הבטחתי' : 'משימה';
+          out.append(h('div', { class: 'idc' }, h('label', { style: 'display:flex;gap:8px;align-items:center' }, cb, h('span', { class: 'chip', text: lbl })), ti, di));
+          return { cb: cb, ti: ti, di: di, kind: kind };
+        });
+        out.append(fieldButton('צור את המסומנים', function(){
+          var c = sel.value ? S.clients.get(sel.value) : null, n = 0;
+          rows.forEach(function(r){
+            var t = r.ti.value.trim(); if (!r.cb.checked || !t) return;
+            if (r.kind === 'client') t = 'ממתין ללקוח: ' + t; else if (r.kind === 'promise') t = 'הבטחה: ' + t;
+            save('tasks', { id: newId(), title: t, clientId: c ? c.id : '', clientName: '', due: r.di.value || '', repeat: '', status: '', done: false, doneAt: null, createdAt: Date.now() }); n++;
+          });
+          toast(n ? 'נוצרו ' + n + ' משימות' : 'לא נבחר דבר'); if (n) d.close();
+        }, 'fd-primary'));
+      }, function(){ go.disabled = false; st.textContent = 'החילוץ האוטומטי לא זמין כרגע.'; });
+    }, 'fd-primary');
+    d.box.append(h('div', { class: 'idc' }, h('div', { class: 'idh', text: 'לקוח' }), sel), ta, go, st, out, h('div', { class: 'fd-sub', text: 'השיחה נשלחת ל-AI רק לצורך החילוץ ואינה נשמרת באפליקציה. אל תדביק סיסמאות.' }), h('div', { class: 'fd-actions' }, fieldButton('סגור', d.close, 'ghost')));
+  };
+
+  /* ---------- 3. מפת רשת ובדיקת התנגשות כתובות ---------- */
+  var IPRE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/;
+  function ipOk(v){ var m = IPRE.exec(String(v || '').trim()); return !!m && m.slice(1).every(function(x){ return Number(x) <= 255; }); }
+  window.netDupes = function(list){ var seen = {}, dup = {}; (list || []).forEach(function(r){ var ip = String(r.ip || '').trim(); if (!ip) return; if (seen[ip]) dup[ip] = true; seen[ip] = true; }); return dup; };
+  window.netNextFree = function(list){ var base = null; (list || []).some(function(r){ if (ipOk(r.ip)) { base = r.ip.split('.').slice(0, 3).join('.'); return true; } return false; }); if (!base) return ''; var used = {}; list.forEach(function(r){ used[String(r.ip || '').trim()] = 1; }); for (var i = 2; i < 255; i++) { if (!used[base + '.' + i]) return base + '.' + i; } return ''; };
+  window.netMap = function(cid){
+    var c0 = S.clients.get(cid); if (!c0) { toast('בחר לקוח'); return; }
+    var d = fieldDialog('מפת רשת'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var list = (c0.net || []).map(function(x){ return Object.assign({}, x); }), body = h('div'), warn = h('div', { class: 'chip', style: 'background:#fee2e2;color:#7f1d1d', hidden: true, role: 'alert' }), hint = h('div', { class: 'fd-sub' }), tmr = null;
+    function persist(){ var cc = S.clients.get(cid) || c0; save('clients', Object.assign({}, cc, { net: list })); }
+    function sched(){ clearTimeout(tmr); tmr = setTimeout(persist, 900); }
+    function check(){
+      var dup = window.netDupes(list), keys = Object.keys(dup);
+      warn.hidden = !keys.length; warn.textContent = keys.length ? 'כתובת כפולה: ' + keys.join(', ') + '. שני התקנים עם אותה כתובת יגרמו לניתוקים.' : '';
+      Array.from(body.querySelectorAll('.nrow')).forEach(function(el, i){ var ip = String(list[i].ip || '').trim(), bad = (ip && dup[ip]) || (ip && !ipOk(ip)); el.style.outline = bad ? '2px solid #dc2626' : ''; });
+      var nf = window.netNextFree(list); hint.textContent = nf ? 'כתובת פנויה הבאה באותה רשת: ' + nf : 'כתובות IP יופיעו בעמודת הכתובת. אין לרשום כאן סיסמאות.';
+    }
+    function mk(label, key, r, ph, ltr){ var i = h('input', { type: 'text', maxlength: 60, placeholder: ph, 'aria-label': label }); if (ltr) i.setAttribute('dir', 'ltr'); i.value = r[key] || ''; i.addEventListener('input', function(){ r[key] = i.value; check(); sched(); }); return i; }
+    function render(){
+      body.textContent = '';
+      list.forEach(function(r, idx){
+        body.append(h('div', { class: 'idc nrow' }, h('div', { class: 'fd-grid' }, h('label', { text: 'התקן' }, mk('התקן', 'name', r, 'מצלמה 1, מקליט, אינטרקום')), h('label', { text: 'כתובת IP' }, mk('כתובת IP', 'ip', r, '192.168.1.64', true))), h('div', { class: 'fd-grid' }, h('label', { text: 'פורט' }, mk('פורט', 'port', r, '80, 8000', true)), h('label', { text: 'VLAN' }, mk('VLAN', 'vlan', r, 'אם יש', true))), mk('הערה', 'note', r, 'הערה (למשל: מתג בארון, PoE פורט 3)'), confirmBtn('הסר', function(){ list.splice(idx, 1); persist(); render(); }, 'ghost')));
+      });
+      if (!list.length) body.append(h('div', { class: 'fd-sub', text: 'עדיין לא נרשמו התקנים ברשת של הלקוח.' }));
+      check();
+    }
+    d.box.append(h('div', { class: 'idh', text: c0.name || '' }), warn, hint, body, h('div', { class: 'fd-actions' }, fieldButton('הוסף התקן', function(){ list.push({ id: newId(), name: '', ip: window.netNextFree(list), port: '', vlan: '', note: '' }); render(); sched(); }, 'fd-primary'), fieldButton('סיום', function(){ clearTimeout(tmr); persist(); d.close(); }, 'ghost')));
+    render();
+  };
+
+  /* ---------- 5. היסטוריית בדיקות קבלה ---------- */
+  window.handoverHist = function(cid){
+    var c = S.clients.get(cid); if (!c) { toast('בחר לקוח'); return; }
+    var d = fieldDialog('בדיקות קבלה קודמות'); if (!d) return; if (window.ideaCss) window.ideaCss();
+    var hs = (c.handovers || []).slice().reverse();
+    d.box.append(h('div', { class: 'idh', text: c.name || '' }));
+    if (!hs.length) d.box.append(h('div', { class: 'fd-sub', text: 'עדיין לא נשמרו בדיקות קבלה. הן נשמרות כשסוגרים ביקור ומסמנים את הרשימה.' }));
+    hs.forEach(function(x){
+      var ok = !(x.missing && x.missing.length);
+      d.box.append(h('div', { class: 'idc' }, h('div', { class: 'idh', text: new Date(x.at).toLocaleString('he-IL') + ' · ' + (ok ? 'הכול נבדק' : 'חסרו ' + x.missing.length) }), h('div', { class: 'fd-sub', text: 'נבדקו ' + (x.done || []).length + ' מתוך ' + ((x.done || []).length + (x.missing || []).length) }), ok ? null : h('div', { class: 'idn', text: 'לא נבדק: ' + x.missing.join('; ') })));
+    });
+    d.box.append(h('div', { class: 'fd-actions' }, fieldButton('סגור', d.close, 'fd-primary')));
+  };
+})();
+/* אישור הצעת מחיר חלקי: סימון פריטים שאושרו */
+(function(){
+  window.approveAsk = function(q){
+    var cur = S.quotes.get(q.id) || q, rows = (cur.rows || []).filter(function(r){ return String(r.desc || '').trim(); });
+    if (rows.length < 2) { approveQuote(cur); return; }
+    var d = fieldDialog('אישור הצעה ' + (cur.number || '')); if (!d) { approveQuote(cur); return; } if (window.ideaCss) window.ideaCss();
+    var pct = Number(cur.vat) || 0, boxes = [], tot = h('div', { class: 'idh', role: 'status' }), sub = h('div', { class: 'fd-sub' });
+    d.box.append(h('div', { class: 'idh', text: cur.name || '' }), h('div', { class: 'fd-sub', text: 'הלקוח אישר הכול או רק חלק? בטל סימון של פריט שלא אושר, והוא יוסר מההצעה ומהעסקה.' }));
+    rows.forEach(function(r){
+      var cb = h('input', { type: 'checkbox', 'aria-label': r.desc }); cb.checked = true; boxes.push({ cb: cb, r: r });
+      d.box.append(h('label', { class: 'idc', style: 'display:flex;gap:10px;align-items:flex-start' }, cb, h('span', { style: 'flex:1' }, h('b', { text: r.desc }), h('div', { class: 'fd-sub', text: r.qty + ' × ' + money(r.price) + ' = ' + money(r.qty * r.price) }))));
+      cb.addEventListener('change', paint);
+    });
+    function paint(){
+      var on = boxes.filter(function(b){ return b.cb.checked; }), s = on.reduce(function(t, b){ return t + b.r.qty * b.r.price; }, 0);
+      tot.textContent = 'סה"כ לאישור: ' + money(Math.round(s * (1 + pct / 100) * 100) / 100) + (pct ? ' כולל מע"מ' : '');
+      sub.textContent = on.length === boxes.length ? 'כל הפריטים מאושרים' : (boxes.length - on.length === 1 ? 'יוסר פריט אחד' : 'יוסרו ' + (boxes.length - on.length) + ' פריטים');
+      ok.disabled = !on.length; ok.textContent = on.length === boxes.length ? 'אשר הכול' : 'אשר את המסומנים';
+    }
+    var ok = fieldButton('', function(){
+      var yes = boxes.filter(function(b){ return b.cb.checked; }).map(function(b){ return b.r; }), no = boxes.filter(function(b){ return !b.cb.checked; }).map(function(b){ return b.r; });
+      if (!yes.length) return;
+      if (no.length) {
+        var keep = (cur.rows || []).filter(function(r){ return no.indexOf(r) < 0; });
+        save('quotes', Object.assign({}, cur, { rows: keep, declinedRows: (cur.declinedRows || []).concat(no.map(function(r){ return { desc: r.desc, qty: r.qty, price: r.price }; })), partialAt: Date.now() }));
+      }
+      d.close(); approveQuote(S.quotes.get(cur.id) || cur);
+      if (no.length) toast('אושרה חלקית. ' + (no.length === 1 ? 'הוסר פריט אחד' : 'הוסרו ' + no.length + ' פריטים') + ' שלא אושרו.');
+    }, 'fd-primary');
+    d.box.append(tot, sub, h('div', { class: 'fd-actions' }, ok, fieldButton('ביטול', d.close, 'ghost'))); paint();
   };
 })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
@@ -12687,7 +12810,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var app = document.getElementById('app');
     var MORE = ['debts', 'tithe', 'pricelist', 'wk'];
     var NAV = [['home', 'ראשי', 'home'], ['tasks', 'משימות', 'tasks'], ['clients', 'לקוחות', 'users'], ['quote', 'חשבונות', 'doc'], ['projects', 'פרויקטים', 'folder'], ['more', 'עוד', 'menu']];
-    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['wk', 'עובדים', 'users'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['board', 'חדר הנהלה', 'users'], ['quick', 'מילוי מהיר', 'doc'], ['slots', 'חלונות לביקור', 'doc'], ['hist', 'היסטוריית שינויים', 'doc'], ['ideas', 'גבייה ורווחיות', 'doc'], ['settings', 'הגדרות', 'gear']];
+    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['wk', 'עובדים', 'users'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['board', 'חדר הנהלה', 'users'], ['quick', 'מילוי מהיר', 'doc'], ['slots', 'חלונות לביקור', 'doc'], ['hist', 'היסטוריית שינויים', 'doc'], ['wa', 'חילוץ משימות משיחה', 'doc'], ['ideas', 'גבייה ורווחיות', 'doc'], ['settings', 'הגדרות', 'gear']];
     function go(v, then){ setView(v, false, function(){ updBack(); window.scrollTo(0, 0); if (then) setTimeout(then, 80); }); }
     function focusIn(sel){ var el = $(sel); if (el) { try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) {} } }
     var ACT = [
@@ -12749,7 +12872,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     }
     var nav = h('nav', { id: 'bnav', 'aria-label': 'ניווט ראשי' }, NAV.map(function(n){
       return h('button', { type: 'button', 'data-nv': n[0], on: { click: function(){
-        if (n[0] === 'more') dial(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else go(m[0]); }]; }), 92, 'more');
+        if (n[0] === 'more') dial(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else if (m[0] === 'wa') { waExtract(); } else go(m[0]); }]; }), 92, 'more');
         else if (n[0] === 'search') { closeSheet(); $('#bSearch').click(); }
         else { closeSheet(); go(n[0]); }
       } } }, iconSvg(n[2]), h('span', { text: n[1] }));
@@ -12953,4 +13076,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261231-1104";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261231-1859";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

@@ -53,6 +53,7 @@
     var cnt = h('div', { class: 'fd-sub', role: 'status' }), cont = fieldButton('', function(){
       var no = boxes.filter(function(b){ return !b.cb.checked; }).map(function(b){ return b.t; }), n = boxes.length - no.length, line;
       line = no.length ? 'בדיקות סיום: בוצעו ' + n + ' מתוך ' + boxes.length + '. לא נבדק: ' + no.join('; ') + '.' : 'בדיקות סיום: בוצעו כל ' + boxes.length + ' הבדיקות.';
+      try { var cc = S.clients.get(cid); if (cc) save('clients', Object.assign({}, cc, { handovers: (cc.handovers || []).concat([{ id: newId(), at: Date.now(), done: boxes.filter(function(b){ return b.cb.checked; }).map(function(b){ return b.t; }), missing: no }]).slice(-30) })); } catch (e) {}
       dlg.close(); go(line);
     }, 'fd-primary');
     function paint(){ var n = boxes.filter(function(b){ return b.cb.checked; }).length; cnt.textContent = 'סומנו ' + n + ' מתוך ' + boxes.length; cont.textContent = n === boxes.length ? 'בוצעו הכול, המשך ליציאה' : 'המשך בלי הבדיקות שלא סומנו'; }
