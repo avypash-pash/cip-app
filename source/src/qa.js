@@ -23,7 +23,7 @@
     return { quoteId: q.id, number: q.number, dateText: new Date(q.date + 'T12:00').toLocaleDateString('he-IL'), validUntil: valid, validText: validText,
       bizName: b.name || '', bizPhone: b.phone || '', bizEmail: b.email || '', clientName: q.name || '',
       rows: (q.rows || []).filter(function(r){ return (r.desc || '').trim(); }).map(function(r){ return { desc: String(r.desc).slice(0, 300), qty: Number(r.qty) || 0, price: Number(r.price) || 0 }; }),
-      sub: t.sub, vatPct: t.pct, vat: t.vat, total: t.sub + t.vat, notes: String(q.notes || '').slice(0, 1500), updatedAt: Date.now() };
+      sub: t.sub, vatPct: t.pct, vat: t.vat, total: t.sub + t.vat, notes: String(window.msNotes ? window.msNotes(q) : (q.notes || '')).slice(0, 1500), updatedAt: Date.now() };
   }
   async function qaShare(q){
     var cur = S.quotes.get(q.id) || q, tok = cur.qaToken, d = qaSnap(cur);
