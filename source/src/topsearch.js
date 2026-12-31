@@ -3,9 +3,13 @@
   var b = document.getElementById('gSearchBox'), inp = document.getElementById('gSearch'), app = document.getElementById('app'); if (!b || !inp || !app) return;
   b.hidden = false; b.removeAttribute('hidden'); b.id = 'gSearchBox'; b.classList.add('tsBar');
   inp.placeholder = 'חיפוש מהיר: לקוח, טלפון, משימה, הצעה, חוב…';
-  app.insertBefore(b, app.firstChild);
+  var hd = app.querySelector('header.bar');
+  if (hd && hd.parentNode === app) app.insertBefore(b, hd.nextSibling); else app.insertBefore(b, app.firstChild);
+  function place(){ if (hd) b.style.top = (hd.getBoundingClientRect().height + 8 + (parseFloat(getComputedStyle(hd).top) || 0)) + 'px'; }
+  place(); window.addEventListener('resize', place); setTimeout(place, 600); setTimeout(place, 2000);
+  if (window.ResizeObserver && hd) new ResizeObserver(place).observe(hd);
   var st = document.createElement('style');
-  st.textContent = '#gSearchBox.tsBar{position:sticky;top:0;z-index:70;margin:0 0 10px;padding:8px 0 6px;background:var(--bg,#0b1f33);border:0;box-shadow:none}' +
+  st.textContent = '#gSearchBox.tsBar{position:sticky;top:0;z-index:35;margin:0 0 10px;padding:8px 0 6px;background:var(--bg,#0b1f33);border:0;box-shadow:none}' +
     '#gSearchBox.tsBar input{width:100%;box-sizing:border-box;min-height:46px;border-radius:14px;padding:0 14px;font:inherit}' +
     '#gSearchBox.tsBar #gRes{position:absolute;left:0;right:0;top:100%;max-height:62vh;overflow:auto;background:#fff;color:#0b2a3f;border:1px solid #c4cfd9;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.3);margin-top:2px}' +
     '#gSearchBox.tsBar #gRes:empty{display:none}#gSearchBox.tsBar #gRes h4{margin:8px 12px 2px;color:#5b6b78;font-size:.85rem}' +

@@ -7914,6 +7914,7 @@ firebase/app/dist/esm/index.esm.js:
     function checked(){var latest=S.settings.get(id);if(!latest||latest.kind!==FVIS.kind||latest.updatedAt!==v.updatedAt)throw new Error('הביקור השתנה ממכשיר אחר. סגור ופתח מחדש.');return latest;}
     async function commit(){
       if(dlg.busy)return;err.textContent='';if(dlg.stop)dlg.stop();
+      if(v.endAt==null&&window.handoverCheck&&!commit.ok&&String(note.value||'').trim().length>=3){window.handoverCheck(v.clientId,note.value,function(extra){commit.ok=true;dlg.stop=null;if(extra)note.value=(note.value.trim()+'\n'+extra).slice(0,2000);commit();});return;}
       var updated;
       try{updated=fieldFinish(checked(),readTime(start,initialStart),readTime(end,initialEnd),note.value,st.value,amount.value,Date.now());}
       catch(e){err.textContent=e.message;return;}
@@ -10203,9 +10204,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   var b = document.getElementById('gSearchBox'), inp = document.getElementById('gSearch'), app = document.getElementById('app'); if (!b || !inp || !app) return;
   b.hidden = false; b.removeAttribute('hidden'); b.id = 'gSearchBox'; b.classList.add('tsBar');
   inp.placeholder = 'חיפוש מהיר: לקוח, טלפון, משימה, הצעה, חוב…';
-  app.insertBefore(b, app.firstChild);
+  var hd = app.querySelector('header.bar');
+  if (hd && hd.parentNode === app) app.insertBefore(b, hd.nextSibling); else app.insertBefore(b, app.firstChild);
+  function place(){ if (hd) b.style.top = (hd.getBoundingClientRect().height + 8 + (parseFloat(getComputedStyle(hd).top) || 0)) + 'px'; }
+  place(); window.addEventListener('resize', place); setTimeout(place, 600); setTimeout(place, 2000);
+  if (window.ResizeObserver && hd) new ResizeObserver(place).observe(hd);
   var st = document.createElement('style');
-  st.textContent = '#gSearchBox.tsBar{position:sticky;top:0;z-index:70;margin:0 0 10px;padding:8px 0 6px;background:var(--bg,#0b1f33);border:0;box-shadow:none}' +
+  st.textContent = '#gSearchBox.tsBar{position:sticky;top:0;z-index:35;margin:0 0 10px;padding:8px 0 6px;background:var(--bg,#0b1f33);border:0;box-shadow:none}' +
     '#gSearchBox.tsBar input{width:100%;box-sizing:border-box;min-height:46px;border-radius:14px;padding:0 14px;font:inherit}' +
     '#gSearchBox.tsBar #gRes{position:absolute;left:0;right:0;top:100%;max-height:62vh;overflow:auto;background:#fff;color:#0b2a3f;border:1px solid #c4cfd9;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.3);margin-top:2px}' +
     '#gSearchBox.tsBar #gRes:empty{display:none}#gSearchBox.tsBar #gRes h4{margin:8px 12px 2px;color:#5b6b78;font-size:.85rem}' +
@@ -10214,6 +10219,69 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
   inp.addEventListener('keydown', function(e){ if (e.key === 'Enter') { var f = document.querySelector('#gRes button'); if (f) { e.preventDefault(); f.click(); } } });
   document.addEventListener('click', function(e){ if (!b.contains(e.target)) { var r = document.getElementById('gRes'); if (r && r.firstChild) { r.textContent = ''; } } }, true);
   inp.addEventListener('focus', function(){ if (inp.value.trim().length >= 2) inp.dispatchEvent(new Event('input')); });
+})();
+/* בדיקות מסירה לפני יציאה מלקוח: הרשימה נבנית לפי המערכות שרשומות אצל הלקוח ובדוח של הביקור */
+(function(){
+  var GROUPS = [
+    { id: 'cam', t: 'מצלמות והקלטה', re: /מצלמ|NVR|DVR|מקליט|hikvision|dahua|cctv|hik/i, items: [
+      'תמונה תקינה בכל המצלמות (ניקיון, זווית, פוקוס)',
+      'המקליט מקליט: נבדקה הקלטה שנשמרה והפעלה שלה בחזרה',
+      'שעה ותאריך נכונים במקליט',
+      'צפייה מרחוק עובדת בטלפון של הלקוח',
+      'הלקוח קיבל הסבר קצר: צפייה, הקלטות, שמירת קטע' ] },
+    { id: 'alm', t: 'אזעקה', re: /אזעק|מרכזיית|חיישן|סירנה|alarm|ax pro|פאראדוקס|paradox/i, items: [
+      'הפעלה וניתוק בקוד עובדים',
+      'כל החיישנים נבדקו (תנועה, דלת)',
+      'סירנה וצופר נבדקו',
+      'הלקוח יודע להפעיל ולנתק ומה לעשות באזעקת שווא' ] },
+    { id: 'ic', t: 'אינטרקום', re: /אינטרקום|פעמון|יחידת חוץ|מוניטור|דלת|intercom/i, items: [
+      'צלצול מהיחידה החיצונית מגיע לפנים',
+      'שמע ותמונה תקינים בשני הכיוונים',
+      'פתיחת דלת או שער עובדת',
+      'שעת ועוצמת צלצול הותאמו ללקוח' ] },
+    { id: 'net', t: 'רשת וחשמל', re: /מצלמ|NVR|DVR|מקליט|אזעק|אינטרקום|רשת|ראוטר|switch|poe/i, items: [
+      'חיבור הרשת יציב והציוד לא מתנתק',
+      'ספקי כוח וכבלים מסודרים ומקובעים' ] }
+  ];
+  var BASE = ['הציוד והמספרים הסידוריים תועדו בכרטיס הלקוח (מילוי מהיר)', 'האתר נוקה והכלים נאספו'];
+  function sysText(c, note){
+    var tk = Array.from(S.tasks.values()).filter(function(t){ return t.clientId === c.id && !t.done; }).map(function(t){ return t.title; }).join(' ');
+    return [c.recorder, c.sysNote, c.cams ? 'מצלמות' : '', c.hasCams ? 'מצלמות' : '', tk, note].join(' ');
+  }
+  window.handoverItems = function(cid, note){
+    var c = S.clients.get(cid) || { id: cid }, txt = sysText(c, note), out = [];
+    GROUPS.forEach(function(g){ if (g.re.test(txt)) out.push({ t: g.t, items: g.items }); });
+    out.push({ t: 'כללי', items: BASE });
+    return out;
+  };
+  /* go(extraNoteLine) נקרא כשממשיכים ליציאה. ביטול סוגר בלי להמשיך */
+  window.handoverCheck = function(cid, note, go){
+    var groups = window.handoverItems(cid, note); if (document.getElementById('hoDialog')) return;
+    var hbox = h('div', { class: 'askbox invbox fd-dialog' }), hov = h('div', { id: 'hoDialog', class: 'askov', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'בדיקות לפני יציאה', style: 'z-index:200' }, hbox);
+    var dlg = { box: hbox, close: function(){ hov.remove(); } };
+    hbox.append(h('div', { class: 'fd-row' }, h('h3', { text: 'בדיקות לפני יציאה' }), fieldButton('ביטול', function(){ dlg.close(); }, 'ghost')));
+    document.body.append(hov);
+    var box = dlg.box, boxes = [], c = S.clients.get(cid) || {};
+    var known = groups.length > 1;
+    box.append(h('h4', { text: c.name || '' }), h('div', { class: 'fd-sub', text: known ? 'הרשימה נבנתה לפי המערכת שרשומה אצל הלקוח ולפי הדוח שכתבת. סמן מה שבדקת.' : 'לא מצאתי פרטי מערכת אצל הלקוח, לכן זו רשימה כללית. אפשר להוסיף פרטי מערכת במילוי מהיר.' }));
+    groups.forEach(function(g){
+      var sec = h('div', { style: 'margin:10px 0' }, h('b', { text: g.t }));
+      g.items.forEach(function(it){
+        var cb = h('input', { type: 'checkbox', 'aria-label': it }); boxes.push({ cb: cb, t: it });
+        sec.append(h('label', { class: 'fd-check', style: 'display:flex;gap:8px;align-items:flex-start;margin:6px 0' }, cb, h('span', { text: it })));
+      });
+      box.append(sec);
+    });
+    var cnt = h('div', { class: 'fd-sub', role: 'status' }), cont = fieldButton('', function(){
+      var no = boxes.filter(function(b){ return !b.cb.checked; }).map(function(b){ return b.t; }), n = boxes.length - no.length, line;
+      line = no.length ? 'בדיקות סיום: בוצעו ' + n + ' מתוך ' + boxes.length + '. לא נבדק: ' + no.join('; ') + '.' : 'בדיקות סיום: בוצעו כל ' + boxes.length + ' הבדיקות.';
+      dlg.close(); go(line);
+    }, 'fd-primary');
+    function paint(){ var n = boxes.filter(function(b){ return b.cb.checked; }).length; cnt.textContent = 'סומנו ' + n + ' מתוך ' + boxes.length; cont.textContent = n === boxes.length ? 'בוצעו הכול, המשך ליציאה' : 'המשך בלי הבדיקות שלא סומנו'; }
+    boxes.forEach(function(b){ b.cb.addEventListener('change', paint); });
+    var acts = h('div', { class: 'fd-actions' }, cont, fieldButton('מילוי מהיר', function(){ if (window.quickFill) window.quickFill(cid); }, 'ghost'), fieldButton('חזרה', function(){ dlg.close(); }, 'ghost'));
+    box.append(cnt, acts); paint();
+  };
 })();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
@@ -12885,4 +12953,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261230-2247";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="261231-1104";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>

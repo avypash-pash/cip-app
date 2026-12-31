@@ -311,6 +311,7 @@
     function checked(){var latest=S.settings.get(id);if(!latest||latest.kind!==FVIS.kind||latest.updatedAt!==v.updatedAt)throw new Error('הביקור השתנה ממכשיר אחר. סגור ופתח מחדש.');return latest;}
     async function commit(){
       if(dlg.busy)return;err.textContent='';if(dlg.stop)dlg.stop();
+      if(v.endAt==null&&window.handoverCheck&&!commit.ok&&String(note.value||'').trim().length>=3){window.handoverCheck(v.clientId,note.value,function(extra){commit.ok=true;dlg.stop=null;if(extra)note.value=(note.value.trim()+'\n'+extra).slice(0,2000);commit();});return;}
       var updated;
       try{updated=fieldFinish(checked(),readTime(start,initialStart),readTime(end,initialEnd),note.value,st.value,amount.value,Date.now());}
       catch(e){err.textContent=e.message;return;}
