@@ -30,8 +30,11 @@
     "source/src/sales-visit.test.cjs",
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionJob.java",
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionPolicy.java",
-    "sales-recorder/tests/RetentionPolicyTest.java"
+    "sales-recorder/tests/RetentionPolicyTest.java",
+    "manifest.webmanifest",
+    "sw.js",
+    "source/src/sales-share.test.cjs"
   ],
-  "updatedAt": "2027-01-01T13:20:27.183Z",
-  "notes": "ענף ביקורת חדש מ-main, ענף 0.2 המקורי נשמר; אין מיזוג או פריסה. חלופת העברת קבצים ממתינה לאישור."
+  "updatedAt": "2027-01-01T13:22:20.445Z",
+  "notes": "בחירת מנכ״ל: Web Share Target. במכשיר נשמרת מחיקה לאחר קבלת התמלול ובכל מקרה מדיניות תפוגה; אין אינטרנט במקליט. אין מיזוג/פריסה."
 }
