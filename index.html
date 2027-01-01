@@ -10686,6 +10686,32 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     paint();
   };
 })();
+/* תפריט "עוד" מקובץ לפי נושאים, גולל, במקום עמודת כפתורים ארוכה */
+(function(){
+  var GROUPS = [
+    ['עבודה יומית', ['מסלול היום', 'מילוי מהיר', 'חלונות לביקור', 'חילוץ משימות משיחה']],
+    ['הצעות ומכירות', ['מיקוד לסגירת הצעות', 'מחירונים', 'מוצרים', 'מדריכים ללקוח']],
+    ['כסף', ['גבייה', 'גבייה ורווחיות', 'מעשרות']],
+    ['ניהול', ['חדר הנהלה', 'עובדים', 'היסטוריית שינויים', 'הגדרות']]
+  ];
+  var ICO = { 'מסלול היום': 'pin', 'מילוי מהיר': 'list', 'חלונות לביקור': 'clock', 'חילוץ משימות משיחה': 'tasks', 'מיקוד לסגירת הצעות': 'doc', 'מחירונים': 'pdf', 'מוצרים': 'box', 'מדריכים ללקוח': 'eye', 'גבייה': 'coin', 'גבייה ורווחיות': 'coin', 'מעשרות': 'heart', 'חדר הנהלה': 'users', 'עובדים': 'users', 'היסטוריית שינויים': 'copy', 'הגדרות': 'gear' };
+  window.moreMenu = function(items, host){
+    var cur = document.getElementById('sheetOv'), was = cur && cur.getAttribute('data-k') === 'more';
+    if (cur) { cur.remove(); document.documentElement.classList.remove('dialOpen', 'moreOpen'); } if (was) return;
+    var by = {}, used = {}; items.forEach(function(it){ by[it[0]] = it; });
+    var groups = GROUPS.map(function(g){ return [g[0], g[1].filter(function(n){ return by[n]; }).map(function(n){ used[n] = 1; return by[n]; })]; });
+    var rest = items.filter(function(it){ return !used[it[0]]; }); if (rest.length) groups.push(['אחר', rest]);
+    var ov = h('div', { id: 'sheetOv', role: 'dialog', 'aria-label': 'עוד', 'data-k': 'more', on: { click: function(ev){ if (ev.target === ov) ov.remove(); } } });
+    var sh = h('div', { class: 'sh', style: 'max-height:78vh;overflow-y:auto;overscroll-behavior:contain' }, h('div', { class: 'sht', text: 'עוד' }));
+    groups.forEach(function(g){
+      if (!g[1].length) return;
+      sh.append(h('div', { style: 'font-size:.82rem;font-weight:700;color:#5b6b7c;margin:14px 4px 6px' , text: g[0] }), h('div', { class: 'shg' }, g[1].map(function(it){
+        return h('button', { type: 'button', on: { click: function(){ ov.remove(); it[2](); } } }, iconSvg(ICO[it[0]] || it[1] || 'doc'), h('span', { text: it[0] }));
+      })));
+    });
+    ov.append(sh); (host || document.getElementById('app') || document.body).append(ov);
+  };
+})();
   /* ---------- עובדים: כניסה/יציאה, תעריף שעתי, חישוב תשלום ---------- */
   var WK = { edit: null, wedit: null, res: null };
   (function(){
@@ -13152,7 +13178,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     }
     var nav = h('nav', { id: 'bnav', 'aria-label': 'ניווט ראשי' }, NAV.map(function(n){
       return h('button', { type: 'button', 'data-nv': n[0], on: { click: function(){
-        if (n[0] === 'more') dial(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else if (m[0] === 'wa') { waExtract(); } else if (m[0] === 'guides') { guidesOpen(); } else if (m[0] === 'route') { routeOpen(); } else go(m[0]); }]; }), 92, 'more');
+        if (n[0] === 'more') window.moreMenu(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else if (m[0] === 'wa') { waExtract(); } else if (m[0] === 'guides') { guidesOpen(); } else if (m[0] === 'route') { routeOpen(); } else go(m[0]); }]; }));
         else if (n[0] === 'search') { closeSheet(); $('#bSearch').click(); }
         else { closeSheet(); go(n[0]); }
       } } }, iconSvg(n[2]), h('span', { text: n[1] }));
@@ -13356,4 +13382,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="261231-2127";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="270101-1142";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
