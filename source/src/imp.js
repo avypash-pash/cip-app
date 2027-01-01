@@ -121,7 +121,8 @@
       }
       var pend = Array.from(S.products.values()).filter(impZero).length;
       if (res.quotes) { toast(res.quotes + ' טיוטות הצעה חדשות מסיכום פגישה'); try { qdModal(); } catch (e) {} }
-      else if (res.files || res.changed.length || (manual && pend)) impModal(res);
+      else if (res.added.length || res.changed.length || (manual && (pend || res.files))) impModal(res);
+      else if (!manual && res.bad) toast(res.bad + ' קבצי חשבונית לא נקלטו: פורמט לא נתמך');
       else if (manual) toast(res.bad ? 'אין חשבוניות חדשות (' + res.bad + ' קבצים לא תקינים)' : 'אין חשבוניות ספקים חדשות');
     } catch (e) {
       if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'קליטת החשבוניות נכשלה');
@@ -162,6 +163,15 @@
     var b = $('#bImp'); if (b) b.addEventListener('click', function(){ var mn = $('#menu'); if (mn) mn.open = false; impRun(true); });
     var started = false, go = function(){ if (started) return; started = true; setTimeout(function(){ impRun(false); }, 1500); };
     var seen = false; try { seen = localStorage.getItem('cip-gd') === '1'; } catch (e) {}
+    /* בדיקה חוזרת גם כשהמערכת נשארת פתוחה, בלי להפריע באמצע הקלדה או כשחלון אחר פתוח */
+    var last = Date.now(), typing = function(){ var a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+    var again = function(){
+      if (document.hidden || IMP.busy || Date.now() - last < 600000) return;
+      if (!(window.GDRV && window.GDRV.has()) || typing()) return;
+      if (document.querySelector('[id$="Dlg"]:not([hidden]),dialog[open]')) return;
+      last = Date.now(); impRun(false);
+    };
+    setInterval(again, 60000); document.addEventListener('visibilitychange', again); window.addEventListener('cip-drive-ok', again);
     if (window.GDRV && window.GDRV.has()) go();
     else if (seen) document.addEventListener('click', function f(){ document.removeEventListener('click', f, true); go(); }, true);
   })();
