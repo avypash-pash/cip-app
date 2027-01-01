@@ -2,7 +2,7 @@
 // No live Firebase, real customers, or external accounting calls.
 const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
 const files=x=>fs.readFileSync(path.join(__dirname,x),'utf8');
-const field=files('field.js'),one=files('oneclick.js'),fb=files('fb.js');
+const sales=files('sales-visit.js'),field=files('field.js'),one=files('oneclick.js'),fb=files('fb.js');
 const bridge=fb.slice(fb.indexOf('function oneDocId('),fb.indexOf('window.FBX = {'));
 const now=new Date(2026,11,27,12).getTime(), visitId='cip-field-visit-test1', cid='client1';
 const root='owners/demo/';
@@ -32,7 +32,7 @@ function fixture(){
     for(const [op,ref,value] of writes){calls.push({op,ref,value});db.set(ref,op==='set'?value:{...db.get(ref),...value});}
     return result;
  }, setTimeout,clearTimeout};
- vm.createContext(ctx);vm.runInContext(field+'\n'+one+'\n'+bridge,ctx);
+ vm.createContext(ctx);vm.runInContext(sales+'\n'+field+'\n'+one+'\n'+bridge,ctx);
  const run=(r=req(),derive=state=>ctx.onePlan(state,r))=>ctx.oneCommit(r,derive);
  const get=(s)=>db.get(s);
  return {ctx,db,calls,pending,run,get,txCount:()=>txCount};
@@ -63,6 +63,10 @@ function fixture(){
  await assert.rejects(mismatch.run(),/תשלום אחר/);assert.equal(mismatch.calls.length,0);
  // No payment without the explicit checkbox.
  let nopay=fixture();await nopay.run(req(false));assert.equal(nopay.get(root+'clients/'+cid).payments.length,1);assert.equal(nopay.get(root+'settings/'+visitId).pay,undefined);
+ // Sales outcome is owner-reported and never creates a task or payment by itself.
+ let sv=fixture();sv.get(root+'settings/'+visitId).visitPurpose='sales';let sr=req(false);sr.report.st='none';sr.report.amt=null;sr.report.salesOutcome='followup';sr.work=false;sr.install=false;sr.warranty=false;sr.taskIds=[];sr.gear=[];sr.projectId='';sr.follow=null;sr.draft=null;
+ await sv.run(sr);assert.equal(sv.get(root+'settings/'+visitId).salesOutcome,'followup');assert.equal(sv.get(root+'tasks/one-follow-'+visitId),undefined);assert.equal(sv.get(root+'clients/'+cid).payments.length,1);
+ let invalid=fixture();await assert.rejects(invalid.run(sr),/תוצאת פגישה/);assert.equal(invalid.calls.length,0);
  // Existing warranty, terms and date are preserved.
  let warranty=fixture(), w=warranty.get(root+'clients/'+cid);w.installDate='2025-01-01';w.warMonths=36;w.hasSvc=false;
  await warranty.run(req(false));assert.equal(warranty.get(root+'clients/'+cid).installDate,'2025-01-01');assert.equal(warranty.get(root+'clients/'+cid).warMonths,36);assert.equal(warranty.get(root+'clients/'+cid).hasSvc,false);

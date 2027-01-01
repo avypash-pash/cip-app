@@ -357,3 +357,23 @@ exports.portalSetPw = onCall({ region: REGION, secrets: [PORTAL_KEY], maxInstanc
 
 // Standalone private boardroom reader; no change to existing exports.
 exports.boardRead = require('./boardroom-read').registerBoardRead({ admin, owner: OWNER_UID, region: REGION, claudeSecret: CLAUDE_KEY, model: CLAUDE.quick });
+
+
+// Sales recordings: isolated callable, same owner authentication; fail closed if MFA status is unknown.
+exports.salesTranscribe = require('./sales-transcribe').registerSalesTranscribe({
+  onCall,HttpsError,region:REGION,secret:GEMINI_KEY,key:()=>val(GEMINI_KEY),enabled:()=>process.env.CIP_SALES_AUDIO_ENABLED==='true',
+  guard:async req=>{await guard(req);if(mfaHealth!=='ok')throw new HttpsError('unavailable','לא ניתן לאמת את מצב האבטחה. נסה שוב מאוחר יותר.');}
+});
+
+// Sales-specific text route: re-filter even edited/manual text before provider contact.
+exports.salesAnalyze = require('./sales-transcribe').registerSalesAnalyze({
+  onCall,HttpsError,region:REGION,secrets:[GEMINI_KEY,CLAUDE_KEY],
+  guard:async req=>{await guard(req);if(mfaHealth!=='ok')throw new HttpsError('unavailable','לא ניתן לאמת את מצב האבטחה. נסה שוב מאוחר יותר.');},
+  analyze:async (messages,system)=>{
+    const ck=val(CLAUDE_KEY),gk=val(GEMINI_KEY);
+    let err;
+    if(ok(ck)){try{return await callClaude(ck,messages,{system},[]);}catch(e){err=e;}}
+    if(ok(gk)){try{return await callGemini(gk,messages,system,[]);}catch(e){err=e;}}
+    throw err||new Error('AI unavailable');
+  }
+});

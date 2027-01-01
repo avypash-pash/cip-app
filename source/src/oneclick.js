@@ -10,10 +10,11 @@
     if(v.oneApplied)return {already:true,result:v.oneApplied};
     oneAssert(v.updatedAt===req.expectedAt,'הביקור השתנה. פתח מחדש ובדוק את הדיווח.');
     oneAssert(v.endAt==null||v.oneEligible===true,'ביקור ישן: אין לבצע עדכונים חוזרים באופן אוטומטי.');
-    var u=fieldFinish(v,req.report.startAt,req.report.endAt,req.report.note,req.report.st,req.report.amt,req.now);
+    var u=svSalesOutcome(fieldFinish(v,req.report.startAt,req.report.endAt,req.report.note,req.report.st,req.report.amt,req.now),req.report.salesOutcome);
     oneAssert(req.workDay===toDay(new Date(u.endAt)),'תאריך העבודה אינו תקין.');
     var visit={startAt:u.startAt,endAt:u.endAt,note:u.note,st:u.st,amt:u.amt,updatedAt:u.updatedAt,oneEligible:true},
       client={}, tasks=Object.create(null), services=Object.create(null), project=null,followup=null,actions=['הביקור נשמר'],payment=false;
+    if(u.visitPurpose==='sales'&&typeof u.salesOutcome==='string')visit.salesOutcome=u.salesOutcome;
     oneAssert(!v.pay,'בדיווח זה כבר מסומן תשלום שנרשם; פתח את כרטיס הלקוח לבדיקה.');
     var taskIds=oneArr(req.taskIds);oneAssert(taskIds.length<=20&&new Set(taskIds).size===taskIds.length,'בחר עד 20 משימות שונות.');
     taskIds.forEach(function(id){
@@ -94,13 +95,14 @@
     if(req.mode==='report'&&v.oneApplied)return {already:true,result:v.oneApplied};
     oneAssert(v.updatedAt===req.expectedAt,'הביקור השתנה. פתח אותו מחדש.');
     if(req.mode==='report'&&v.endAt!=null)return {already:true,result:{actions:['הדיווח כבר נשמר']}};
-    var u=fieldFinish(v,req.report.startAt,req.report.endAt,req.report.note,req.report.st,req.report.amt,req.now);
+    var u=svSalesOutcome(fieldFinish(v,req.report.startAt,req.report.endAt,req.report.note,req.report.st,req.report.amt,req.now),req.report.salesOutcome);
     var patch={startAt:u.startAt,endAt:u.endAt,note:u.note,st:u.st,amt:u.amt,updatedAt:u.updatedAt};
+    if(u.visitPurpose==='sales'&&typeof u.salesOutcome==='string')patch.salesOutcome=u.salesOutcome;
     if(v.endAt==null)patch.oneEligible=true;
     return {already:false,visit:patch,client:{},tasks:{},services:{},result:{actions:['הדיווח נשמר בלבד']}};
   }
   function oneReportRequest(original,updated,mode){
-    return {visitId:original.id,clientId:original.clientId,expectedAt:original.updatedAt,report:{startAt:updated.startAt,endAt:updated.endAt,note:updated.note,st:updated.st,amt:updated.amt},now:Date.now(),taskIds:[],mode:mode};
+    return {visitId:original.id,clientId:original.clientId,expectedAt:original.updatedAt,report:{startAt:updated.startAt,endAt:updated.endAt,note:updated.note,st:updated.st,amt:updated.amt,...(updated.visitPurpose==='sales'&&typeof updated.salesOutcome==='string'?{salesOutcome:updated.salesOutcome}:{})},now:Date.now(),taskIds:[],mode:mode};
   }
   async function oneSaveReport(original,updated,mode){
     if(!repo)return fieldStore(Object.assign({},updated,{oneEligible:original.endAt==null||original.oneEligible===true}));
@@ -117,7 +119,7 @@
     var d={id:oneDraftKey(original.id),kind:'cip-one-draft-v1',clientId:original.clientId,visitId:original.id,expectedAt:original.updatedAt,report:r.report,updatedAt:Date.now()};
     return fieldStore(d);
   }
-  function oneReview(original,updated,parent){
+  function oneReview(original,updated,parent,salesDraft){
     if(document.getElementById('oneDialog'))return;
     var c=S.clients.get(original.clientId);
     if(!c){toast('כרטיס הלקוח אינו זמין');return;}
@@ -134,6 +136,7 @@
       next=check('צור משימת המשך',false), title=h('input',{type:'text',maxlength:160,placeholder:'כותרת המשימה','aria-label':'כותרת משימת המשך'}), due=h('input',{type:'datetime-local','aria-label':'מועד משימת המשך'}),
       project=h('select',{'aria-label':'פרויקט לסגירה'}), draft=h('select',{'aria-label':'סוג טיוטה'}), net=h('input',{type:'number',min:'0.01',step:'any',max:'100000000',placeholder:'מחיר לפני מע״מ (רשות)','aria-label':'סכום טיוטה לפני מע״מ'}),
       tasks=[],gear=[],taskBox=h('div',{class:'fd-picker'}),gearBox=h('div',{class:'fd-picker'});
+    if(original.visitPurpose==='sales'&&salesDraft&&typeof salesDraft.title==='string')title.value=salesDraft.title.trim().slice(0,160);
     var norm=function(t){return String(t||'').replace(/\s+/g,' ').trim().toLocaleLowerCase('he-IL');};
     var reportText=norm(updated.note);
     Array.from(S.tasks.values()).filter(function(t){return t.clientId===c.id&&!t.done;}).forEach(function(t){
@@ -148,7 +151,7 @@
     project.append(h('option',{value:'',text:'ללא שינוי בפרויקט'}));
     Array.from(S.projects.values()).filter(function(p){return p.clientId===c.id&&p.status!=='הסתיים';}).forEach(function(p){project.append(h('option',{value:p.id,text:'סיים: '+(p.name||'פרויקט')}));});
     draft.append(h('option',{value:'',text:'ללא טיוטה'}),h('option',{value:'305',text:'טיוטת חשבונית מס'}),h('option',{value:'quote',text:'טיוטת הצעת מחיר'}));
-    draft.value=updated.st==='inv'?'305':updated.st==='quote'?'quote':'';
+    draft.value=original.visitPurpose==='sales'?'':updated.st==='inv'?'305':updated.st==='quote'?'quote':'';
     var submit=fieldButton('אשר ועדכן הכל',commit,'fd-primary'), only=fieldButton(original.endAt==null?'שמור דיווח בלבד':'סגור ללא עדכון',reportOnly,'ghost'), offline=fieldButton('שמור טיוטת דיווח ללא חיבור',saveOffline,'ghost'), back=fieldButton('חזרה לדיווח',close,'ghost');offline.hidden=original.endAt!=null;
     var canPay=updated.st==='paid'&&!original.pay&&(original.endAt==null||original.oneEligible===true);
     function paint(){warranty.input.disabled=true;warranty.input.checked=install.input.checked&&!oneDoneStatus(c.status);title.disabled=due.disabled=!next.input.checked;net.disabled=!draft.value;}
@@ -157,7 +160,7 @@
       h('b',{text:fieldName(c.id)}),h('div',{class:'fd-sub',text:'משך '+fieldClock(updated.endAt-updated.startAt)+' · '+fieldStatus(updated.st)}),h('div',{class:'fd-card fd-note',text:updated.note}),
       section('כרטיס לקוח',[work.node,install.node,warranty.node]),section('סגור רק משימות שבוצעו',taskBox.children.length?taskBox:h('div',{class:'fd-sub',text:'אין משימות פתוחות משויכות'})),
       section('ציוד שהותקן',gear.length?gearBox:h('div',{class:'fd-sub',text:'אין ציוד פתוח ברשימת הלקוח'})),section('פרויקט',project),
-      section('המשך טיפול',[next.node,title,due]),
+      section('המשך טיפול',[next.node,title,due,salesDraft&&title.value?h('div',{class:'fd-sub',text:'טיוטת AI בלבד. סמן יצירת משימה ובחר מועד כדי לאשר.'}):h('span',{hidden:true})]),
       section('תשלום ומסמך',[canPay?pay.node:h('div',{class:'fd-sub',text:'לא יירשם תשלום אוטומטית. ניתן לטפל בתשלומים בכרטיס הלקוח.'}),draft,net,h('div',{class:'fd-sub',text:'המחיר לפני מע״מ אינו נגזר מהתשלום. טיוטה בלבד, ללא הפקה. בדוק חשבוניות קיימות.'})]),
       h('div',{class:'fd-sub',text:'העדכונים העסקיים נשמרים יחד רק בחיבור לשרת. פורטל הלקוח ממשיך להסתנכרן במנגנון הקיים; לא נשלחת הודעה אוטומטית.'}),error,submit,only,offline);
     function locked(v){busy=v;submit.disabled=only.disabled=offline.disabled=back.disabled=v;}
@@ -176,7 +179,7 @@
     async function commit(){
       if(busy)return;error.textContent='';
       if(!repo||!window.FBX||typeof FBX.oneCommit!=='function'){error.textContent='נדרש חיבור לשרת ולגרסת OneClick. אפשר לשמור דיווח בלבד ולהשלים בהמשך.';return;}
-      var chosen=tasks.filter(function(t){return t.input.checked;}), pr=project.value&&S.projects.get(project.value), req={visitId:original.id,clientId:c.id,expectedAt:original.updatedAt,report:{startAt:updated.startAt,endAt:updated.endAt,note:updated.note,st:updated.st,amt:updated.amt},now:Date.now(),workDay:toDay(new Date(updated.endAt)),
+      var chosen=tasks.filter(function(t){return t.input.checked;}), pr=project.value&&S.projects.get(project.value), req={visitId:original.id,clientId:c.id,expectedAt:original.updatedAt,report:{startAt:updated.startAt,endAt:updated.endAt,note:updated.note,st:updated.st,amt:updated.amt,...(updated.visitPurpose==='sales'&&typeof updated.salesOutcome==='string'?{salesOutcome:updated.salesOutcome}:{})},now:Date.now(),workDay:toDay(new Date(updated.endAt)),
         work:work.input.checked,install:install.input.checked,warranty:warranty.input.checked,clientStatus:String(c.status||''),payment:canPay&&pay.input.checked,taskIds:chosen.map(function(t){return t.id;}),taskTitles:Object.create(null),serviceNotes:Object.create(null),gear:gear.filter(function(g){return g.input.checked;}).map(function(g){return {index:g.index,text:g.text};}),projectId:pr?pr.id:'',projectName:pr?String(pr.name||''):'',
         follow:next.input.checked?{title:title.value,due:due.value}:null,draft:draft.value?{type:draft.value,net:String(net.value).trim()===''?null:Number(net.value)}:null};
       if(project.value&&!pr){error.textContent='הפרויקט אינו זמין';return;}
@@ -210,3 +213,4 @@
     }
     toast('טיוטה בלבד; בדוק לפני הפקה');
   }
+

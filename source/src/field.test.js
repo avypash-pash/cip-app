@@ -6,6 +6,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const code=fs.readFileSync(path.join(__dirname,'field.js'),'utf8');
 const ev=fs.readFileSync(path.join(__dirname,'ev.js'),'utf8');
+const sales=fs.readFileSync(path.join(__dirname,'sales-visit.js'),'utf8');
 class El {
   constructor(tag,attrs={}) {
     this.tagName=tag;this.children=[];this.parentNode=null;this.events={};this.dataset={};this.attrs={};this._text='';this.value='';this.disabled=false;this.checked=false;this.hidden=false;this.maxLength=-1;this.style={};
@@ -27,6 +28,7 @@ class El {
 function all(e,p){return (p(e)?[e]:[]).concat(e.children.flatMap(x=>all(x,p)));}
 function find(e,p){const r=all(e,p)[0];assert.ok(r,'element missing');return r;}
 const today=new Date(2026,11,27,12).getTime(), local=new Map(), calls=[], notes=[];
+class TestDate extends Date { constructor(...args){super(...(args.length?args:[today]));} static now(){return today;} }
 const root=new El('document'), body=new El('body'), head=new El('head');root.append(head,body);
 const legacyPanel=new El('div',{id:'hmEVp'}), legacyBox=new El('div',{id:'hmEV'});legacyPanel.append(legacyBox);body.append(legacyPanel);
 const S={settings:new Map(),clients:new Map([['a',{id:'a',name:'לקוח א',visits:[{id:'old',at:today-10000,st:'inv',note:'ישן'}],payments:[{id:'p',amount:75}]}],['b',{id:'b',name:'לקוח ב'}]])};
@@ -34,7 +36,7 @@ const oldClient=JSON.stringify(S.clients.get('a'));
 let position={coords:{latitude:32.08,longitude:34.8,accuracy:15}}, deny=false;
 const geo={getCurrentPosition(ok,fail){deny?fail({code:1}):ok(position);}};
 const localStorage={getItem:k=>local.get(k)||null,setItem:(k,v)=>local.set(k,String(v))};
-const ctx={console,S,repo:null,LS:'field-board-v1',localStorage,window:{},navigator:{geolocation:geo},
+const ctx={console,Date:TestDate,S,repo:null,LS:'field-board-v1',localStorage,window:{},navigator:{geolocation:geo},
  document:{head,body,createElement:tag=>new El(tag),getElementById:id=>all(root,x=>x.id===id)[0]||null,querySelectorAll:q=>q==='[data-fd-start]'?all(root,x=>x.dataset.fdStart):[],addEventListener(){}},
  h:(tag,attrs,...children)=>{let e=new El(tag,attrs);e.append(...children);return e;},
  toast:t=>notes.push(t),newId:(()=>{let c=0;return ()=>String(++c)})(),
@@ -45,7 +47,7 @@ const ctx={console,S,repo:null,LS:'field-board-v1',localStorage,window:{},naviga
  confirmBtn:(label,fn)=>ctx.h('button',{type:'button',text:label,on:{click:fn}}),
  renderAll:()=>ctx.evRender()
 };
-vm.createContext(ctx);vm.runInContext(ev+'\n'+code,ctx,{filename:'ev.js + field.js'});
+vm.createContext(ctx);vm.runInContext(ev+'\n'+sales+'\n'+code,ctx,{filename:'ev.js + field.js'});
 const btn=(scope,txt)=>find(scope,x=>x.tagName==='button'&&x.textContent===txt);
 const input=(scope,label)=>find(scope,x=>x.attrs['aria-label']===label);
 const modal=()=>find(body,x=>x.id==='fdDialog');
@@ -74,7 +76,7 @@ const state=()=>Array.from(S.settings.values());
   assert.equal(ctx.fieldDayTotal([r],today),0);
   // Integration: existing legacy record is still rendered; no data writes on render.
   ctx.evRender();
-  assert.match(legacyBox.textContent,/ישן/);assert.equal(calls.length,0);
+  assert.match(legacyBox.textContent,/תועד ידנית/);assert.equal(S.clients.get('a').visits[0].note,'ישן');assert.equal(calls.length,0);
   await btn(legacyBox,'כניסה ללקוח').click();
   assert.equal(calls.length,0);
   let m=modal();
@@ -82,23 +84,26 @@ const state=()=>Array.from(S.settings.values());
   // denied microphone is usable via typing.
   await btn(m,'הכתב').click();assert.match(m.textContent,/להקליד/);
   let q=input(m,'שם לקוח');q.value='לקוח א';await q.fire('input');
-  await btn(m,'לקוח א').click();await btn(m,'התחל ביקור').click();
-  assert.equal(state().length,1);assert.equal(state()[0].endAt,null);
+  await btn(m,'לקוח א').click();input(m,'מטרת הביקור').value='sales';await btn(m,'התחל ביקור').click();
+  assert.equal(state().length,1);assert.equal(state()[0].visitPurpose,'sales');
+  assert.ok(all(legacyBox,x=>x.tagName==='a'&&x.attrs.href?.includes('mode=start')).length);assert.equal(state()[0].endAt,null);
   assert.equal(state()[0].clientId,'a');assert.equal(state().some(v=>v.kind===ctx.FVIS.site),false);
   assert.equal(btn(legacyBox,'כניסה ללקוח').disabled,true);
   assert.ok(all(legacyBox,x=>x.dataset.fdStart).length);
   // close visit requires both work and payment state, amount compulsory for paid.
   await btn(legacyBox,'יציאה מלקוח').click();m=modal();
+  assert.ok(all(m,x=>x.tagName==='a'&&x.attrs.href?.includes('mode=stop')).length);
   await btn(m,'שמור וסגור ביקור').click();assert.match(m.textContent,/יש לתעד/);
   assert.equal(state()[0].endAt,null);
   let work=input(m,'מה בוצע אצל הלקוח');work.value='התקנתי מצלמות <img src=x onerror=alert(1)>';
   await btn(m,'שמור וסגור ביקור').click();assert.match(m.textContent,/בחר מצב/);
   input(m,'מצב תשלום').value='paid';await btn(m,'שמור וסגור ביקור').click();assert.match(m.textContent,/סכום ששולם/);
   input(m,'סכום בשקלים').value='650';await btn(m,'שמור וסגור ביקור').click();
-  assert.equal(state().length,1);assert.ok(Number.isFinite(state()[0].endAt));assert.equal(state()[0].st,'paid');assert.equal(state()[0].amt,650);
+  assert.equal(state().length,1);assert.ok(Number.isFinite(state()[0].endAt));assert.equal(state()[0].st,'paid');assert.equal(state()[0].amt,650);assert.equal(state()[0].visitPurpose,'sales');
   assert.equal(JSON.stringify(S.clients.get('a')),oldClient);
-  assert.match(legacyBox.textContent,/<img src=x onerror=alert\(1\)>/);
-  assert.equal(all(legacyBox,x=>x.tagName==='img').length,0);
+  const savedRow=ctx.fieldVisitRow(state()[0]);
+  assert.match(savedRow.textContent,/<img src=x onerror=alert\(1\)>/);
+  assert.equal(all(savedRow,x=>x.tagName==='img').length,0);
   assert.match(ctx.fieldEveningInfo().textContent,/כבר רשומים/);
   // Explicit permission for site saving; check-in and subsequent site suggestion.
   await btn(legacyBox,'כניסה ללקוח').click();m=modal();

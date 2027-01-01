@@ -1,6 +1,6 @@
 {
-  "state": "working",
-  "topic": "C.I.P Sales 0.2 – תיקוני סקירה ושחזור מבוסס main",
+  "state": "idle",
+  "topic": "C.I.P Sales 0.3 – תיקוני ביקורת, ממתין לאימות חומרה וספק",
   "branch": "gpt/sales-meeting-v03-review",
   "files": [
     "SYNC/gpt-status.json",
@@ -9,6 +9,7 @@
     "functions/sales-boardroom.test.js",
     "functions/sales-transcribe.js",
     "functions/sales-transcribe.test.js",
+    "manifest.webmanifest",
     "sales-recorder/README.md",
     "sales-recorder/app/build.gradle",
     "sales-recorder/app/src/main/AndroidManifest.xml",
@@ -16,25 +17,24 @@
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/MeetingPolicy.java",
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/RecorderService.java",
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/RecordingFiles.java",
+    "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionJob.java",
+    "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionPolicy.java",
     "sales-recorder/app/src/main/java/com/cip/sales/recorder/SalesDocuments.java",
     "sales-recorder/app/src/main/res/drawable/ic_sales.xml",
     "sales-recorder/build.gradle",
     "sales-recorder/settings.gradle",
     "sales-recorder/tests/MeetingPolicyTest.java",
+    "sales-recorder/tests/RetentionPolicyTest.java",
     "source/make.py",
     "source/src/field.js",
     "source/src/field.test.js",
     "source/src/oneclick.js",
     "source/src/oneclick.test.js",
+    "source/src/sales-share.test.cjs",
     "source/src/sales-visit.js",
     "source/src/sales-visit.test.cjs",
-    "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionJob.java",
-    "sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionPolicy.java",
-    "sales-recorder/tests/RetentionPolicyTest.java",
-    "manifest.webmanifest",
-    "sw.js",
-    "source/src/sales-share.test.cjs"
+    "sw.js"
   ],
-  "updatedAt": "2027-01-01T13:22:20.445Z",
-  "notes": "בחירת מנכ״ל: Web Share Target. במכשיר נשמרת מחיקה לאחר קבלת התמלול ובכל מקרה מדיניות תפוגה; אין אינטרנט במקליט. אין מיזוג/פריסה."
+  "updatedAt": "2027-01-01T13:35:18.853Z",
+  "notes": "39 בדיקות Node (כולל רגרסיות וקריאת snapshot מדומה) עברו; בדיקות Java למדיניות פגישה (16) ותפוגה עברו; בניית CRM מבודדת עם הגדרות דמה וסינטקס עברו; נשמר menuback. אין מיזוג/פריסה. לא נבנה APK או נבדק Android אמיתי, אין אימות Gemini בפועל, שיתוף ומחיקה דורשים QA על טאבלט. מקור אתר חדר הנהלה חסום ב-TLS, לא בוצעה תצוגה בפועל. CI הייעודי של הענף המקורי לא הועתק משום שהוא מכוון לענף הישן בלבד. התמלול כבוי כברירת מחדל."
 }
