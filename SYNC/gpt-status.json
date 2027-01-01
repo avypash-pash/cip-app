@@ -1,6 +1,6 @@
 {
-  "state": "working",
-  "topic": "C.I.P Sales 0.3 – CI לבניית APK Debug ובדיקות בלבד",
+  "state": "idle",
+  "topic": "C.I.P Sales 0.3 – בדיקות CI הושלמו, ממתין לבדיקת קלוד וטאבלט",
   "branch": "gpt/sales-meeting-v03-review",
   "files": [
     ".github/workflows/cip-sales-recorder-check.yml",
@@ -36,6 +36,6 @@
     "source/src/sales-visit.test.cjs",
     "sw.js"
   ],
-  "updatedAt": "2027-01-01T13:51:54.410Z",
-  "notes": "אושר להוסיף workflow לא-פורס לענף הביקורת בלבד, עם בדיקות Node, Java, בניית Debug ו-lint. אין שינוי בקובצי המקור או main, אין מיזוג ופריסה."
+  "updatedAt": "2027-01-01T13:56:34.227Z",
+  "notes": "CI run 53147916463 on e661b80bdcaff305253adfc139146181dd9e4b3c: SUCCESS. Node 39/39, MeetingPolicy 16 checks, RetentionPolicy passed, assembleDebug and lintDebug passed, APK debug signing and permissions verified (no INTERNET; RECEIVE_BOOT_COMPLETED present for cleanup). APK not uploaded or released. Only workflow and SYNC changed in this follow-up. Product changes remain isolated in the review branch; original branch and main unchanged by this work. Not ready for merge: private APK installation and real Samsung tablet tests, real Hebrew non-customer transcription, legacy text-share and installed PWA compatibility, visit-scoped document access, transcript privacy review, and 20:00 boardroom consumer/readback remain. Claude alone edits production source; no merge/deploy without explicit owner approval. Quote focus list remains separate pending coordination."
 }
