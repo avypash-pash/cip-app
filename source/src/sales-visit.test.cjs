@@ -20,3 +20,9 @@ assert.equal(ctx.svHasOpenQuote('x',[{clientId:'y',sentAt:'2026-12-29'}]),false)
 const brief=ctx.svBriefing('x',[{clientId:'x',number:'1',sentAt:'2026-12-28',rows:[{qty:2,price:100}],vat:18},{clientId:'x',number:'2',sentAt:'2026-12-29',rows:[],vat:18},{clientId:'y',number:'3',sentAt:'2026-12-30',rows:[{qty:1,price:50}],vat:18}]);
 assert.equal(brief.length,2);assert.equal(brief[0].number,'2');assert.equal(brief[0].total,null);assert.equal(brief[1].total,236);
 console.log('Sales visit: purpose, links, quote privacy and briefing checks passed');
+
+assert.throws(()=>ctx.svAnalysisMessages('short'));
+assert.throws(()=>ctx.svAnalysisMessages('a'.repeat(12001)));
+assert.equal(ctx.svAnalysisMessages('  סיכום פגישה ארוך מספיק לבדיקה.  ')[0].role,'user');
+assert.match(ctx.svAnalysisMessages('  סיכום פגישה ארוך מספיק לבדיקה.  ')[0].content,/סיכום פגישה ארוך מספיק לבדיקה/);
+console.log('Sales analysis: input bounds and explicit transcript-only message passed');
