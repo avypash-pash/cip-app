@@ -186,6 +186,8 @@
       row.append(h('div',{class:'fd-row'}, h('b',{text:'משך: '+fieldClock(fieldElapsed(v,Date.now()))}),h('span',{class:'fd-sub',text:v.amt!=null?money(v.amt):''})));
       row.append(h('div',{class:'fd-note',text:v.note||''}));
     }
+    if(v.visitPurpose)row.append(h('div',{class:'fd-sub',text:svPurposeLabel(v.visitPurpose)}));
+    if(v.visitPurpose==='sales')row.append(svRecorderControl(v,active?'start':'review'));
     if(pending)row.append(h('div',{class:'fd-sub',text:'ממתין לסנכרון'}));
     var btn=fieldButton(active?'יציאה מלקוח':'ערוך דיווח',function(){fieldCheckout(v.id);},active?'fd-exit':'ghost');
     row.append(btn);
@@ -204,6 +206,7 @@
       el.classList.add('on');
       el.append(h('div',{class:'fd-barinfo'},h('b',{text:same&&cid?'בביקור אצל הלקוח הזה':'בביקור אצל '+fieldName(vis.clientId)}),h('span',{class:'fd-clock','data-fd-start':String(vis.startAt),text:fieldClock(Date.now()-vis.startAt)})),
         fieldButton('יציאה מלקוח',function(){fieldCheckout(vis.id);},'fd-exit'));
+      if(same&&vis.visitPurpose==='sales')el.append(svRecorderControl(vis,'start'));
       if(!same)el.append(h('div',{class:'fd-sub',text:'את הלקוח הזה לא רשמת. אם הגעת אליו, צא קודם מהביקור הפתוח.'}));
     }else{
       el.classList.add(cid?'warn':'idle');
@@ -261,7 +264,7 @@
     var dlg=fieldDialog('כניסה ללקוח');if(!dlg)return;
     var box=dlg.box, q=h('input',{type:'search',placeholder:'חפש או הכתב שם לקוח',autocomplete:'off','aria-label':'שם לקוח',maxlength:160}), msg=h('div',{class:'fd-sub',role:'status',text:'אפשר להציע לקוח לפי המיקום הנוכחי. לא יופעל מעקב ברקע.'}), err=h('div',{class:'fd-error',role:'alert'}),
       picker=h('div',{class:'fd-picker'}), selected=h('div',{class:'fd-sub',text:'בחר לקוח מהרשימה'}), mic=fieldButton('הכתב',function(){},'ghost'), pos=null, cid='', id='cip-field-visit-'+newId(), keep=h('input',{type:'checkbox'}), locating=false;
-    var geo=fieldButton('זיהוי מיקום',locate,'ghost'), submit=fieldButton('התחל ביקור',commit,'fd-primary');
+    var purpose=svPicker(), geo=fieldButton('זיהוי מיקום',locate,'ghost'), submit=fieldButton('התחל ביקור',commit,'fd-primary');
     function locate(){
       if(locating)return;
       if(!navigator.geolocation){msg.textContent='המכשיר אינו מאפשר זיהוי מיקום. בחר לקוח ידנית.';return;}
@@ -273,7 +276,7 @@
         keep.disabled=!pos;if(!pos)keep.checked=false;paint();
       },function(){locating=false;geo.disabled=false;if(!dlg.modal.isConnected)return;pos=null;keep.checked=false;keep.disabled=true;msg.textContent='אין גישה למיקום או שהוא לא זמין. אפשר לבחור לקוח ידנית.';paint();},{enableHighAccuracy:true,timeout:10000,maximumAge:0});
     }
-    function choose(c){cid=c.id;selected.textContent='נבחר: '+fieldName(cid);paint();}
+    function choose(c){cid=c.id;selected.textContent='נבחר: '+fieldName(cid);purpose.suggest(cid);paint();}
     function paint(){
       var near=fieldNearby(pos,Array.from(S.settings.values()),S.clients), dist=new Map(near.map(function(x){return [x.clientId,x.distance];})), n=fieldNormalize(q.value), list=Array.from(S.clients.values()).filter(function(c){return !n||fieldNormalize(c.name).indexOf(n)>=0;});
       list.sort(function(a,b){return (dist.has(a.id)?dist.get(a.id):1e9)-(dist.has(b.id)?dist.get(b.id):1e9)||String(a.name||'').localeCompare(String(b.name||''),'he');});
@@ -288,17 +291,17 @@
       if(fieldActive().length||Array.from(FVIS.pending.values()).some(function(v){return v.kind===FVIS.kind&&v.endAt==null;})){err.textContent='יש כבר ביקור פתוח. סגור אותו תחילה.';return;}
       if(dlg.stop)dlg.stop();
       dlg.busy=true;submit.disabled=true;err.textContent='';
-      var now=Date.now(), v=fieldNewRecord(id,cid,now), keepSite=keep.checked&&pos, result;
+      var now=Date.now(), v=svApplyPurpose(fieldNewRecord(id,cid,now),purpose.select.value), keepSite=keep.checked&&pos, result;
       try{result=await fieldStore(v);}
       catch(e){err.textContent=e.message;dlg.busy=false;paint();return;}
       var note=result==='pending'?'הביקור נקלט מקומית, ממתין לסנכרון':'הביקור התחיל';
       if(keepSite){try{var sr=await fieldStore(Object.assign({id:fieldSiteId(cid),kind:FVIS.site,clientId:cid,updatedAt:Date.now()},pos));if(sr==='pending')note+=' · המיקום ממתין לסנכרון';}catch(e){note+=' · לא ניתן היה לשמור את מיקום הלקוח';}}
-      dlg.busy=false;dlg.close();toast(note);evRender();
+      dlg.busy=false;dlg.close();toast(note+(v.visitPurpose==='sales'?' · פתח מקליט בכרטיס הביקור':''));evRender();
     }
-    q.addEventListener('input',function(){cid='';selected.textContent='בחר לקוח מהרשימה';paint();});
+    q.addEventListener('input',function(){cid='';selected.textContent='בחר לקוח מהרשימה';purpose.suggest('');paint();});
     fieldSpeech(q,mic,msg,dlg,function(){cid='';selected.textContent='בחר לקוח מהרשימה';paint();});
-    box.append(h('div',{class:'fd-grid'},geo,mic),msg,q,picker,selected,h('label',{class:'fd-check'},keep,h('span',{text:'שמור או עדכן את מיקום הלקוח שבחרתי לצורך הצעה בביקור הבא (רשות).'})),h('div',{class:'fd-sub',text:'שם הלקוח יישמר באמצעות בחירה מפורשת. גם אם המיקום זוהה, לעולם לא נבחר לקוח אוטומטית.'}),err,submit);
-    if(typeof pre==='string'&&S.clients.has(pre)){cid=pre;selected.textContent='נבחר: '+fieldName(cid);}
+    box.append(h('div',{class:'fd-grid'},geo,mic),msg,q,picker,selected,purpose.node,h('label',{class:'fd-check'},keep,h('span',{text:'שמור או עדכן את מיקום הלקוח שבחרתי לצורך הצעה בביקור הבא (רשות).'})),h('div',{class:'fd-sub',text:'שם הלקוח יישמר באמצעות בחירה מפורשת. גם אם המיקום זוהה, לעולם לא נבחר לקוח אוטומטית.'}),err,submit);
+    if(typeof pre==='string'&&S.clients.has(pre)){cid=pre;selected.textContent='נבחר: '+fieldName(cid);purpose.suggest(cid);}
     paint();locate();
   }
   function fieldCheckout(id){
@@ -330,7 +333,7 @@
     }
     start.addEventListener('change',paint);end.addEventListener('change',paint);st.addEventListener('change',paint);
     fieldSpeech(note,mic,msg,dlg);
-    box.append(h('h4',{text:fieldName(v.clientId)}),(window.ideaVisitHints?window.ideaVisitHints(v.clientId):h('span')),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
+    box.append(h('h4',{text:fieldName(v.clientId)}),svRecorderControl(v,v.endAt==null?'stop':'review'),(window.ideaVisitHints?window.ideaVisitHints(v.clientId):h('span')),h('div',{class:'fd-grid'},h('label',{text:'שעת כניסה'},start),h('label',{text:'שעת יציאה'},end)),h('div',{class:'fd-row'},h('span',{text:'משך הביקור'}),clock),h('div',{class:'fd-grid'},mic,h('div',{class:'fd-sub',text:'אפשר לערוך את ההכתבה'})),note,msg,h('label',{text:'מצב התשלום'},st),amountWrap,h('p',{class:'fd-sub',text:'הדיווח לבדו אינו רושם תשלום ואינו מפיק מסמך. בסגירת עבודה ניתן לאשר עדכונים נוספים. תיקון ביקור קיים אינו משנה תשלום שכבר נרשם.'}),err,submit);
     paint();
     if(window.ideaSortBtn)note.after(window.ideaSortBtn(note,msg));
   }
@@ -340,6 +343,7 @@
     wrap.append(h('div',{class:'fd-hero'},h('b',{class:'fd-hname',text:fieldName(v.clientId)}),h('span',{class:'fd-tag',text:active?'פתוח':(fieldStatus(v.st)||'ללא מצב')})));
     var kv=h('div',{class:'fd-kv'});
     function put(k,val){kv.append(h('div',{class:'fd-k',text:k}),h('div',{class:'fd-v',text:val}));}
+    if(v.visitPurpose)put('מטרת הביקור',svPurposeLabel(v.visitPurpose));
     put('כניסה',fieldTime(v.startAt));
     if(!active){put('יציאה',fieldTime(v.endAt));put('משך',fieldClock(fieldElapsed(v,Date.now())));}
     if(v.amt!=null&&v.amt!=='')put('סכום',money(v.amt));
@@ -353,6 +357,7 @@
     if(v.oneApplied&&v.oneApplied.draft&&typeof oneOpenDraft==='function')acts.append(fieldButton('פתח טיוטה',function(){dlg.close();oneOpenDraft(v.clientId,v.oneApplied.draft);},'ghost'));
     if(S.clients.has(v.clientId))acts.append(fieldButton('כרטיס לקוח',function(){dlg.close();openClient(v.clientId);},'ghost'));
     if(typeof back==='function')acts.append(fieldButton('חזרה לרשימה',function(){dlg.close();back();},'ghost'));
+    if(v.visitPurpose==='sales')wrap.append(svRecorderControl(v,active?'start':'review'));
     wrap.append(acts,fieldDeleteNode(v,after));
     return wrap;
   }

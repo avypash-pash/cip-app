@@ -1,0 +1,38 @@
+name: CIP Sales recorder — branch checks
+on:
+  push:
+    branches: ['gpt/sales-meeting-recovered']
+    paths: ['sales-recorder/**', '.github/workflows/cip-sales-recorder-check.yml', 'source/src/sales-visit*', 'source/src/field*', 'source/src/oneclick*', 'source/make.py']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test source/src/sales-visit.test.cjs source/src/field.test.js source/src/oneclick.test.js
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          mkdir -p /tmp/policy
+          javac -d /tmp/policy sales-recorder/app/src/main/java/com/cip/sales/recorder/MeetingPolicy.java sales-recorder/tests/MeetingPolicyTest.java
+          java -cp /tmp/policy com.cip.sales.recorder.MeetingPolicyTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - run: gradle -p sales-recorder --no-daemon :app:assembleDebug :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cip-sales-debug-test-only
+          path: sales-recorder/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
