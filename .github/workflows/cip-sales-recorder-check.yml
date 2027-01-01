@@ -1,0 +1,71 @@
+name: CIP Sales v0.3 — isolated debug checks
+on:
+  push:
+    branches: ['gpt/sales-meeting-v03-review']
+    paths:
+      - '.github/workflows/cip-sales-recorder-check.yml'
+      - 'sales-recorder/**'
+      - 'manifest.webmanifest'
+      - 'sw.js'
+      - 'source/src/sales-*'
+      - 'source/src/field*'
+      - 'source/src/oneclick*'
+      - 'source/make.py'
+      - 'functions/sales-*'
+      - 'functions/index.js'
+      - 'functions/boardroom-projection.js'
+permissions:
+  contents: read
+concurrency:
+  group: cip-sales-v03-review-checks
+  cancel-in-progress: true
+jobs:
+  checks:
+    if: github.ref == 'refs/heads/gpt/sales-meeting-v03-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout review branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: CRM and sales regression tests (no live data)
+        run: |
+          node --check sw.js
+          node --check functions/index.js
+          node --test source/src/sales-visit.test.cjs source/src/sales-share.test.cjs source/src/field.test.js source/src/oneclick.test.js functions/*.test.js source/src/recurring-faults.test.cjs source/tests/smart.test.cjs notify/*.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Recording and expiration policy tests
+        run: |
+          mkdir -p /tmp/cip-sales-policy
+          javac -d /tmp/cip-sales-policy sales-recorder/app/src/main/java/com/cip/sales/recorder/MeetingPolicy.java sales-recorder/app/src/main/java/com/cip/sales/recorder/RetentionPolicy.java sales-recorder/tests/MeetingPolicyTest.java sales-recorder/tests/RetentionPolicyTest.java
+          java -cp /tmp/cip-sales-policy com.cip.sales.recorder.MeetingPolicyTest
+          java -cp /tmp/cip-sales-policy com.cip.sales.recorder.RetentionPolicyTest
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - name: Build and lint debug APK (no deployment)
+        run: gradle -p sales-recorder --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verify APK permissions and debug signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="sales-recorder/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          aapt="$(find "${ANDROID_HOME}/build-tools" -name aapt -type f | sort -V | tail -n 1)"
+          test -n "$aapt"
+          perms="$("$aapt" dump permissions "$apk")"
+          if grep -Fq 'android.permission.INTERNET' <<< "$perms"; then
+            echo 'Unexpected INTERNET permission in APK'; exit 1
+          fi
+          grep -Fq 'android.permission.RECEIVE_BOOT_COMPLETED' <<< "$perms"
+          "${aapt%/aapt}/apksigner" verify "$apk"
+          sha256sum "$apk"
+          echo "Debug APK verified locally in runner; no APK uploaded because repository is public."
