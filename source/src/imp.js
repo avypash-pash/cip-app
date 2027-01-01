@@ -164,7 +164,7 @@
     var started = false, go = function(){ if (started) return; started = true; setTimeout(function(){ impRun(false); }, 1500); };
     var seen = false; try { seen = localStorage.getItem('cip-gd') === '1'; } catch (e) {}
     /* בדיקה חוזרת גם כשהמערכת נשארת פתוחה, בלי להפריע באמצע הקלדה או כשחלון אחר פתוח */
-    var last = Date.now(), typing = function(){ var a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName); };
+    var last = Date.now(), typing = function(){ var a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.offsetParent !== null && !a.closest('[hidden],[inert]'); };
     var again = function(){
       if (document.hidden || IMP.busy || Date.now() - last < 600000) return;
       if (!(window.GDRV && window.GDRV.has()) || typing()) return;

@@ -6497,7 +6497,8 @@ firebase/app/dist/esm/index.esm.js:
       }
       var pend = Array.from(S.products.values()).filter(impZero).length;
       if (res.quotes) { toast(res.quotes + ' טיוטות הצעה חדשות מסיכום פגישה'); try { qdModal(); } catch (e) {} }
-      else if (res.files || res.changed.length || (manual && pend)) impModal(res);
+      else if (res.added.length || res.changed.length || (manual && (pend || res.files))) impModal(res);
+      else if (!manual && res.bad) toast(res.bad + ' קבצי חשבונית לא נקלטו: פורמט לא נתמך');
       else if (manual) toast(res.bad ? 'אין חשבוניות חדשות (' + res.bad + ' קבצים לא תקינים)' : 'אין חשבוניות ספקים חדשות');
     } catch (e) {
       if (manual) toast(e && e.code === 'gauth' ? 'צריך להתחבר ל־Google Drive' : 'קליטת החשבוניות נכשלה');
@@ -6538,6 +6539,15 @@ firebase/app/dist/esm/index.esm.js:
     var b = $('#bImp'); if (b) b.addEventListener('click', function(){ var mn = $('#menu'); if (mn) mn.open = false; impRun(true); });
     var started = false, go = function(){ if (started) return; started = true; setTimeout(function(){ impRun(false); }, 1500); };
     var seen = false; try { seen = localStorage.getItem('cip-gd') === '1'; } catch (e) {}
+    /* בדיקה חוזרת גם כשהמערכת נשארת פתוחה, בלי להפריע באמצע הקלדה או כשחלון אחר פתוח */
+    var last = Date.now(), typing = function(){ var a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.offsetParent !== null && !a.closest('[hidden],[inert]'); };
+    var again = function(){
+      if (document.hidden || IMP.busy || Date.now() - last < 600000) return;
+      if (!(window.GDRV && window.GDRV.has()) || typing()) return;
+      if (document.querySelector('[id$="Dlg"]:not([hidden]),dialog[open]')) return;
+      last = Date.now(); impRun(false);
+    };
+    setInterval(again, 60000); document.addEventListener('visibilitychange', again); window.addEventListener('cip-drive-ok', again);
     if (window.GDRV && window.GDRV.has()) go();
     else if (seen) document.addEventListener('click', function f(){ document.removeEventListener('click', f, true); go(); }, true);
   })();
@@ -13160,7 +13170,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     var app = document.getElementById('app');
     var MORE = ['debts', 'tithe', 'pricelist', 'wk'];
     var NAV = [['home', 'ראשי', 'home'], ['tasks', 'משימות', 'tasks'], ['clients', 'לקוחות', 'users'], ['quote', 'חשבונות', 'doc'], ['projects', 'פרויקטים', 'folder'], ['more', 'עוד', 'menu']];
-    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['wk', 'עובדים', 'users'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['board', 'חדר הנהלה', 'users'], ['quick', 'מילוי מהיר', 'doc'], ['slots', 'חלונות לביקור', 'doc'], ['hist', 'היסטוריית שינויים', 'doc'], ['wa', 'חילוץ משימות משיחה', 'doc'], ['guides', 'מדריכים ללקוח', 'doc'], ['route', 'מסלול היום', 'doc'], ['ideas', 'גבייה ורווחיות', 'doc'], ['settings', 'הגדרות', 'gear']];
+    var MORE_ITEMS = [['debts', 'גבייה', 'coin'], ['tithe', 'מעשרות', 'heart'], ['wk', 'עובדים', 'users'], ['pricelist', 'מחירונים', 'pdf'], ['products', 'מוצרים', 'box'], ['board', 'חדר הנהלה', 'users'], ['quick', 'מילוי מהיר', 'doc'], ['slots', 'חלונות לביקור', 'doc'], ['hist', 'היסטוריית שינויים', 'doc'], ['wa', 'חילוץ משימות משיחה', 'doc'], ['guides', 'מדריכים ללקוח', 'doc'], ['route', 'מסלול היום', 'doc'],  ['ideas', 'גבייה ורווחיות', 'doc'], ['settings', 'הגדרות', 'gear']];
     function go(v, then){ setView(v, false, function(){ updBack(); window.scrollTo(0, 0); if (then) setTimeout(then, 80); }); }
     function focusIn(sel){ var el = $(sel); if (el) { try { el.focus(); el.scrollIntoView({ block: 'center' }); } catch (e) {} } }
     var ACT = [
@@ -13222,7 +13232,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
     }
     var nav = h('nav', { id: 'bnav', 'aria-label': 'ניווט ראשי' }, NAV.map(function(n){
       return h('button', { type: 'button', 'data-nv': n[0], on: { click: function(){
-        if (n[0] === 'more') window.moreMenu(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else if (m[0] === 'wa') { waExtract(); } else if (m[0] === 'guides') { guidesOpen(); } else if (m[0] === 'route') { routeOpen(); } else go(m[0]); }]; }));
+        if (n[0] === 'more') window.moreMenu(MORE_ITEMS.map(function(m){ return [m[1], m[2], function(){ if (m[0] === 'settings') setTimeout(function(){ $('#menu').open = true; }, 0); else if (m[0] === 'products') { window.scrollTo(0, 0); $('#bCatalog').click(); } else if (m[0] === 'board') { $('#bBoard').click(); } else if (m[0] === 'ideas') { ideasOpen(); } else if (m[0] === 'quick') { quickFill(); } else if (m[0] === 'slots') { slotsOpen(); } else if (m[0] === 'hist') { histOpen(); } else if (m[0] === 'wa') { waExtract(); } else if (m[0] === 'guides') { guidesOpen(); } else if (m[0] === 'route') { routeOpen(); }  else go(m[0]); }]; }));
         else if (n[0] === 'search') { closeSheet(); $('#bSearch').click(); }
         else { closeSheet(); go(n[0]); }
       } } }, iconSvg(n[2]), h('span', { text: n[1] }));
@@ -13426,4 +13436,4 @@ if(typeof module!=='undefined'&&module.exports)module.exports={rfFaultKey:rfFaul
 })();
 </script>
 
-<script>(function(){window.CIP_BUILD="270101-1224";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
+<script>(function(){window.CIP_BUILD="270101-1412";var B=window.CIP_BUILD;function tag(){var l=document.querySelector("#menu .menu-list");if(l&&!document.getElementById("cipVer")){var d=document.createElement("div");d.id="cipVer";d.className="muted";d.style.cssText="font-size:.78rem;padding:8px 6px";d.textContent="גרסה "+B;l.appendChild(d);}}setInterval(tag,2000);setTimeout(tag,800);try{if(!sessionStorage.getItem("cip-upd")){fetch(location.pathname,{cache:"reload"}).then(function(r){return r.text()}).then(function(t){var m=t.match(/CIP_BUILD="([^"]+)"/);if(m&&m[1]!==B){sessionStorage.setItem("cip-upd","1");location.reload();}}).catch(function(){});}else{sessionStorage.removeItem("cip-upd");}}catch(e){}})()</script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(function(){})</script></body></html>
