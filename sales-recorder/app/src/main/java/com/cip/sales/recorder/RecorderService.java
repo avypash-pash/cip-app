@@ -21,8 +21,20 @@ public final class RecorderService extends Service {
     private MediaRecorder recorder;
     private File part;
     private long began;
+    private PowerManager.WakeLock wake;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final Runnable limit=()->finish("מגבלת משך ההקלטה הושגה");
+    private final Runnable rotate=()->{
+        if(activeVisit==null||paused||recorder==null)return;
+        if(!closeSegment()){finish("קטע לא נשמר; ההקלטה הופסקה");return;}
+        try{startSegment();}catch(Exception e){finish("לא ניתן להמשיך לקטע הבא");}
+    };
+    private void acquireWake(){
+        releaseWake();
+        wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"CIPSales:Recording");
+        wake.acquire(MeetingPolicy.MAX_MS+5000);
+    }
+    private void releaseWake(){if(wake!=null){if(wake.isHeld())wake.release();wake=null;}}
     @Override public IBinder onBind(Intent i){return null;}
     @Override public void onCreate(){super.onCreate();
         getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,"הקלטת פגישת מכירה",NotificationManager.IMPORTANCE_LOW));
@@ -30,6 +42,7 @@ public final class RecorderService extends Service {
     private boolean permitted(){
         return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED &&
           getSystemService(NotificationManager.class).areNotificationsEnabled() &&
+          getSystemService(NotificationManager.class).getNotificationChannel(CHANNEL).getImportance()!=NotificationManager.IMPORTANCE_NONE &&
           (Build.VERSION.SDK_INT<33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED);
     }
     private PendingIntent control(String action,int request) {
@@ -60,19 +73,19 @@ public final class RecorderService extends Service {
             activeVisit=id;paused=false;began=SystemClock.elapsedRealtime();
             try{
                 startForeground(NOTICE,notification(),ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
-                startSegment();
+                acquireWake();startSegment();
                 message="מקליט ברקע — אפשר לנעול את המסך";
                 handler.postDelayed(limit,MeetingPolicy.MAX_MS);
             }catch(Exception e){finish("לא הצלחנו להתחיל הקלטה. בדוק הרשאות, נפח אחסון וזמינות מיקרופון.");}
         }else if(MeetingPolicy.same(id,activeVisit)){
             if(STOP.equals(action))finish("ההקלטה הסתיימה");
             else if(PAUSE.equals(action)&&!paused){
-                boolean ok=closeSegment();paused=true;
+                boolean ok=closeSegment();releaseWake();paused=true;
                 message=ok?"הקלטה מושהית — אין האזנה":"הקלטה מושהית — קטע לא נשמר כראוי";
                 showNotice();
             }else if(RESUME.equals(action)&&paused){
                 if(!i.getBooleanExtra("consent",false)||!permitted()){message="אין הרשאה להמשך";return START_NOT_STICKY;}
-                try{startSegment();paused=false;message="מקליט ברקע";showNotice();}
+                try{acquireWake();startSegment();paused=false;message="מקליט ברקע";showNotice();}
                 catch(Exception e){finish("לא ניתן לחדש את ההקלטה");}
             }
         }else if(activeVisit==null)stopSelf(startId);
@@ -93,13 +106,15 @@ public final class RecorderService extends Service {
         recorder.setMaxFileSize(80L*1024*1024);
         recorder.setOnInfoListener((r,what,extra)->{
             if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED||what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_FILESIZE_REACHED)
-                handler.post(()->finish("ההקלטה הסתיימה במגבלת זמן או גודל"));
+                handler.post(()->{if(r==recorder)finish("ההקלטה הסתיימה במגבלת זמן או גודל");});
         });
-        recorder.setOnErrorListener((r,what,extra)->handler.post(()->finish("שגיאת מיקרופון — בדוק הקטעים שנשמרו")));
+        recorder.setOnErrorListener((r,what,extra)->handler.post(()->{if(r==recorder)finish("שגיאת מיקרופון — בדוק הקטעים שנשמרו");}));
         recorder.setOutputFile(part.getAbsolutePath());
         recorder.prepare();recorder.start();
+        if(remaining>MeetingPolicy.SEGMENT_MS+1000)handler.postDelayed(rotate,MeetingPolicy.SEGMENT_MS);
     }
     private boolean closeSegment(){
+        handler.removeCallbacks(rotate);
         if(recorder==null)return true;
         MediaRecorder r=recorder;recorder=null;
         boolean success=false;
@@ -110,7 +125,7 @@ public final class RecorderService extends Service {
     }
     private void finish(String reason){
         handler.removeCallbacks(limit);
-        boolean ok=closeSegment();
+        boolean ok=closeSegment();releaseWake();
         activeVisit=null;paused=false;
         message=ok?reason:reason+" — קטע אחרון לא הושלם";
         stopForeground(STOP_FOREGROUND_REMOVE);stopSelf();
@@ -121,6 +136,6 @@ public final class RecorderService extends Service {
             boolean ok=closeSegment();activeVisit=null;paused=false;
             message=ok?"ההקלטה הופסקה על ידי המערכת":"ההקלטה הופסקה — קטע לא הושלם";
         }
-        super.onDestroy();
+        releaseWake();super.onDestroy();
     }
 }

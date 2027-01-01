@@ -7,6 +7,7 @@ public final class MeetingPolicy {
     private MeetingPolicy() {}
     private static final Pattern VISIT = Pattern.compile("cip-field-visit-[A-Za-z0-9_-]{1,140}");
     public static final long MAX_MS = 90L * 60 * 1000;
+    public static final long SEGMENT_MS = 8L * 60 * 1000;
     public static final int MAX_SEGMENTS = 20;
     public static boolean visit(String id) { return id != null && VISIT.matcher(id).matches(); }
     public static boolean mode(String m) { return "start".equals(m) || "stop".equals(m) || "review".equals(m); }

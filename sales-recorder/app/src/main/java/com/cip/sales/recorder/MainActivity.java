@@ -35,9 +35,9 @@ public final class MainActivity extends Activity {
             String x=state.getString("visit"),m=state.getString("mode");if(MeetingPolicy.visit(x))visit=x;if(MeetingPolicy.mode(m))mode=m;
             x=state.getString("exportVisit");if(MeetingPolicy.visit(x))exportVisit=x;
         }
-        draw();
+        stopOnCheckout();draw();
     }
-    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);accept(i);draw();}
+    @Override protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);accept(i);stopOnCheckout();draw();}
     @Override protected void onSaveInstanceState(Bundle b){super.onSaveInstanceState(b);b.putString("visit",visit);b.putString("mode",mode);b.putString("exportVisit",exportVisit);}
     @Override protected void onResume(){super.onResume();draw();timer.removeCallbacks(refresh);timer.post(refresh);}
     @Override protected void onPause(){timer.removeCallbacks(refresh);super.onPause();}
@@ -51,6 +51,10 @@ public final class MainActivity extends Activity {
             // Launcher/notification only selects the active visit; never executes a command.
             visit=RecorderService.activeVisit;mode="review";
         }
+    }
+    // A checkout link may stop only its matching active visit; it can never start a recording.
+    private void stopOnCheckout(){
+        if("stop".equals(mode)&&MeetingPolicy.same(visit,RecorderService.activeVisit))send(RecorderService.STOP,false);
     }
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     private TextView label(String t,int size,int color){TextView x=new TextView(this);x.setText(t);x.setTextSize(size);x.setTextColor(color);x.setPadding(0,dp(5),0,dp(5));return x;}
@@ -97,7 +101,7 @@ public final class MainActivity extends Activity {
             if(count>0)button("ייצוא קטעים באישור",BLUE,this::chooseExport);
             if(count+broken>0)button("מחק הקלטות מהטאבלט",RED,this::confirmDelete);
         }
-        text("הניתוח האוטומטי עדיין אינו מחובר. אין העלאה לענן, ואין כתיבה למערכת העסקית. אפשר לייצא ביוזמתך לצורך תמלול וניתוח מאושרים.",14,BLUE);
+        text("חזור ליומן הביקור ובחר את קטעי C.I.P Sales בבורר הקבצים כדי לתמלל ולנתח באישור. המקליט עצמו פועל ללא אינטרנט.",14,BLUE);
         button("רשימת פגישות",BLUE,()->{visit=null;mode="review";draw();});
     }
     private void start(){

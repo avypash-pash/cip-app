@@ -63,6 +63,10 @@ function fixture(){
  await assert.rejects(mismatch.run(),/תשלום אחר/);assert.equal(mismatch.calls.length,0);
  // No payment without the explicit checkbox.
  let nopay=fixture();await nopay.run(req(false));assert.equal(nopay.get(root+'clients/'+cid).payments.length,1);assert.equal(nopay.get(root+'settings/'+visitId).pay,undefined);
+ // Sales outcome is owner-reported and never creates a task or payment by itself.
+ let sv=fixture();sv.get(root+'settings/'+visitId).visitPurpose='sales';let sr=req(false);sr.report.st='none';sr.report.amt=null;sr.report.salesOutcome='followup';sr.work=false;sr.install=false;sr.warranty=false;sr.taskIds=[];sr.gear=[];sr.projectId='';sr.follow=null;sr.draft=null;
+ await sv.run(sr);assert.equal(sv.get(root+'settings/'+visitId).salesOutcome,'followup');assert.equal(sv.get(root+'tasks/one-follow-'+visitId),undefined);assert.equal(sv.get(root+'clients/'+cid).payments.length,1);
+ let invalid=fixture();await assert.rejects(invalid.run(sr),/תוצאת פגישה/);assert.equal(invalid.calls.length,0);
  // Existing warranty, terms and date are preserved.
  let warranty=fixture(), w=warranty.get(root+'clients/'+cid);w.installDate='2025-01-01';w.warMonths=36;w.hasSvc=false;
  await warranty.run(req(false));assert.equal(warranty.get(root+'clients/'+cid).installDate,'2025-01-01');assert.equal(warranty.get(root+'clients/'+cid).warMonths,36);assert.equal(warranty.get(root+'clients/'+cid).hasSvc,false);

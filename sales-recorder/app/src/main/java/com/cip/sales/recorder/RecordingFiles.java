@@ -51,6 +51,9 @@ final class RecordingFiles {
         boolean ok=true;
         for(File f:fs) {
             if(!f.isFile()||!f.getName().matches("segment-[0-9]{3}\\.(m4a|part)"))return false;
+            // Revoke explicit picker grants before deleting; a re-recording must not reuse old access.
+            android.net.Uri uri=android.provider.DocumentsContract.buildDocumentUri("com.cip.sales.recorder.documents",id+"/"+f.getName());
+            c.revokeUriPermission(uri,android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION|android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
             ok=f.delete()&&ok;
         }
         return ok&&dir.delete();

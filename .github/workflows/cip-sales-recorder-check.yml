@@ -2,7 +2,7 @@ name: CIP Sales recorder — branch checks
 on:
   push:
     branches: ['gpt/sales-meeting-recovered']
-    paths: ['sales-recorder/**', '.github/workflows/cip-sales-recorder-check.yml', 'source/src/sales-visit*', 'source/src/field*', 'source/src/oneclick*', 'source/make.py']
+    paths: ['sales-recorder/**', '.github/workflows/cip-sales-recorder-check.yml', 'source/src/sales-visit*', 'source/src/field*', 'source/src/oneclick*', 'source/make.py', 'functions/sales-*', 'functions/index.js', 'functions/boardroom-projection.js']
 permissions:
   contents: read
 jobs:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test source/src/sales-visit.test.cjs source/src/field.test.js source/src/oneclick.test.js
+      - run: node --test source/src/sales-visit.test.cjs source/src/field.test.js source/src/oneclick.test.js functions/sales-transcribe.test.js functions/sales-boardroom.test.js
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

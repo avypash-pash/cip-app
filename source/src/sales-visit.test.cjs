@@ -22,7 +22,36 @@ assert.equal(brief.length,2);assert.equal(brief[0].number,'2');assert.equal(brie
 console.log('Sales visit: purpose, links, quote privacy and briefing checks passed');
 
 assert.throws(()=>ctx.svAnalysisMessages('short'));
-assert.throws(()=>ctx.svAnalysisMessages('a'.repeat(12001)));
+assert.throws(()=>ctx.svAnalysisMessages('a'.repeat(120001)));
 assert.equal(ctx.svAnalysisMessages('  סיכום פגישה ארוך מספיק לבדיקה.  ')[0].role,'user');
 assert.match(ctx.svAnalysisMessages('  סיכום פגישה ארוך מספיק לבדיקה.  ')[0].content,/סיכום פגישה ארוך מספיק לבדיקה/);
 console.log('Sales analysis: input bounds and explicit transcript-only message passed');
+
+const clip=(n,size=20)=>({name:'CIP-Sales-'+id+'--segment-'+n+'.m4a',size});
+assert.equal(ctx.svSelectedClips(id,[clip('002'),clip('001')])[0].name,clip('001').name);
+assert.throws(()=>ctx.svSelectedClips(id,[clip('001'),clip('001')]));
+assert.throws(()=>ctx.svSelectedClips(id,[{name:'CIP-Sales-wrong--segment-001.m4a',size:20}]));
+assert.throws(()=>ctx.svSelectedClips(id,[clip('001',7*1024*1024)]));
+assert.equal(ctx.svParseAdvice(JSON.stringify({summary:'יש תקציב',objections:'לא ברור',closing:'לקבוע המשך',followup:'חזור ללקוח'})).followup,'חזור ללקוח');
+assert.throws(()=>ctx.svParseAdvice('plain answer'));
+assert.equal(ctx.svSalesOutcome(meeting,'followup').salesOutcome,'followup');
+assert.throws(()=>ctx.svSalesOutcome(record,'agreed'));
+assert.throws(()=>ctx.svSalesOutcome(meeting,'approved'));
+console.log('Sales clips, structured advice and explicit outcome tests passed');
+(async()=>{
+ const nodes=[],calls=[];
+ class E{constructor(tag,props={},children=[]){Object.assign(this,props);this.tag=tag;this.children=children;this.events={};this.value='';this.checked=false;this.isConnected=true;nodes.push(this);}addEventListener(k,fn){this.events[k]=fn;}}
+ ctx.h=(tag,props,...children)=>new E(tag,props,children);
+ ctx.window={FBX:{},location:{href:''}};
+ ctx.FBX={fn:async(name,data)=>{calls.push([name,Object.keys(data)]);assert.equal(data.consent,true);return {text:'לקוח מבקש לקבל פרטים נוספים ומועד לשיחת המשך.'};}};
+ ctx.sampleFn=async(msg,opt)=>{calls.push(['analysis']);assert.match(msg[0].content,/לקוח מבקש/);assert.equal(opt.cache,false);return {text:JSON.stringify({summary:'לקוח ביקש פרטים',objections:'לא ברור',closing:'חזור עם פרטים',followup:'שלח מידע נוסף'})};};
+ ctx.FileReader=class{readAsDataURL(){this.result='data:audio/mp4;base64,aaaa';this.onload();}};
+ const note={value:'דיווח'},control=ctx.svAnalysisControl(meeting,note);
+ const send=nodes.find(n=>n.tag==='button'&&n.text==='תמלל ונתח את הפגישה'),consent=nodes.find(n=>n.tag==='input'&&n.type==='checkbox'),files=nodes.find(n=>n.tag==='input'&&n.type==='file');
+ files.files=[clip('001')];await send.events.click();assert.equal(calls.length,0);
+ consent.checked=true;await send.events.click();assert.equal(calls.length,2);assert.deepEqual(calls[0],['salesTranscribe',['consent','mime','audio']]);assert.equal(control.getSaleDraft().title,'שלח מידע נוסף');assert.equal(note.value,'דיווח');
+ nodes.find(n=>n.tag==='button'&&n.text==='הוסף המלצה לדיווח').events.click();assert.match(note.value,/חזור עם פרטים/);
+ ctx.svCheckoutLaunch(meeting);assert.match(ctx.window.location.href,/mode=stop/);
+ ctx.window.location.href='';ctx.svCheckoutLaunch({...meeting,endAt:1});assert.equal(ctx.window.location.href,'');
+ console.log('Sales UI consent, transcription, no auto-save and checkout intent passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});
