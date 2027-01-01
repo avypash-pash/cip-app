@@ -129,16 +129,19 @@
     }else if(document.getElementById(did))return null;
     fieldCss();
     var box=h('div',{class:'askbox invbox fd-dialog'}), dlg=h('div',{id:did,class:'askov',role:'dialog','aria-modal':'true','aria-label':title},box);
-    var parent=null;
+    var parent=null, menuOrigin=null;
+    if(!nested){var mn=document.getElementById('menu');if(mn&&mn.tagName==='DETAILS'&&mn.open){menuOrigin=mn;mn.open=false;}}
     if(nested){var pv=[].slice.call(document.querySelectorAll('.askov')).filter(function(x){return x.style.display!=='none';});parent=pv[pv.length-1]||null;}
     var state={box:box,modal:dlg,stop:null,busy:false,close:function(){
       if(state.busy)return;
       if(state.stop)state.stop();
       dlg.remove();
       if(parent&&document.body.contains(parent))parent.style.display='';
+      if(menuOrigin){setTimeout(function(){menuOrigin.open=true;},30);}
     }};
-    box.append(h('div',{class:'fd-row'},h('h3',{text:title}),fieldButton(parent?'חזרה':'ביטול',function(){state.close();},'ghost')));
+    box.append(h('div',{class:'fd-row'},h('h3',{text:title}),fieldButton((parent||menuOrigin)?'חזרה':'ביטול',function(){state.close();},'ghost')));
     if(parent){box.append(h('div',{class:'fd-sub',text:'נפתח מתוך: '+(parent.getAttribute('aria-label')||'')}));parent.style.display='none';}
+    if(menuOrigin)box.append(h('div',{class:'fd-sub',text:'נפתח מתוך: הגדרות'}));
     document.body.append(dlg);
     return state;
   }
